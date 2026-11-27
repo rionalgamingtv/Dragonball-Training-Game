@@ -1,0 +1,200 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: 'Antonio', system-ui, sans-serif;
+    --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: #0B101B;
+    color: #F1F5F9;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes saiyan-shake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  20% { transform: translate3d(-6px, 3px, 0); }
+  40% { transform: translate3d(6px, -3px, 0); }
+  60% { transform: translate3d(-4px, -2px, 0); }
+  80% { transform: translate3d(4px, 2px, 0); }
+}
+
+@keyframes aura-float {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(0, -5px, 0) scale(1.015); }
+}
+
+@keyframes shockwave-ring {
+  0% { transform: scale(0.75); opacity: 0.9; }
+  100% { transform: scale(1.7); opacity: 0; }
+}
+
+@keyframes shenron-flash {
+  0% { opacity: 0; }
+  18% { opacity: 0.92; }
+  100% { opacity: 0; }
+}
+
+@keyframes shenron-emerge {
+  0% { opacity: 0; transform: translate3d(0, 64px, 0) scale(0.78); filter: brightness(2) blur(4px); }
+  55% { opacity: 1; transform: translate3d(0, -8px, 0) scale(1.04); filter: brightness(1.2) blur(0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); filter: brightness(1) blur(0); }
+}
+
+@keyframes shenron-vanish {
+  0% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); filter: brightness(1); }
+  45% { opacity: 0.9; transform: translate3d(0, -18px, 0) scale(1.06); filter: brightness(1.85); }
+  100% { opacity: 0; transform: translate3d(0, -72px, 0) scale(0.72); filter: brightness(2.4) blur(5px); }
+}
+
+@keyframes shenron-beam {
+  0% { opacity: 0; transform: scaleX(0.3) scaleY(0.2); }
+  40% { opacity: 0.95; transform: scaleX(1.15) scaleY(1); }
+  100% { opacity: 0.65; transform: scaleX(1) scaleY(1.05); }
+}
+
+@keyframes dragonball-scatter {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+    filter: brightness(1.1);
+  }
+  28% {
+    opacity: 1;
+    transform: translate3d(calc(var(--scatter-x, 0px) * 0.18), calc(var(--scatter-y, -72px) * 0.22 - 12px), 0) scale(1.18) rotate(calc(var(--scatter-rot, 15deg) * 0.25));
+    filter: brightness(1.65);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--scatter-x, 0px), var(--scatter-y, -92px), 0) scale(0.32) rotate(var(--scatter-rot, 45deg));
+    filter: brightness(2.2) blur(2px);
+  }
+}
+
+@keyframes shenron-stage-enter {
+  0% {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes shenron-orbit {
+  0% {
+    transform: rotate(0deg) scale(0.92);
+    opacity: 0.75;
+  }
+  50% {
+    transform: rotate(180deg) scale(1.06);
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(360deg) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes shenron-lightning {
+  0%, 100% { opacity: 0.08; }
+  12% { opacity: 0.95; }
+  22% { opacity: 0.15; }
+  36% { opacity: 0.85; }
+  48% { opacity: 0.05; }
+  72% { opacity: 0.65; }
+  84% { opacity: 0.12; }
+}
+
+@keyframes shenron-particle-rise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.5);
+  }
+  25% {
+    opacity: 0.95;
+    transform: translate3d(var(--drift-x, 8px), -20px, 0) scale(1.15);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(calc(var(--drift-x, 8px) * 1.8), -96px, 0) scale(0.25);
+  }
+}
+
+.animate-saiyan-shake {
+  animation: saiyan-shake 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.animate-aura-float {
+  animation: aura-float 2.8s ease-in-out infinite;
+}
+
+.animate-shockwave {
+  animation: shockwave-ring 0.72s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-shenron-flash {
+  animation: shenron-flash 0.72s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-shenron-emerge {
+  animation: shenron-emerge 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-shenron-vanish {
+  animation: shenron-vanish 1.35s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.animate-shenron-beam {
+  animation: shenron-beam 0.7s ease-out forwards;
+}
+
+.animate-dragonball-scatter {
+  animation: dragonball-scatter 1.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-shenron-stage-enter {
+  animation: shenron-stage-enter 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-shenron-orbit {
+  animation: shenron-orbit 1.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-shenron-lightning {
+  animation: shenron-lightning 1.6s ease-in-out infinite;
+}
+
+.animate-shenron-particle-rise {
+  animation: shenron-particle-rise 1.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-saiyan-shake,
+  .animate-aura-float,
+  .animate-shockwave,
+  .animate-shenron-flash,
+  .animate-shenron-emerge,
+  .animate-shenron-vanish,
+  .animate-shenron-beam,
+  .animate-dragonball-scatter,
+  .animate-shenron-stage-enter,
+  .animate-shenron-orbit,
+  .animate-shenron-lightning,
+  .animate-shenron-particle-rise {
+    animation: none !important;
+  }
+}
