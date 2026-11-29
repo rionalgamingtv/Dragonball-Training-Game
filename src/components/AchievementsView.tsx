@@ -1,8 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { Check, Trophy } from 'lucide-react';
-import { SAGA_BOSSES, TRAINING_GEAR, Z_FIGHTERS, getFormsForRace } from '../data/gameData';
-import { PlayerProgress } from '../types/game';
+import { ArrowRight, Check, CheckCheck, Trophy } from 'lucide-react';
+import { SAGA_BOSSES, TRAINING_GEAR, Z_FIGHTERS, getAvailableFormsForPlayer } from '../data/gameData';
+import { ActiveTab, PlayerProgress } from '../types/game';
 import { soundEngine } from '../utils/sound';
+import { QuickRouteBar } from './QuickRouteBar';
 
 export interface AchievementItem {
   id: string;
@@ -28,7 +29,7 @@ export const ACHIEVEMENTS_LIST: AchievementItem[] = [
     rewardTitle: 'The Awakened',
     statBonus: { strength: 15, zeni: 1000 },
     isCompleted: (p) =>
-      getFormsForRace(p.raceId).filter((f) => p.unlockedForms.includes(f.id)).length > 1,
+      getAvailableFormsForPlayer(p).filter((f) => p.unlockedForms.includes(f.id)).length > 1,
   },
   {
     id: 'lift_million',
@@ -44,7 +45,7 @@ export const ACHIEVEMENTS_LIST: AchievementItem[] = [
     description: 'Unlock every transformation in your warrior race lineage.',
     rewardTitle: 'Legendary Warrior',
     statBonus: { strength: 150, kiControl: 150, speed: 150, endurance: 150, zeni: 500000 },
-    isCompleted: (p) => getFormsForRace(p.raceId).every((f) => p.unlockedForms.includes(f.id)),
+    isCompleted: (p) => getAvailableFormsForPlayer(p).every((f) => p.unlockedForms.includes(f.id)),
   },
   {
     id: 'gt_conqueror',
@@ -519,18 +520,76 @@ export const ACHIEVEMENTS_LIST: AchievementItem[] = [
     statBonus: { strength: 40, kiControl: 40, speed: 40, endurance: 40, zeni: 100000 },
     isCompleted: (p) => p.zeni >= 1_000_000,
   },
+
+  // Cosmic & Omni-King Challenges (2)
+  {
+    id: 'defeat_grand_priest',
+    title: 'Defeat the Grand Priest',
+    description: 'Defeat the Grand Priest in Saga Battles to claim his celestial mantle.',
+    rewardTitle: 'Supreme Angel Slayer',
+    statBonus: { strength: 350, kiControl: 350, speed: 350, endurance: 350, zeni: 15000000 },
+    isCompleted: (p) => p.defeatedBossIds.includes('grand_priest') || Boolean(p.isGrandPriest),
+  },
+  {
+    id: 'defeat_grand_zeno',
+    title: 'Defeat Grand Zeno',
+    description: 'Defeat the Omni-King Grand Zeno in Saga Battles and banish him to the Afterlife.',
+    rewardTitle: 'Omni-King Conqueror',
+    statBonus: { strength: 600, kiControl: 600, speed: 600, endurance: 600, zeni: 50000000 },
+    isCompleted: (p) => p.defeatedBossIds.includes('grand_zeno') || Boolean(p.isGrandZeno),
+  },
 ];
+
+function getAchievementTargetTab(id: string): { tab: ActiveTab; label: string } {
+  if (id.includes('form') || id.includes('ssj') || id.includes('mastery')) {
+    return { tab: 'FORMS', label: 'Transformations' };
+  }
+  if (id.includes('dragon') || id.includes('wish') || id.includes('godhood') || id.includes('immortal')) {
+    return { tab: 'DRAGON_BALLS', label: 'Dragon Balls' };
+  }
+  if (id.includes('tournament') || id.includes('top_')) {
+    return { tab: 'TOURNAMENT', label: 'Tournaments' };
+  }
+  if (
+    id.includes('battle') ||
+    id.includes('boss') ||
+    id.includes('saga') ||
+    id.includes('gt_') ||
+    id.includes('z_fighter') ||
+    id.includes('jiren') ||
+    id.includes('beerus') ||
+    id.includes('frieza') ||
+    id.includes('cell') ||
+    id.includes('buu') ||
+    id.includes('afterlife') ||
+    id.includes('grand_priest') ||
+    id.includes('grand_zeno')
+  ) {
+    return { tab: 'BATTLES', label: 'Saga Battles' };
+  }
+  if (id.includes('planet')) {
+    return { tab: 'PLANETS', label: 'Galaxy Map' };
+  }
+  if (id.includes('otherworld') || id.includes('kai')) {
+    return { tab: 'OTHERWORLD', label: 'Otherworld' };
+  }
+  return { tab: 'DOJO', label: 'Go Train in Dojo' };
+}
 
 type AchievementFilter = 'ALL' | 'READY' | 'CLAIMED' | 'LOCKED';
 
 interface AchievementsViewProps {
   player: PlayerProgress;
   onClaimAchievement: (achievementId: string, statBonus: AchievementItem['statBonus']) => void;
+  onClaimAllAchievements?: (items: AchievementItem[]) => void;
+  onNavigateTab?: (tab: ActiveTab) => void;
 }
 
 export const AchievementsView: React.FC<AchievementsViewProps> = ({
   player,
   onClaimAchievement,
+  onClaimAllAchievements,
+  onNavigateTab,
 }) => {
   const [filter, setFilter] = useState<AchievementFilter>('ALL');
 
@@ -548,6 +607,14 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
     return { total: ACHIEVEMENTS_LIST.length, ready, claimed, locked };
   }, [player]);
 
+  const readyItems = useMemo(
+    () =>
+      ACHIEVEMENTS_LIST.filter(
+        (ach) => ach.isCompleted(player) && !player.claimedAchievements[ach.id]
+      ),
+    [player]
+  );
+
   const filteredAchievements = useMemo(() => {
     return ACHIEVEMENTS_LIST.filter((ach) => {
       const isClaimed = !!player.claimedAchievements[ach.id];
@@ -559,62 +626,104 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
     });
   }, [filter, player]);
 
+  const handleClaimAll = () => {
+    if (readyItems.length === 0) return;
+    soundEngine.playVictory();
+    if (onClaimAllAchievements) {
+      onClaimAllAchievements(readyItems);
+      return;
+    }
+    for (const ach of readyItems) {
+      onClaimAchievement(ach.id, ach.statBonus);
+    }
+  };
+
   return (
     <section className="space-y-5">
-      <div className="rounded-xl border border-slate-800 bg-[#111827] p-5 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h2 className="font-display text-2xl tracking-wide text-white">Warrior Achievements</h2>
-          <p className="text-xs text-slate-400 mt-0.5">
-            <span>Complete grand milestones to claim permanent stat buffs &amp; cosmetic titles</span>
-          </p>
-        </div>
-        <div className="flex items-center gap-5 text-right">
-          {counts.ready > 0 && (
-            <div>
-              <p className="text-xs text-slate-400">Ready to Claim</p>
-              <p className="font-mono-tabular text-sm font-semibold text-emerald-300">
-                {counts.ready}
-              </p>
-            </div>
-          )}
+      <div className="rounded-xl border border-slate-800 bg-[#111827] p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <p className="text-xs text-slate-400">Unlocked Titles</p>
-            <p className="font-mono-tabular text-sm font-semibold text-amber-300">
-              {counts.claimed} / {counts.total}
+            <h2 className="font-display text-2xl tracking-wide text-white">Warrior Achievements</h2>
+            <p className="text-xs text-slate-400 mt-0.5">
+              <span>Complete grand milestones to claim permanent stat buffs &amp; cosmetic titles</span>
             </p>
           </div>
+          <div className="flex items-center gap-5 text-right">
+            {counts.ready > 0 && (
+              <div>
+                <p className="text-xs text-slate-400">Ready to Claim</p>
+                <p className="font-mono-tabular text-sm font-semibold text-emerald-300">
+                  {counts.ready}
+                </p>
+              </div>
+            )}
+            <div>
+              <p className="text-xs text-slate-400">Unlocked Titles</p>
+              <p className="font-mono-tabular text-sm font-semibold text-amber-300">
+                {counts.claimed} / {counts.total}
+              </p>
+            </div>
+          </div>
         </div>
+
+        {onNavigateTab && (
+          <QuickRouteBar
+            title="Unlock More Titles In:"
+            onNavigate={onNavigateTab}
+            routes={[
+              { tab: 'DOJO', label: 'Training Dojo' },
+              { tab: 'FORMS', label: 'Transformations' },
+              { tab: 'BATTLES', label: 'Saga Battles' },
+              { tab: 'TOURNAMENT', label: 'Tournaments' },
+              { tab: 'DRAGON_BALLS', label: 'Dragon Balls' },
+              { tab: 'MISSIONS', label: 'Daily Missions' },
+            ]}
+          />
+        )}
       </div>
 
-      {/* Category Filter Bar */}
-      <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-800 bg-[#111827] p-1.5 w-fit">
-        {(
-          [
-            { id: 'ALL', label: `All (${counts.total})` },
-            { id: 'READY', label: `Ready (${counts.ready})` },
-            { id: 'CLAIMED', label: `Claimed (${counts.claimed})` },
-            { id: 'LOCKED', label: `Locked (${counts.locked})` },
-          ] as Array<{ id: AchievementFilter; label: string }>
-        ).map((tab) => {
-          const active = filter === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => {
-                soundEngine.playClick();
-                setFilter(tab.id);
-              }}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                active
-                  ? 'bg-amber-500 text-slate-950'
-                  : 'text-slate-300 hover:text-white'
-              }`}
-            >
-              {tab.label}
-            </button>
-          );
-        })}
+      {/* Category Filter Bar & Claim All Ready */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-800 bg-[#111827] p-1.5 w-fit">
+          {(
+            [
+              { id: 'ALL', label: `All (${counts.total})` },
+              { id: 'READY', label: `Ready (${counts.ready})` },
+              { id: 'CLAIMED', label: `Claimed (${counts.claimed})` },
+              { id: 'LOCKED', label: `Locked (${counts.locked})` },
+            ] as Array<{ id: AchievementFilter; label: string }>
+          ).map((tab) => {
+            const active = filter === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  setFilter(tab.id);
+                }}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                  active
+                    ? 'bg-amber-500 text-slate-950'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {readyItems.length > 0 && (
+          <button
+            type="button"
+            onClick={handleClaimAll}
+            className="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-emerald-400 transition-colors whitespace-nowrap shrink-0"
+          >
+            <CheckCheck className="h-4 w-4" />
+            Claim All Ready ({readyItems.length})
+          </button>
+        )}
       </div>
 
       {filteredAchievements.length === 0 ? (
@@ -626,6 +735,7 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
           {filteredAchievements.map((ach) => {
             const completed = ach.isCompleted(player);
             const claimed = !!player.claimedAchievements[ach.id];
+            const routeHint = getAchievementTargetTab(ach.id);
 
             return (
               <article
@@ -669,29 +779,43 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
                   </div>
                 </div>
 
-                <div className="mt-4 pt-1">
+                <div className="mt-4 pt-1 flex items-center gap-2">
                   {claimed ? (
-                    <div className="flex items-center justify-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-xs font-semibold text-emerald-300">
+                    <div className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-xs font-semibold text-emerald-300">
                       <Check className="h-4 w-4" />
                       Buff Applied
                     </div>
-                  ) : (
+                  ) : completed ? (
                     <button
                       type="button"
-                      disabled={!completed}
                       onClick={() => {
                         soundEngine.playVictory();
                         onClaimAchievement(ach.id, ach.statBonus);
                       }}
-                      className={`flex w-full items-center justify-center gap-1.5 rounded-lg px-4 py-2.5 text-xs font-bold transition-colors whitespace-nowrap ${
-                        completed
-                          ? 'bg-amber-500 text-slate-950 hover:bg-amber-400'
-                          : 'border border-slate-800 bg-slate-900 text-slate-500 cursor-not-allowed'
-                      }`}
+                      className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-amber-500 px-4 py-2.5 text-xs font-bold text-slate-950 hover:bg-amber-400 transition-colors whitespace-nowrap"
                     >
                       <Trophy className="h-4 w-4" />
-                      {completed ? `Claim "${ach.rewardTitle}" Buff` : 'Milestone Pending'}
+                      Claim &ldquo;{ach.rewardTitle}&rdquo; Buff
                     </button>
+                  ) : (
+                    <>
+                      <div className="flex-1 flex items-center justify-center rounded-lg border border-slate-800 bg-slate-900 px-3 py-2.5 text-xs font-bold text-slate-400">
+                        Milestone Pending
+                      </div>
+                      {onNavigateTab && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            soundEngine.playClick();
+                            onNavigateTab(routeHint.tab);
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3.5 py-2.5 text-xs font-semibold text-amber-300 hover:border-amber-400/60 hover:bg-slate-700 transition-colors whitespace-nowrap shrink-0"
+                        >
+                          {routeHint.label}
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </>
                   )}
                 </div>
               </article>

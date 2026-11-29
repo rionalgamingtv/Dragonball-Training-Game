@@ -6,12 +6,15 @@ import {
   WARRIOR_RACES,
   Z_FIGHTERS,
   formatPowerNumber,
+  getAvailableFormsForPlayer,
   getEffectivePowerLevel,
+  getEffectiveStats,
   getFormById,
   getFormsForRace,
   getPlayerAge,
   getRaceById,
-  getWarriorRank,
+  getSaiyanClassMeta,
+  isSaiyanBloodlineRace,
 } from '../data/gameData';
 import { PlayerProgress, SagaBoss, WarriorRaceId } from '../types/game';
 import { ACHIEVEMENTS_LIST } from './AchievementsView';
@@ -21,6 +24,7 @@ interface ProfileModalProps {
   isOpen: boolean;
   player: PlayerProgress;
   onUpdateIdentity: (warriorName: string, raceId: WarriorRaceId, ageYears?: number) => void;
+  onOpenUniverseRetire?: () => void;
   onClose: () => void;
 }
 
@@ -28,6 +32,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   isOpen,
   player,
   onUpdateIdentity,
+  onOpenUniverseRetire,
   onClose,
 }) => {
   const currentAge = getPlayerAge(player);
@@ -56,9 +61,14 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   }, [isOpen, onClose]);
 
   const effectivePL = getEffectivePowerLevel(player);
-  const warriorRank = getWarriorRank(effectivePL, player.raceId);
+  const effectiveStats = getEffectiveStats(player);
+  const { ageVitality } = effectiveStats;
   const activeRace = getRaceById(player.raceId);
-  const raceForms = getFormsForRace(player.raceId);
+  const isSaiyanBloodline = isSaiyanBloodlineRace(player.raceId);
+  const saiyanClassMeta = isSaiyanBloodline
+    ? getSaiyanClassMeta(player.saiyanClass ?? 'low_class')
+    : null;
+  const raceForms = getAvailableFormsForPlayer(player);
   const unlockedRaceFormsCount = raceForms.filter((f) => player.unlockedForms.includes(f.id)).length;
   const activeForm = getFormById(player.activeFormId, player.raceId, player.kaiokenMultiplier);
   const selectedDraftRace = getRaceById(draftRace);
@@ -177,12 +187,26 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                   >
                     {activeRace.name}
                   </span>
-                  <span
-                    className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold ${warriorRank.badgeBg} ${warriorRank.textColor} ${warriorRank.borderColor}`}
-                  >
-                    <Sparkles className="h-3.5 w-3.5 text-amber-400 shrink-0" />
-                    {warriorRank.title}
-                  </span>
+                  {isSaiyanBloodline && saiyanClassMeta && (
+                    <span
+                      className={`inline-flex items-center rounded-lg border px-2.5 py-0.5 text-xs font-semibold ${saiyanClassMeta.badgeBg} ${saiyanClassMeta.accentText} ${saiyanClassMeta.borderColor}`}
+                    >
+                      {saiyanClassMeta.label}
+                    </span>
+                  )}
+                  {isSaiyanBloodline && (
+                    <span
+                      className={`inline-flex items-center rounded-lg border px-2.5 py-0.5 text-xs font-semibold ${
+                        player.canBecomeSuperSaiyan === false
+                          ? 'border-red-500/40 bg-red-500/10 text-red-300'
+                          : 'border-amber-500/40 bg-amber-500/10 text-amber-300'
+                      }`}
+                    >
+                      {player.canBecomeSuperSaiyan === false
+                        ? 'Kaioken Peak (SSJ1 via Dragon Balls)'
+                        : 'Super Saiyan Lineage'}
+                    </span>
+                  )}
                   {player.hasImmortality && (
                     <span className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-300">
                       Immortal
@@ -193,9 +217,29 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                       Godhood (1.5x)
                     </span>
                   )}
+                  {player.isGrandZeno && (
+                    <span className="rounded-lg border border-fuchsia-400/60 bg-fuchsia-500/15 px-2.5 py-1 text-xs font-semibold text-fuchsia-200">
+                      Grand Zeno
+                    </span>
+                  )}
+                  {player.isGrandPriest && (
+                    <span className="rounded-lg border border-cyan-400/60 bg-cyan-500/15 px-2.5 py-1 text-xs font-semibold text-cyan-200">
+                      Grand Priest
+                    </span>
+                  )}
                 </div>
                 <p className="text-xs text-slate-400">
-                  Age: <strong className="font-mono-tabular text-slate-200">{currentAge} yrs</strong>
+                  Age:{' '}
+                  <strong className="font-mono-tabular text-slate-200">
+                    {currentAge} yrs
+                    {player.isDead
+                      ? ' (Frozen · Afterlife)'
+                      : ageVitality.isTransformLockedByAge
+                      ? ` (-${ageVitality.statLossPct}% Stats · Forms Sealed)`
+                      : ageVitality.isStatDeclining
+                      ? ` (-${ageVitality.statLossPct}% Stats)`
+                      : ''}
+                  </strong>
                   <span aria-hidden="true"> · </span>
                   Active Form:{' '}
                   <span className={`font-semibold ${activeForm.accentText}`}>{activeForm.name}</span>
@@ -209,7 +253,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                   </span>
                   <span aria-hidden="true"> · </span>
                   <span>
-                    Budokai Titles: {player.tournamentsWon ?? 0} · ToP Wins: {player.topWins ?? 0} (Timeline: Age {player.worldYear ?? 750})
+                    Budokai Titles: {player.tournamentsWon ?? 0} · ToP Wins: {player.topWins ?? 0} · Retired Legends: {(player.retiredWarriors ?? []).length} (+{Math.round(((player.legacyMultiplier ?? 1) - 1) * 100)}% Legacy) · Timeline: Age {player.worldYear ?? 750}
                   </span>
                 </p>
               </div>
@@ -229,28 +273,36 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                   <Swords className="h-3.5 w-3.5 text-amber-400" />
                   STR
                 </span>
-                <span className="font-mono-tabular font-semibold text-slate-100">{player.strength}</span>
+                <span className="font-mono-tabular font-semibold text-slate-100">
+                  {effectiveStats.strength.toLocaleString()}
+                </span>
               </div>
               <div className="flex items-center justify-between rounded-md bg-slate-900/90 px-2.5 py-1.5 text-xs">
                 <span className="flex items-center gap-1.5 text-slate-400">
                   <Zap className="h-3.5 w-3.5 text-sky-400" />
                   KI
                 </span>
-                <span className="font-mono-tabular font-semibold text-slate-100">{player.kiControl}</span>
+                <span className="font-mono-tabular font-semibold text-slate-100">
+                  {effectiveStats.kiControl.toLocaleString()}
+                </span>
               </div>
               <div className="flex items-center justify-between rounded-md bg-slate-900/90 px-2.5 py-1.5 text-xs">
                 <span className="flex items-center gap-1.5 text-slate-400">
                   <Wind className="h-3.5 w-3.5 text-emerald-400" />
                   SPD
                 </span>
-                <span className="font-mono-tabular font-semibold text-slate-100">{player.speed}</span>
+                <span className="font-mono-tabular font-semibold text-slate-100">
+                  {effectiveStats.speed.toLocaleString()}
+                </span>
               </div>
               <div className="flex items-center justify-between rounded-md bg-slate-900/90 px-2.5 py-1.5 text-xs">
                 <span className="flex items-center gap-1.5 text-slate-400">
                   <Shield className="h-3.5 w-3.5 text-rose-400" />
                   END
                 </span>
-                <span className="font-mono-tabular font-semibold text-slate-100">{player.endurance}</span>
+                <span className="font-mono-tabular font-semibold text-slate-100">
+                  {effectiveStats.endurance.toLocaleString()}
+                </span>
               </div>
             </div>
 
@@ -358,12 +410,17 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                   <strong className={selectedDraftRace.accentText}>{selectedDraftRace.name}:</strong>{' '}
                   {selectedDraftRace.passiveDescription}
                 </p>
-                <p className="mt-1 text-xs text-slate-400">
-                  Race Rank Title:{' '}
-                  <span className={`font-semibold ${getWarriorRank(effectivePL, draftRace).textColor}`}>
-                    {getWarriorRank(effectivePL, draftRace).title}
-                  </span>
-                </p>
+                {isSaiyanBloodlineRace(draftRace) && (
+                  <p className="mt-1.5 rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-200">
+                    {draftRace === player.raceId && saiyanClassMeta
+                      ? `Current Bloodline: ${saiyanClassMeta.label} (${
+                          player.canBecomeSuperSaiyan === false
+                            ? 'Kaioken Peak — SSJ1 must be unlocked via Dragon Balls'
+                            : 'Super Saiyan Lineage'
+                        }) · ${saiyanClassMeta.trainingPaceLabel}. Switching to a Saiyan or Half-Breed race randomly rolls Low, Medium, or Elite Class and Super Saiyan eligibility.`
+                      : 'Choosing Saiyan or Half-Breed randomly rolls Low Class (easy to train up), Medium Class (slower to train up), or Elite Class (hardest to train up)—and some warriors cap at Kaioken (x5–x100), requiring a Dragon Ball wish to unlock SSJ1.'}
+                  </p>
+                )}
               </div>
             </form>
           </section>
@@ -464,7 +521,22 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-end border-t border-slate-800 px-5 py-3.5">
+        <div className="flex items-center justify-between gap-3 border-t border-slate-800 px-5 py-3.5">
+          {onOpenUniverseRetire ? (
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                onClose();
+                onOpenUniverseRetire();
+              }}
+              className="rounded-lg border border-amber-500/50 bg-amber-500/15 px-4 py-2 text-xs font-semibold text-amber-300 hover:bg-amber-500/25 transition-colors"
+            >
+              Universe Rankings &amp; Retire
+            </button>
+          ) : (
+            <span />
+          )}
           <button
             type="button"
             onClick={() => {

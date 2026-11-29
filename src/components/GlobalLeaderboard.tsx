@@ -1,159 +1,133 @@
 import React from 'react';
-import { Crown, Trophy } from 'lucide-react';
+import { ArrowUpRight, Crown, Ghost, Trophy } from 'lucide-react';
 import { PlayerProgress } from '../types/game';
 import {
   formatPowerNumber,
+  getCosmicThroneTitle,
   getEffectivePowerLevel,
-  getFighterAgeText,
   getFormById,
   getPlayerAge,
   getRaceById,
-  getWarriorRank,
+  getStrongestUniverseRoster,
 } from '../data/gameData';
-
-interface LeaderboardWarrior {
-  rank: number;
-  name: string;
-  formName: string;
-  powerLevel: number;
-  title: string;
-  avatarColor: string;
-  baseAge?: number;
-  ageLabel?: string;
-}
+import { soundEngine } from '../utils/sound';
 
 interface GlobalLeaderboardProps {
   player: PlayerProgress;
+  onOpenUniverseRankings?: () => void;
 }
 
-export const GlobalLeaderboard: React.FC<GlobalLeaderboardProps> = ({ player }) => {
+export const GlobalLeaderboard: React.FC<GlobalLeaderboardProps> = ({
+  player,
+  onOpenUniverseRankings,
+}) => {
   const playerPL = getEffectivePowerLevel(player);
   const playerRace = getRaceById(player.raceId);
-  const playerRank = getWarriorRank(playerPL, player.raceId);
   const playerForm = getFormById(player.activeFormId, player.raceId, player.kaiokenMultiplier);
   const playerAge = getPlayerAge(player);
 
-  const legendaryWarriors: LeaderboardWarrior[] = [
-    {
-      rank: 1,
-      name: 'Whis',
-      formName: 'Angel Mastery',
-      powerLevel: 950_000_000_000,
-      title: 'Universe 7 Guide',
-      avatarColor: 'text-cyan-400 bg-cyan-950/60 border-cyan-800/80',
-      ageLabel: 'Eons',
-    },
-    {
-      rank: 2,
-      name: 'Beerus',
-      formName: 'God of Destruction',
-      powerLevel: 750_000_000_000,
-      title: 'Universe 7 Destroyer',
-      avatarColor: 'text-purple-400 bg-purple-950/60 border-purple-800/80',
-      ageLabel: '200M+ yrs',
-    },
-    {
-      rank: 3,
-      name: 'Goku',
-      formName: 'Ultra Instinct',
-      powerLevel: 180_000_000_000,
-      title: 'Earths Greatest Champion',
-      avatarColor: 'text-amber-400 bg-amber-950/60 border-amber-800/80',
-      baseAge: 25,
-    },
-    {
-      rank: 4,
-      name: 'Vegeta',
-      formName: 'Ultra Ego',
-      powerLevel: 165_000_000_000,
-      title: 'Prince of Saiyans',
-      avatarColor: 'text-indigo-400 bg-indigo-950/60 border-indigo-800/60',
-      baseAge: 30,
-    },
-    {
-      rank: 5,
-      name: 'Broly',
-      formName: 'Full Power SSJ',
-      powerLevel: 120_000_000_000,
-      title: 'Mutant Wrath',
-      avatarColor: 'text-emerald-400 bg-emerald-950/60 border-emerald-800/80',
-      baseAge: 32,
-    },
-  ];
-
-  const allWarriors = [
-    ...legendaryWarriors,
-    {
-      rank: 0,
-      name: player.warriorName,
-      formName: playerForm.name,
-      powerLevel: playerPL,
-      title: playerRank.title,
-      avatarColor: 'text-amber-300 bg-amber-500/20 border-amber-400',
-    },
-  ].sort((a, b) => b.powerLevel - a.powerLevel);
-
-  const playerRankIndex = allWarriors.findIndex((w) => w.rank === 0) + 1;
+  const fullRoster = getStrongestUniverseRoster(player);
+  const topFighters = fullRoster.slice(0, 6);
+  const playerEntry = fullRoster.find((w) => w.isPlayer);
+  const playerRankIndex = playerEntry?.rank ?? fullRoster.length;
+  const legacyBonusPct = Math.round(((player.legacyMultiplier ?? 1) - 1) * 100);
+  const cosmicTitle = getCosmicThroneTitle(player);
 
   return (
     <div className="rounded-xl border border-slate-800 bg-[#111827] p-5 space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Trophy className="h-5 w-5 text-amber-400" />
-          <h3 className="font-display text-lg text-white">Global Universe Leaderboard</h3>
+          <h3 className="font-display text-lg text-white">Strongest in the Universe</h3>
         </div>
-        <span className="rounded-md border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs font-semibold text-slate-300">
-          Your Global Rank: <strong className="text-amber-400">#{playerRankIndex}</strong>
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="font-mono-tabular text-xs font-semibold text-slate-300">
+            Rank <strong className="text-amber-400">#{playerRankIndex}</strong> / {fullRoster.length}
+          </span>
+          {onOpenUniverseRankings && (
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                onOpenUniverseRankings();
+              }}
+              className="flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-amber-300 hover:bg-slate-700 transition-colors whitespace-nowrap shrink-0"
+            >
+              Full Roster &amp; Retire
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="space-y-2">
-        {legendaryWarriors.map((warrior) => (
+        {topFighters.map((warrior) => (
           <div
-            key={warrior.rank}
-            className="flex items-center justify-between rounded-lg border border-slate-800 bg-[#0B101B] p-3 text-xs transition-colors hover:border-slate-700"
+            key={warrior.id}
+            className={`flex items-center justify-between gap-3 rounded-lg border p-3 text-xs transition-colors ${
+              warrior.isPlayer
+                ? 'border-amber-500/60 bg-amber-500/10'
+                : 'border-slate-800 bg-[#0B101B] hover:border-slate-700'
+            }`}
           >
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 min-w-0">
               <div
-                className={`flex h-7 w-7 items-center justify-center rounded-md font-display font-bold text-sm border ${warrior.avatarColor}`}
+                className="flex h-7 w-7 items-center justify-center rounded-md font-mono-tabular font-bold text-xs border shrink-0"
+                style={{
+                  borderColor: `${warrior.accentColor}88`,
+                  backgroundColor: `${warrior.accentColor}20`,
+                  color: warrior.isPlayer ? '#FDE047' : '#F8FAFC',
+                }}
               >
                 {warrior.rank === 1 ? <Crown className="h-4 w-4 text-amber-400" /> : warrior.rank}
               </div>
-              <div>
-                <p className="font-display text-sm text-slate-100 flex items-center gap-2">
-                  {warrior.name}
-                  <span className="text-[11px] font-normal text-slate-400">({warrior.formName})</span>
+              <div className="min-w-0">
+                <p className="font-display text-sm text-slate-100 flex items-center gap-1.5 truncate">
+                  <span className="truncate">{warrior.name}</span>
+                  <span className="font-sans text-[11px] font-normal text-slate-400 truncate">
+                    ({warrior.formName})
+                  </span>
+                  {warrior.isRetired && (
+                    <span className="font-sans text-[10px] font-semibold text-emerald-300 shrink-0">
+                      Retired
+                    </span>
+                  )}
+                  {warrior.inAfterlife && (
+                    <Ghost className="h-3 w-3 text-purple-300 shrink-0" />
+                  )}
                 </p>
-                <p className="text-[11px] text-slate-400">
-                  {warrior.title} · {getFighterAgeText(warrior, player.worldYear)}
+                <p className="text-[11px] text-slate-400 truncate">
+                  {warrior.subtitle} · {warrior.ageText}
                 </p>
               </div>
             </div>
-            <div className="text-right">
+            <div className="text-right shrink-0">
               <p className="font-mono-tabular text-sm font-bold text-amber-400">
                 {formatPowerNumber(warrior.powerLevel)}
               </p>
-              <p className="text-[10px] text-slate-500">Combat Power Level</p>
+              <p className="text-[10px] text-slate-500">Power Level</p>
             </div>
           </div>
         ))}
       </div>
 
-      <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 flex items-center justify-between text-xs">
-        <div className="flex items-center gap-3">
-          <div className="flex h-7 w-7 items-center justify-center rounded-md font-display font-bold text-sm border border-amber-400 bg-amber-500/20 text-amber-300">
+      <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 flex items-center justify-between gap-3 text-xs">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="flex h-7 w-7 items-center justify-center rounded-md font-mono-tabular font-bold text-xs border border-amber-400 bg-amber-500/20 text-amber-300 shrink-0">
             #{playerRankIndex}
           </div>
-          <div>
-            <p className="font-display text-sm text-amber-200">
+          <div className="min-w-0">
+            <p className="font-display text-sm text-amber-200 truncate">
               {player.warriorName} ({playerRace.shortName})
             </p>
-            <p className="text-[11px] text-slate-300">
-              {playerRank.title} · {playerAge} yrs · {playerForm.name}
+            <p className="text-[11px] text-slate-300 truncate">
+              {cosmicTitle ? `${cosmicTitle} · ` : ''}
+              {playerAge} yrs · {playerForm.shortName}
+              {legacyBonusPct > 0 ? ` · +${legacyBonusPct}% Legacy` : ''}
             </p>
           </div>
         </div>
-        <div className="text-right">
+        <div className="text-right shrink-0">
           <p className="font-mono-tabular text-sm font-bold text-amber-400">
             {formatPowerNumber(playerPL)}
           </p>

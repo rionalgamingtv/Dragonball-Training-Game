@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Clock, Flame, HeartPulse, Shield, Sparkles, Swords, Trophy, Zap } from 'lucide-react';
+import { Clock, Crown, Flame, Ghost, HeartPulse, Shield, Sparkles, Swords, Trophy, Zap } from 'lucide-react';
 import {
   AFTERLIFE_DURATION_MS,
   ASSETS,
@@ -22,9 +22,12 @@ import {
   getScaledSagaBoss,
   getTransformationAttemptInfo,
   isKaiokenFormId,
+  isSagaFighterInAfterlife,
 } from '../data/gameData';
-import { PlayerProgress, SagaBoss, SaiyanFormId } from '../types/game';
+import { PLANET_BOSSES } from '../data/galaxyPlanets';
+import { ActiveTab, PlayerProgress, SagaBoss, SaiyanFormId } from '../types/game';
 import { soundEngine } from '../utils/sound';
+import { QuickRouteBar } from './QuickRouteBar';
 
 interface SagaBattleArenaProps {
   player: PlayerProgress;
@@ -41,7 +44,10 @@ interface SagaBattleArenaProps {
   onRecordDamage: (damage: number) => void;
   onGoToTrainingDojo: () => void;
   onGoToOtherworldTraining?: () => void;
+  onGoToOtherworldTournament?: () => void;
   onGoToDragonBalls: () => void;
+  onGoToGalaxyMap?: () => void;
+  onNavigateTab?: (tab: ActiveTab) => void;
 }
 
 import { CombatLogEntry, BattleLog } from './BattleLog';
@@ -66,7 +72,7 @@ interface ActiveBattleState {
   zenkaiActivated: boolean;
 }
 
-type SagaFilter = 'ALL' | 'Z_FIGHTERS' | 'DBZ' | 'DBGT' | 'SUPER';
+type SagaFilter = 'ALL' | 'Z_FIGHTERS' | 'DBZ' | 'DBGT' | 'SUPER' | 'PLANETS' | 'AFTERLIFE';
 
 export const SagaBattleArena: React.FC<SagaBattleArenaProps> = ({
   player,
@@ -83,25 +89,51 @@ export const SagaBattleArena: React.FC<SagaBattleArenaProps> = ({
   onRecordDamage,
   onGoToTrainingDojo,
   onGoToOtherworldTraining,
+  onGoToOtherworldTournament,
   onGoToDragonBalls,
+  onGoToGalaxyMap,
+  onNavigateTab,
 }) => {
   const [battle, setBattle] = useState<ActiveBattleState | null>(null);
   const [sagaFilter, setSagaFilter] = useState<SagaFilter>('ALL');
   const [arenaImgFailed, setArenaImgFailed] = useState(false);
+  const [arenaNowMs, setArenaNowMs] = useState<number>(() => Date.now());
   const enemyTurnTimeoutRef = useRef<number | null>(null);
   const defeatHandledRef = useRef<boolean>(false);
 
+  const zenoInAfterlife = Boolean(
+    player.zenoAfterlifeEndsAt && player.zenoAfterlifeEndsAt > arenaNowMs
+  );
+  const zenoAfterlifeSecondsLeft = zenoInAfterlife
+    ? Math.max(0, Math.ceil((player.zenoAfterlifeEndsAt! - arenaNowMs) / 1000))
+    : 0;
+
+  useEffect(() => {
+    if (!player.zenoAfterlifeEndsAt) return;
+    setArenaNowMs(Date.now());
+    const id = window.setInterval(() => {
+      setArenaNowMs(Date.now());
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [player.zenoAfterlifeEndsAt]);
+
   useEffect(() => {
     if (initialBossId && !battle) {
-      const scaledSagaBosses = SAGA_BOSSES.map((b) => getScaledSagaBoss(b, player.worldYear));
-      const scaledZFighters = Z_FIGHTERS.map((z) => getScaledSagaBoss(z, player.worldYear));
-      const foundBoss = [...scaledSagaBosses, ...scaledZFighters].find((b) => b.id === initialBossId);
+      const scaledSagaBosses = SAGA_BOSSES.map((b) =>
+        getScaledSagaBoss(b, player.worldYear, player.sagaFighterTraining)
+      );
+      const scaledZFighters = Z_FIGHTERS.map((z) =>
+        getScaledSagaBoss(z, player.worldYear, player.sagaFighterTraining)
+      );
+      const foundBoss = [...scaledSagaBosses, ...scaledZFighters, ...PLANET_BOSSES].find(
+        (b) => b.id === initialBossId
+      );
       if (foundBoss) {
         startBossBattle(foundBoss);
         onConsumeInitialBoss?.();
       }
     }
-  }, [initialBossId, player.worldYear]);
+  }, [initialBossId, player.worldYear, player.sagaFighterTraining]);
 
   useEffect(() => {
     return () => {
@@ -141,6 +173,9 @@ export const SagaBattleArena: React.FC<SagaBattleArenaProps> = ({
 
   const startBossBattle = (boss: SagaBoss) => {
     if (player.isDead) return;
+    if (boss.id === 'grand_zeno' && player.zenoAfterlifeEndsAt && player.zenoAfterlifeEndsAt > Date.now()) {
+      return;
+    }
     defeatHandledRef.current = false;
     soundEngine.playTransform();
     const maxHp = computePlayerMaxHp(player);
@@ -472,12 +507,18 @@ export const SagaBattleArena: React.FC<SagaBattleArenaProps> = ({
 
     // Anti-one-shot Battle Aura Cap: even vastly overpowered warriors cannot 1-shot a boss
     const basePctCap = boss.isNearImpossible
-      ? 0.008
+      ? 0.015
       : attackKind === 'KAMEHAMEHA'
       ? 0.28
       : 0.22;
     const overlevelBonusCap = boss.isNearImpossible
-      ? 0
+      ? playerRatio >= 1000
+        ? 0.235
+        : playerRatio >= 10
+        ? 0.085
+        : playerRatio >= 2
+        ? 0.035
+        : 0
       : playerRatio >= 10
       ? 0.1
       : playerRatio >= 3
@@ -985,7 +1026,12 @@ export const SagaBattleArena: React.FC<SagaBattleArenaProps> = ({
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2.5">
-                  {battle.outcome === 'VICTORY' || !player.isDead ? (
+                  {battle.outcome === 'VICTORY' && battle.boss.id === 'grand_zeno' && zenoInAfterlife ? (
+                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-purple-500/45 bg-purple-500/15 px-3.5 py-2 text-xs font-semibold text-purple-200 whitespace-nowrap">
+                      <Ghost className="h-3.5 w-3.5" />
+                      Previous Zeno in Afterlife ({formatDurationClock(zenoAfterlifeSecondsLeft)})
+                    </span>
+                  ) : battle.outcome === 'VICTORY' || !player.isDead ? (
                     <button
                       type="button"
                       onClick={() => startBossBattle(battle.boss)}
@@ -1003,6 +1049,18 @@ export const SagaBattleArena: React.FC<SagaBattleArenaProps> = ({
                       className="rounded-lg bg-amber-500 px-4 py-2.5 text-xs font-semibold text-slate-950 hover:bg-amber-400 whitespace-nowrap shrink-0"
                     >
                       Train in Afterlife (+25%)
+                    </button>
+                  )}
+                  {onGoToGalaxyMap && battle.boss.id.startsWith('planet_boss_') && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBattle(null);
+                        onGoToGalaxyMap();
+                      }}
+                      className="rounded-lg bg-sky-500 px-4 py-2.5 text-xs font-bold text-slate-950 hover:bg-sky-400 whitespace-nowrap shrink-0"
+                    >
+                      Return to Galaxy Map
                     </button>
                   )}
                   <button
@@ -1208,26 +1266,70 @@ export const SagaBattleArena: React.FC<SagaBattleArenaProps> = ({
     );
   }
 
-  const scaledSagaBosses = SAGA_BOSSES.map((b) => getScaledSagaBoss(b, player.worldYear));
-  const scaledZFighters = Z_FIGHTERS.map((z) => getScaledSagaBoss(z, player.worldYear));
+  const scaledSagaBosses = SAGA_BOSSES.map((b) =>
+    getScaledSagaBoss(b, player.worldYear, player.sagaFighterTraining)
+  );
+  const scaledZFighters = Z_FIGHTERS.map((z) =>
+    getScaledSagaBoss(z, player.worldYear, player.sagaFighterTraining)
+  );
   const allRivals = [...scaledZFighters, ...scaledSagaBosses];
+  const isBossInAfterlife = (b: SagaBoss) =>
+    isSagaFighterInAfterlife(b, player.worldYear) || (b.id === 'grand_zeno' && zenoInAfterlife);
+  const afterlifeRivals = allRivals.filter(isBossInAfterlife);
   const defeatableSagaBosses = scaledSagaBosses.filter((b) => !b.isUndefeatable);
   const defeatedSagaCount = defeatableSagaBosses.filter((b) =>
     player.defeatedBossIds.includes(b.id)
   ).length;
   const defeatedZFightersCount = scaledZFighters.filter((b) => player.defeatedBossIds.includes(b.id)).length;
 
-  const filteredBosses = allRivals.filter((boss) => {
-    if (sagaFilter === 'ALL') return true;
-    if (sagaFilter === 'Z_FIGHTERS') return boss.category === 'Z_FIGHTER';
-    if (boss.category === 'Z_FIGHTER') return false;
-    if (sagaFilter === 'DBGT') return boss.saga.startsWith('GT');
-    if (sagaFilter === 'SUPER') return boss.saga.startsWith('Super') || boss.id === 'jiren';
-    return !boss.saga.startsWith('GT') && !boss.saga.startsWith('Super') && boss.id !== 'jiren';
-  });
+  const filteredBosses =
+    sagaFilter === 'PLANETS'
+      ? PLANET_BOSSES
+      : allRivals.filter((boss) => {
+          const inAfterlife = isBossInAfterlife(boss);
+          if (sagaFilter === 'AFTERLIFE') return inAfterlife;
+          if (inAfterlife) return false;
+          if (sagaFilter === 'ALL') return true;
+          if (sagaFilter === 'Z_FIGHTERS') return boss.category === 'Z_FIGHTER';
+          if (boss.category === 'Z_FIGHTER') return false;
+          if (sagaFilter === 'DBGT') return boss.saga.startsWith('GT');
+          if (sagaFilter === 'SUPER') return boss.saga.startsWith('Super') || boss.id === 'jiren';
+          return !boss.saga.startsWith('GT') && !boss.saga.startsWith('Super') && boss.id !== 'jiren';
+        });
 
   return (
     <section className="space-y-5">
+      {(player.isGrandPriest || player.isGrandZeno) && (
+        <div className="rounded-xl border border-purple-500/45 bg-gradient-to-r from-[#1A1330] via-[#15182B] to-[#111827] p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <Crown className="h-5 w-5 text-amber-400 shrink-0" />
+            <div className="min-w-0">
+              <p className="font-display text-base tracking-wide text-white">
+                Cosmic Throne Status:{' '}
+                <span className="text-purple-300">
+                  {player.isGrandZeno && player.isGrandPriest
+                    ? 'Grand Zeno & Grand Priest'
+                    : player.isGrandZeno
+                    ? 'Permanent Grand Zeno'
+                    : 'Grand Priest'}
+                </span>
+              </p>
+              <p className="text-xs text-slate-300">
+                {player.isGrandZeno
+                  ? zenoInAfterlife
+                    ? `Previous Zeno is banished to the Afterlife for ${formatDurationClock(zenoAfterlifeSecondsLeft)}.`
+                    : 'Previous Zeno has returned from the Afterlife and can challenge you to reclaim his throne.'
+                  : 'You hold the Grand Priest mantle until the Former Grand Priest defeats you in battle.'}
+              </p>
+            </div>
+          </div>
+          {player.isGrandZeno && player.isGrandPriest && (
+            <span className="text-xs font-medium text-sky-300 shrink-0">
+              Grand Priest mantle also active
+            </span>
+          )}
+        </div>
+      )}
 
       <div className="rounded-xl border border-slate-800 bg-[#111827] p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
@@ -1238,7 +1340,7 @@ export const SagaBattleArena: React.FC<SagaBattleArenaProps> = ({
               <span aria-hidden="true"> · </span>
               <span>Z Fighters: {defeatedZFightersCount}/{Z_FIGHTERS.length}</span>
               <span aria-hidden="true"> · </span>
-              <span>Victories grant permanent Base Power, Zeni, and Senzu Beans</span>
+              <span>In Afterlife: {afterlifeRivals.length}</span>
             </p>
           </div>
           <div className="text-right">
@@ -1249,14 +1351,31 @@ export const SagaBattleArena: React.FC<SagaBattleArenaProps> = ({
           </div>
         </div>
 
+        {onNavigateTab && (
+          <QuickRouteBar
+            title="Prepare or Claim Rewards:"
+            onNavigate={onNavigateTab}
+            routes={[
+              { tab: 'DOJO', label: 'Training Dojo' },
+              { tab: 'FORMS', label: 'Transformations' },
+              { tab: 'TOURNAMENT', label: 'Tournaments' },
+              { tab: 'DRAGON_BALLS', label: 'Dragon Balls' },
+              { tab: 'MISSIONS', label: 'Daily Missions' },
+              { tab: 'ACHIEVEMENTS', label: 'Achievements' },
+            ]}
+          />
+        )}
+
         <div className="flex flex-wrap items-center gap-1.5 rounded-lg bg-slate-900/90 p-1 w-fit">
           {(
             [
-              { id: 'ALL', label: 'All Rivals' },
+              { id: 'ALL', label: 'All Living' },
               { id: 'Z_FIGHTERS', label: 'Z Fighters' },
               { id: 'DBZ', label: 'Dragon Ball Z' },
               { id: 'DBGT', label: 'GT Villains' },
               { id: 'SUPER', label: 'Dragon Ball Super' },
+              { id: 'PLANETS', label: `Planet Bosses (${PLANET_BOSSES.length})` },
+              { id: 'AFTERLIFE', label: `In Afterlife (${afterlifeRivals.length})` },
             ] as const
           ).map((tab) => (
             <button
@@ -1268,7 +1387,9 @@ export const SagaBattleArena: React.FC<SagaBattleArenaProps> = ({
               }}
               className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                 sagaFilter === tab.id
-                  ? 'bg-amber-500 text-slate-950'
+                  ? tab.id === 'AFTERLIFE'
+                    ? 'bg-purple-500 text-white'
+                    : 'bg-amber-500 text-slate-950'
                   : 'text-slate-300 hover:text-white'
               }`}
             >
@@ -1278,116 +1399,210 @@ export const SagaBattleArena: React.FC<SagaBattleArenaProps> = ({
         </div>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        {filteredBosses.map((boss) => {
-          const defeated = !boss.isUndefeatable && player.defeatedBossIds.includes(boss.id);
-          const readinessRatio = effectivePL / boss.powerLevel;
-          const readinessText = boss.isUndefeatable
-            ? 'Unbeatable'
-            : boss.isNearImpossible && readinessRatio < 0.7
-            ? 'Near-Impossible'
-            : readinessRatio >= 1.15
-            ? 'Advantage'
-            : readinessRatio >= 0.7
-            ? 'Even Match'
-            : 'High Risk';
+      {filteredBosses.length === 0 ? (
+        <div className="rounded-xl border border-slate-800 bg-[#111827] p-6 text-center text-xs text-slate-400">
+          {sagaFilter === 'AFTERLIFE'
+            ? `No mortal Saga Fighters or banished Omni-Kings are in the Afterlife right now (Timeline Age ${player.worldYear}).`
+            : 'All rivals in this category have passed into the Afterlife—check the In Afterlife tab or the Otherworld Tournament!'}
+        </div>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2">
+          {filteredBosses.map((boss) => {
+            const defeated = !boss.isUndefeatable && player.defeatedBossIds.includes(boss.id);
+            const isZenoBanished = boss.id === 'grand_zeno' && zenoInAfterlife;
+            const inAfterlife = isBossInAfterlife(boss);
+            const displayBossName =
+              boss.id === 'grand_zeno' && player.isGrandZeno
+                ? 'Previous Zeno'
+                : boss.id === 'grand_priest' && player.isGrandPriest
+                ? 'Former Grand Priest'
+                : boss.name;
+            const readinessRatio = effectivePL / boss.powerLevel;
+            const readinessText = boss.isUndefeatable
+              ? 'Unbeatable'
+              : boss.isNearImpossible && readinessRatio < 0.7
+              ? 'Near-Impossible'
+              : readinessRatio >= 1.15
+              ? 'Advantage'
+              : readinessRatio >= 0.7
+              ? 'Even Match'
+              : 'High Risk';
 
-          return (
-            <article
-              key={boss.id}
-              className="flex flex-col justify-between rounded-xl border border-slate-800 bg-[#111827] p-4"
-            >
-              <div className="space-y-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <div
-                      className="flex h-11 w-11 items-center justify-center rounded-lg font-display text-lg font-bold text-white shrink-0"
-                      style={{ backgroundColor: `${boss.accentColor}26`, border: `1px solid ${boss.accentColor}88` }}
-                    >
-                      {boss.avatarInitials}
-                    </div>
-                    <div>
-                      <h3 className="font-display text-xl tracking-wide text-white">{boss.name}</h3>
-                      <p className="text-xs text-slate-400">
-                        <span>{boss.saga}</span>
-                        <span aria-hidden="true"> · </span>
-                        <span className="text-slate-300">{getFighterAgeText(boss, player.worldYear)}</span>
-                        <span aria-hidden="true"> · </span>
-                        <span
-                          className={
-                            boss.difficultyTier >= 9
-                              ? 'font-semibold text-rose-400'
-                              : boss.difficultyTier >= 5
-                              ? 'font-semibold text-amber-300'
-                              : 'text-slate-300'
-                          }
-                        >
-                          {boss.difficultyLabel}
-                        </span>
-                        <span aria-hidden="true"> · </span>
-                        <span className={boss.isUndefeatable ? 'font-semibold text-purple-300' : ''}>
-                          {readinessText}
-                        </span>
-                      </p>
-                    </div>
-                  </div>
-
-                  {boss.isUndefeatable ? (
-                    <span className="text-xs font-semibold text-purple-300 whitespace-nowrap shrink-0">
-                      Unbeatable
-                    </span>
-                  ) : defeated ? (
-                    <span className="flex items-center gap-1 text-xs font-semibold text-emerald-400 whitespace-nowrap shrink-0">
-                      <Trophy className="h-3.5 w-3.5" />
-                      Cleared
-                    </span>
-                  ) : null}
-                </div>
-
-                <p className="text-xs leading-relaxed text-slate-300">{boss.description}</p>
-
-                <div className="grid grid-cols-2 gap-2 border-t border-slate-800/90 pt-3 text-xs">
-                  <div>
-                    <span className="text-slate-400">Rival Power: </span>
-                    <span className="font-mono-tabular font-semibold text-slate-100">
-                      {boss.isUndefeatable ? '∞' : formatPowerNumber(boss.powerLevel)}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400">
-                      {boss.isUndefeatable ? 'HP: ' : boss.isNearImpossible ? 'HP: ' : 'Reward: '}
-                    </span>
-                    <span className="font-mono-tabular font-semibold text-amber-300">
-                      {boss.isUndefeatable
-                        ? '∞ (Immune)'
-                        : boss.isNearImpossible
-                        ? formatPowerNumber(boss.maxHp)
-                        : `${boss.rewardZeni.toLocaleString()} Z`}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => startBossBattle(boss)}
-                className={`mt-4 flex w-full items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-xs font-bold transition-colors whitespace-nowrap ${
-                  boss.isUndefeatable
-                    ? 'border border-purple-500/60 bg-purple-500/20 text-purple-200 hover:bg-purple-500/30'
-                    : 'bg-amber-500 text-slate-950 hover:bg-amber-400'
+            return (
+              <article
+                key={boss.id}
+                className={`flex flex-col justify-between rounded-xl border p-4 ${
+                  inAfterlife
+                    ? 'border-purple-500/40 bg-[#141428]'
+                    : 'border-slate-800 bg-[#111827]'
                 }`}
               >
-                <Flame className="h-4 w-4" />
-                {boss.isUndefeatable
-                  ? `Test Fate vs ${boss.name}`
-                  : defeated
-                  ? `Rematch ${boss.name}`
-                  : `Challenge ${boss.name}`}
-              </button>
-            </article>
-          );
-        })}
-      </div>
+                <div className="space-y-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <div
+                        className="flex h-11 w-11 items-center justify-center rounded-lg font-display text-lg font-bold text-white shrink-0"
+                        style={{ backgroundColor: `${boss.accentColor}26`, border: `1px solid ${boss.accentColor}88` }}
+                      >
+                        {boss.avatarInitials}
+                      </div>
+                      <div>
+                        <h3 className="font-display text-xl tracking-wide text-white">
+                          {displayBossName}
+                        </h3>
+                        <p className="text-xs text-slate-400">
+                          <span>{boss.saga}</span>
+                          {boss.activeFormName && (
+                            <>
+                              <span aria-hidden="true"> · </span>
+                              <span className="font-semibold text-amber-300">{boss.activeFormName}</span>
+                            </>
+                          )}
+                          {(boss.trainingLevel ?? 0) > 0 && (
+                            <>
+                              <span aria-hidden="true"> · </span>
+                              <span className="text-emerald-300">Trained Lv.{boss.trainingLevel}</span>
+                            </>
+                          )}
+                          <span aria-hidden="true"> · </span>
+                          <span className={inAfterlife ? 'font-semibold text-purple-300' : 'text-slate-300'}>
+                            {isZenoBanished
+                              ? `Afterlife (${formatDurationClock(zenoAfterlifeSecondsLeft)})`
+                              : getFighterAgeText(boss, player.worldYear)}
+                          </span>
+                          <span aria-hidden="true"> · </span>
+                          <span
+                            className={
+                              boss.difficultyTier >= 9
+                                ? 'font-semibold text-rose-400'
+                                : boss.difficultyTier >= 5
+                                ? 'font-semibold text-amber-300'
+                                : 'text-slate-300'
+                            }
+                          >
+                            {boss.difficultyLabel}
+                          </span>
+                          <span aria-hidden="true"> · </span>
+                          <span className={boss.isUndefeatable ? 'font-semibold text-purple-300' : ''}>
+                            {readinessText}
+                          </span>
+                        </p>
+                      </div>
+                    </div>
+
+                    {inAfterlife ? (
+                      <span className="flex items-center gap-1 text-xs font-semibold text-purple-300 whitespace-nowrap shrink-0">
+                        <Ghost className="h-3.5 w-3.5" />
+                        Afterlife
+                      </span>
+                    ) : boss.isUndefeatable ? (
+                      <span className="text-xs font-semibold text-purple-300 whitespace-nowrap shrink-0">
+                        Unbeatable
+                      </span>
+                    ) : defeated ? (
+                      <span className="flex items-center gap-1 text-xs font-semibold text-emerald-400 whitespace-nowrap shrink-0">
+                        <Trophy className="h-3.5 w-3.5" />
+                        Cleared
+                      </span>
+                    ) : null}
+                  </div>
+
+                  <p className="text-xs leading-relaxed text-slate-300">
+                    {isZenoBanished
+                      ? `Banished to the Afterlife after losing the Grand Zeno throne! Returns in ${formatDurationClock(
+                          zenoAfterlifeSecondsLeft
+                        )} to fight for his position.`
+                      : inAfterlife
+                      ? `Passed into the Afterlife at Age ${boss.maxAge}. Their spirit now competes in Grand Kai's Otherworld Tournament.`
+                      : boss.id === 'grand_zeno' && player.isGrandZeno
+                      ? 'The Previous Zeno has returned from his 2-hour Afterlife exile! If he defeats you in battle, he regains his Grand Zeno position.'
+                      : boss.id === 'grand_priest' && player.isGrandPriest
+                      ? 'You currently hold the Grand Priest title. If the Former Grand Priest defeats you, he reclaims his position.'
+                      : boss.description}
+                  </p>
+
+                  <div className="grid grid-cols-2 gap-2 border-t border-slate-800/90 pt-3 text-xs">
+                    <div>
+                      <span className="text-slate-400">Rival Power: </span>
+                      <span className="font-mono-tabular font-semibold text-slate-100">
+                        {boss.isUndefeatable ? '∞' : formatPowerNumber(boss.powerLevel)}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-400">
+                        {boss.isUndefeatable ? 'HP: ' : boss.isNearImpossible ? 'HP: ' : 'Reward: '}
+                      </span>
+                      <span className="font-mono-tabular font-semibold text-amber-300">
+                        {boss.isUndefeatable
+                          ? '∞ (Immune)'
+                          : boss.isNearImpossible
+                          ? formatPowerNumber(boss.maxHp)
+                          : `${boss.rewardZeni.toLocaleString()} Z`}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {isZenoBanished ? (
+                  <div className="mt-4 flex items-center justify-center gap-2 rounded-lg border border-purple-500/45 bg-purple-950/35 px-4 py-2.5 text-xs font-semibold text-purple-200">
+                    <Clock className="h-4 w-4 text-purple-300" />
+                    In Afterlife · Returns in {formatDurationClock(zenoAfterlifeSecondsLeft)}
+                  </div>
+                ) : inAfterlife ? (
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    {!defeated && !boss.isUndefeatable && (
+                      <button
+                        type="button"
+                        onClick={() => startBossBattle(boss)}
+                        className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-amber-500 px-3 py-2.5 text-xs font-bold text-slate-950 hover:bg-amber-400 transition-colors whitespace-nowrap"
+                      >
+                        <Flame className="h-4 w-4" />
+                        Spirit Trial (First Clear)
+                      </button>
+                    )}
+                    {onGoToOtherworldTournament ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundEngine.playClick();
+                          onGoToOtherworldTournament();
+                        }}
+                        className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-purple-500/50 bg-purple-500/20 px-3 py-2.5 text-xs font-bold text-purple-200 hover:bg-purple-500/30 transition-colors whitespace-nowrap"
+                      >
+                        <Ghost className="h-4 w-4" />
+                        Fight in Otherworld Tournament
+                      </button>
+                    ) : (
+                      <div className="w-full rounded-lg border border-purple-500/35 bg-purple-950/25 px-3 py-2 text-center text-xs font-semibold text-purple-300">
+                        In Afterlife · Competing in Otherworld Tournament
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => startBossBattle(boss)}
+                    className={`mt-4 flex w-full items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-xs font-bold transition-colors whitespace-nowrap ${
+                      boss.id === 'grand_zeno'
+                        ? 'border border-purple-500/60 bg-purple-500/20 text-purple-200 hover:bg-purple-500/30'
+                        : 'bg-amber-500 text-slate-950 hover:bg-amber-400'
+                    }`}
+                  >
+                    <Flame className="h-4 w-4" />
+                    {boss.id === 'grand_zeno' && player.isGrandZeno
+                      ? 'Defend Grand Zeno Throne'
+                      : boss.id === 'grand_priest' && player.isGrandPriest
+                      ? 'Defend Grand Priest Title'
+                      : defeated
+                      ? `Rematch ${displayBossName}`
+                      : `Challenge ${displayBossName}`}
+                  </button>
+                )}
+              </article>
+            );
+          })}
+        </div>
+      )}
     </section>
   );
 };

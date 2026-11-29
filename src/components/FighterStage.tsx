@@ -1,25 +1,30 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { EyeOff, Shield, Sparkles, Swords, Wind, Zap } from 'lucide-react';
 import {
+  AGE_TRANSFORMATION_LOCK_AGE,
   ASSETS,
   KAIOKEN_MULTIPLIERS,
   computePlayerMaxHp,
+  formatFormMultiplier,
   formatPowerNumber,
   getActiveKaiPlanet,
   getActivePlayerForm,
+  getCosmicThroneTitle,
+  getAvailableFormsForPlayer,
   getEffectivePowerLevel,
   getEffectiveStats,
   getFormById,
-  getFormsForRace,
   getMasteryLevel,
   getPlayerAge,
   getRaceById,
+  getSaiyanClassMeta,
   getTransformationAttemptInfo,
   getUnsuppressedPowerLevel,
-  getWarriorRank,
   isKaiokenFormId,
+  isSaiyanBloodlineRace,
 } from '../data/gameData';
-import { PlayerProgress, SaiyanFormId } from '../types/game';
+import { getActiveGalaxyPlanet } from '../data/galaxyPlanets';
+import { ActiveTab, PlayerProgress, SaiyanFormId } from '../types/game';
 
 interface FighterStageProps {
   player: PlayerProgress;
@@ -29,6 +34,7 @@ interface FighterStageProps {
   onSelectForm: (formId: SaiyanFormId) => { ok: boolean; message: string } | void;
   onSelectKaiokenMultiplier: (multiplier: number) => void;
   onSetSuppressedPowerLevel: (targetPL: number | null) => void;
+  onNavigateTab?: (tab: ActiveTab) => void;
 }
 
 interface Particle {
@@ -50,10 +56,16 @@ export const FighterStage: React.FC<FighterStageProps> = ({
   onSelectForm,
   onSelectKaiokenMultiplier,
   onSetSuppressedPowerLevel,
+  onNavigateTab,
 }) => {
   const race = getRaceById(player.raceId);
   const activeKaiPlanet = getActiveKaiPlanet(player);
-  const raceForms = getFormsForRace(player.raceId);
+  const activeGalaxyPlanet = getActiveGalaxyPlanet(player);
+  const raceForms = getAvailableFormsForPlayer(player);
+  const isSaiyanBloodline = isSaiyanBloodlineRace(player.raceId);
+  const saiyanClassMeta = isSaiyanBloodline
+    ? getSaiyanClassMeta(player.saiyanClass ?? 'low_class')
+    : null;
   const activeForm = getActivePlayerForm(player);
   const kaiokenUnlocked = raceForms.some(
     (f) => isKaiokenFormId(f.id) && player.unlockedForms.includes(f.id)
@@ -77,7 +89,7 @@ export const FighterStage: React.FC<FighterStageProps> = ({
       : effectivePL <= 1
       ? 0
       : Math.min(99, Math.max(1, Math.round((Math.log(effectivePL) / Math.log(finiteMaxPL)) * 100)));
-  const warriorRank = getWarriorRank(effectivePL, player.raceId);
+  const cosmicTitle = getCosmicThroneTitle(player);
   const [imgFailed, setImgFailed] = useState(false);
   const [bgFailed, setBgFailed] = useState(false);
   const [showShockwave, setShowShockwave] = useState(false);
@@ -279,7 +291,7 @@ export const FighterStage: React.FC<FighterStageProps> = ({
                   {activeForm.name}
                 </span>
                 <span className="font-mono-tabular text-xs font-semibold text-slate-200">
-                  {activeForm.multiplier.toLocaleString()}x
+                  {formatFormMultiplier(activeForm.multiplier)}
                 </span>
               </div>
             </div>
@@ -294,14 +306,29 @@ export const FighterStage: React.FC<FighterStageProps> = ({
                 {player.warriorName}
               </p>
               <p className={`text-xs font-medium ${race.accentText}`}>
-                {race.name} · {getPlayerAge(player)} yrs · {race.passiveTitle}
+                {race.name}
+                {isSaiyanBloodline && saiyanClassMeta ? ` · ${saiyanClassMeta.shortLabel}` : ''} ·{' '}
+                {getPlayerAge(player)} yrs
+                {player.isDead
+                  ? ' (Frozen)'
+                  : effectiveStats.ageVitality.isTransformLockedByAge
+                  ? ' (Forms Sealed)'
+                  : effectiveStats.ageVitality.isStatDeclining
+                  ? ' (Aging)'
+                  : ''} · {race.passiveTitle}
               </p>
             </div>
-            <span
-              className={`rounded-lg border px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap shrink-0 ${warriorRank.badgeBg} ${warriorRank.textColor} ${warriorRank.borderColor}`}
-            >
-              {warriorRank.title}
-            </span>
+            {cosmicTitle && (
+              <span
+                className={`rounded-lg border px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap shrink-0 ${
+                  player.isGrandZeno
+                    ? 'border-fuchsia-400/70 bg-fuchsia-500/20 text-fuchsia-200'
+                    : 'border-cyan-400/70 bg-cyan-500/20 text-cyan-200'
+                }`}
+              >
+                {cosmicTitle}
+              </span>
+            )}
           </div>
 
           <div className="flex items-end justify-between gap-4">
@@ -441,6 +468,12 @@ export const FighterStage: React.FC<FighterStageProps> = ({
                 <span>Realm: <strong className={activeKaiPlanet.accentText}>{activeKaiPlanet.name}</strong></span>
               </>
             )}
+            {activeGalaxyPlanet.id !== 'dbz_earth' && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>Planet: <strong className={activeGalaxyPlanet.accentText}>{activeGalaxyPlanet.name}</strong></span>
+              </>
+            )}
             {player.isDead && (
               <>
                 <span aria-hidden="true">·</span>
@@ -459,7 +492,29 @@ export const FighterStage: React.FC<FighterStageProps> = ({
                 <span className="font-semibold text-sky-300">Godhood (1.5x)</span>
               </>
             )}
-            {effectiveStats.spirit.anyUnlocked && (
+            {player.isGrandZeno && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="font-semibold text-fuchsia-300">Grand Zeno</span>
+              </>
+            )}
+            {player.isGrandPriest && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="font-semibold text-cyan-300">Grand Priest</span>
+              </>
+            )}
+            {isSaiyanBloodline && player.canBecomeSuperSaiyan === false && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="font-semibold text-red-300">
+                  {player.unlockedForms.includes('ssj1') || player.unlockedForms.includes('half_ssj1')
+                    ? 'Kaioken Cap (SSJ1 Awakened)'
+                    : 'Kaioken Cap (SSJ1 via Dragon Balls)'}
+                </span>
+              </>
+            )}
+            {player.isDead && effectiveStats.spirit.anyUnlocked && (
               <>
                 <span aria-hidden="true">·</span>
                 <span className="font-semibold text-purple-300">
@@ -530,7 +585,23 @@ export const FighterStage: React.FC<FighterStageProps> = ({
 
           {/* Quick Transformation Selector */}
           <div className="pt-1">
-            <p className="mb-2 text-xs font-medium text-slate-400">Active Transformation</p>
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <p className="text-xs font-medium text-slate-300">Active Transformation</p>
+              {onNavigateTab && (
+                <button
+                  type="button"
+                  onClick={() => onNavigateTab('FORMS')}
+                  className="text-xs font-semibold text-amber-300 hover:text-amber-200 underline underline-offset-2 whitespace-nowrap shrink-0"
+                >
+                  Manage All Forms
+                </button>
+              )}
+            </div>
+            {effectiveStats.ageVitality.isTransformLockedByAge && (
+              <p className="mb-2 rounded-md border border-rose-500/40 bg-rose-950/25 px-2.5 py-1.5 text-[11px] font-medium text-rose-200">
+                Past age {AGE_TRANSFORMATION_LOCK_AGE}: transformations sealed due to age. Wish for Youth on the Dragon Balls!
+              </p>
+            )}
             <div className="grid grid-cols-2 gap-1.5">
               {raceForms.filter((f) => player.unlockedForms.includes(f.id)).map((rawForm) => {
                 const form = getFormById(rawForm.id, player.raceId, player.kaiokenMultiplier);
@@ -561,8 +632,8 @@ export const FighterStage: React.FC<FighterStageProps> = ({
                       {!attempt.meetsReqs
                         ? 'REQ'
                         : form.multiplier > 1 && attempt.successChance < 100
-                        ? `${form.multiplier.toLocaleString()}x · ${attempt.successChance}%`
-                        : `${form.multiplier.toLocaleString()}x`}
+                        ? `${formatFormMultiplier(form.multiplier)} · ${attempt.successChance}%`
+                        : formatFormMultiplier(form.multiplier)}
                     </span>
                   </button>
                 );
@@ -601,64 +672,93 @@ export const FighterStage: React.FC<FighterStageProps> = ({
           </div>
 
           {/* Core Combat Attributes */}
-          <div className="grid grid-cols-2 gap-2 border-t border-slate-800/80 pt-3">
-            <div className="flex items-center justify-between rounded-md bg-slate-900/80 px-2.5 py-1.5 text-xs">
-              <span className="flex items-center gap-1.5 text-slate-400">
-                <Swords className="h-3.5 w-3.5 text-amber-400" />
-                Strength
-              </span>
-              <span className="font-mono-tabular font-semibold text-slate-100">
-                {effectiveStats.strength.toLocaleString()}
-                {effectiveStats.spirit.strengthMult > 1 && (
-                  <span className="ml-1 text-[10px] text-amber-300">
-                    ({effectiveStats.spirit.strengthMult.toFixed(2)}x)
-                  </span>
-                )}
-              </span>
-            </div>
-            <div className="flex items-center justify-between rounded-md bg-slate-900/80 px-2.5 py-1.5 text-xs">
-              <span className="flex items-center gap-1.5 text-slate-400">
-                <Zap className="h-3.5 w-3.5 text-sky-400" />
-                Ki Control
-              </span>
-              <span className="font-mono-tabular font-semibold text-slate-100">
-                {effectiveStats.kiControl.toLocaleString()}
-                {effectiveStats.spirit.kiMult > 1 && (
-                  <span className="ml-1 text-[10px] text-emerald-300">
-                    ({effectiveStats.spirit.kiMult.toFixed(2)}x)
-                  </span>
-                )}
-              </span>
-            </div>
-            <div className="flex items-center justify-between rounded-md bg-slate-900/80 px-2.5 py-1.5 text-xs">
-              <span className="flex items-center gap-1.5 text-slate-400">
-                <Wind className="h-3.5 w-3.5 text-emerald-400" />
-                Speed
-              </span>
-              <span className="font-mono-tabular font-semibold text-slate-100">
-                {effectiveStats.speed.toLocaleString()}
-                {effectiveStats.spirit.speedMult > 1 && (
-                  <span className="ml-1 text-[10px] text-cyan-300">
-                    ({effectiveStats.spirit.speedMult.toFixed(2)}x)
-                  </span>
-                )}
-              </span>
-            </div>
-            <div className="flex items-center justify-between rounded-md bg-slate-900/80 px-2.5 py-1.5 text-xs">
-              <span className="flex items-center gap-1.5 text-slate-400">
-                <Shield className="h-3.5 w-3.5 text-rose-400" />
-                Endurance
-              </span>
-              <span className="font-mono-tabular font-semibold text-slate-100">
-                {effectiveStats.endurance.toLocaleString()}
-                {effectiveStats.spirit.enduranceMult > 1 && (
-                  <span className="ml-1 text-[10px] text-purple-300">
-                    ({effectiveStats.spirit.enduranceMult.toFixed(2)}x)
-                  </span>
-                )}
-              </span>
+          <div className="space-y-2 border-t border-slate-800/80 pt-3">
+            {effectiveStats.ageVitality.isStatDeclining && (
+              <p className="text-[11px] font-medium text-amber-300">
+                Age {effectiveStats.ageVitality.age} Vitality Penalty: -{effectiveStats.ageVitality.statLossPct}% STR, KI, SPD, END
+              </p>
+            )}
+            <div className="grid grid-cols-2 gap-2">
+              <div className="flex items-center justify-between rounded-md bg-slate-900/80 px-2.5 py-1.5 text-xs">
+                <span className="flex items-center gap-1.5 text-slate-300">
+                  <Swords className="h-3.5 w-3.5 text-amber-400" />
+                  Strength
+                </span>
+                <span className="font-mono-tabular font-semibold text-slate-100">
+                  {effectiveStats.strength.toLocaleString()}
+                  {effectiveStats.spirit.strengthMult > 1 && (
+                    <span className="ml-1 text-xs text-amber-300">
+                      ({effectiveStats.spirit.strengthMult.toFixed(2)}x)
+                    </span>
+                  )}
+                </span>
+              </div>
+              <div className="flex items-center justify-between rounded-md bg-slate-900/80 px-2.5 py-1.5 text-xs">
+                <span className="flex items-center gap-1.5 text-slate-300">
+                  <Zap className="h-3.5 w-3.5 text-sky-400" />
+                  Ki Control
+                </span>
+                <span className="font-mono-tabular font-semibold text-slate-100">
+                  {effectiveStats.kiControl.toLocaleString()}
+                  {effectiveStats.spirit.kiMult > 1 && (
+                    <span className="ml-1 text-xs text-emerald-300">
+                      ({effectiveStats.spirit.kiMult.toFixed(2)}x)
+                    </span>
+                  )}
+                </span>
+              </div>
+              <div className="flex items-center justify-between rounded-md bg-slate-900/80 px-2.5 py-1.5 text-xs">
+                <span className="flex items-center gap-1.5 text-slate-300">
+                  <Wind className="h-3.5 w-3.5 text-emerald-400" />
+                  Speed
+                </span>
+                <span className="font-mono-tabular font-semibold text-slate-100">
+                  {effectiveStats.speed.toLocaleString()}
+                  {effectiveStats.spirit.speedMult > 1 && (
+                    <span className="ml-1 text-xs text-cyan-300">
+                      ({effectiveStats.spirit.speedMult.toFixed(2)}x)
+                    </span>
+                  )}
+                </span>
+              </div>
+              <div className="flex items-center justify-between rounded-md bg-slate-900/80 px-2.5 py-1.5 text-xs">
+                <span className="flex items-center gap-1.5 text-slate-300">
+                  <Shield className="h-3.5 w-3.5 text-rose-400" />
+                  Endurance
+                </span>
+                <span className="font-mono-tabular font-semibold text-slate-100">
+                  {effectiveStats.endurance.toLocaleString()}
+                  {effectiveStats.spirit.enduranceMult > 1 && (
+                    <span className="ml-1 text-xs text-purple-300">
+                      ({effectiveStats.spirit.enduranceMult.toFixed(2)}x)
+                    </span>
+                  )}
+                </span>
+              </div>
             </div>
           </div>
+
+          {onNavigateTab && (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 border-t border-slate-800/80 pt-3">
+              {(
+                [
+                  { tab: 'DOJO', label: 'Dojo' },
+                  { tab: 'FORMS', label: 'Forms' },
+                  { tab: 'BATTLES', label: 'Battles' },
+                  { tab: 'DRAGON_BALLS', label: 'Wishes' },
+                ] as Array<{ tab: ActiveTab; label: string }>
+              ).map((item) => (
+                <button
+                  key={item.tab}
+                  type="button"
+                  onClick={() => onNavigateTab(item.tab)}
+                  className="rounded-lg border border-slate-800 bg-slate-900/80 px-2 py-1.5 text-xs font-semibold text-slate-200 hover:border-amber-400/60 hover:text-amber-200 transition-colors whitespace-nowrap"
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </aside>

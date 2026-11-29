@@ -5,6 +5,7 @@ import {
   Check,
   Clock,
   RefreshCw,
+  Search,
   Shield,
   Shuffle,
   Sparkles,
@@ -17,6 +18,7 @@ import {
   ASSETS,
   KAIOKEN_MULTIPLIERS,
   TOURNAMENT_GAP_YEARS,
+  WORLD_TOURNAMENT_MAX_AGE,
   drawRandomTournamentPool,
   computePlayerMaxHp,
   formatPowerNumber,
@@ -24,6 +26,7 @@ import {
   getCombatModifiers,
   getEffectivePowerLevel,
   getFighterAgeText,
+  getFighterCurrentAge,
   getFormById,
   getFormsForRace,
   getMasteryLevel,
@@ -32,10 +35,12 @@ import {
   getRaceCombatSkills,
   getTransformationAttemptInfo,
   isKaiokenFormId,
+  isSagaFighterInAfterlife,
 } from '../data/gameData';
-import { PlayerProgress, SaiyanFormId, TournamentFighter } from '../types/game';
+import { ActiveTab, PlayerProgress, SaiyanFormId, TournamentFighter } from '../types/game';
 import { soundEngine } from '../utils/sound';
 import { BattleLog, CombatLogEntry } from './BattleLog';
+import { QuickRouteBar } from './QuickRouteBar';
 
 export interface TournamentCompletionPayload {
   edition: number;
@@ -59,6 +64,8 @@ interface WorldTournamentViewProps {
   onGoToTrainingDojo: () => void;
   onGoToSagaBattles: () => void;
   onGoToDragonBalls: () => void;
+  onGoToRetire?: () => void;
+  onNavigateTab?: (tab: ActiveTab) => void;
 }
 
 type ScalingMode = 'BALANCED' | 'CANON';
@@ -154,10 +161,15 @@ export const WorldTournamentView: React.FC<WorldTournamentViewProps> = ({
   onGoToTrainingDojo,
   onGoToSagaBattles,
   onGoToDragonBalls,
+  onGoToRetire,
+  onNavigateTab,
 }) => {
-  const [pool, setPool] = useState<TournamentFighter[]>(() => drawRandomTournamentPool(12));
+  const [pool, setPool] = useState<TournamentFighter[]>(() =>
+    drawRandomTournamentPool(50, player.worldYear, player.sagaFighterTraining)
+  );
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [poolFilter, setPoolFilter] = useState<PoolFilter>('ALL');
+  const [searchQuery, setSearchQuery] = useState('');
   const [scalingMode, setScalingMode] = useState<ScalingMode>('BALANCED');
   const [phase, setPhase] = useState<TournamentPhase>('LOBBY');
   const [bracket, setBracket] = useState<TournamentBracketState | null>(null);
@@ -175,7 +187,31 @@ export const WorldTournamentView: React.FC<WorldTournamentViewProps> = ({
     };
   }, []);
 
-  const allEligibleCount = useMemo(() => getAllTournamentEligibleFighters().length, []);
+  // Automatically filter out any drawn fighters who aged >= 60 or passed into the Afterlife as worldYear advances
+  useEffect(() => {
+    setPool((prevPool) => {
+      const stillEligible = prevPool.filter((f) => {
+        if (isSagaFighterInAfterlife(f, player.worldYear)) return false;
+        const age = getFighterCurrentAge(f, player.worldYear);
+        return age === null || age < WORLD_TOURNAMENT_MAX_AGE;
+      });
+      if (stillEligible.length === prevPool.length && prevPool.length === 50) return prevPool;
+      const existingIds = new Set(stillEligible.map((f) => f.id));
+      const replacement = drawRandomTournamentPool(
+        50,
+        player.worldYear,
+        player.sagaFighterTraining
+      ).filter((f) => !existingIds.has(f.id));
+      return [...stillEligible, ...replacement].slice(0, 50);
+    });
+  }, [player.worldYear, player.sagaFighterTraining]);
+
+  const allEligibleCount = useMemo(
+    () => getAllTournamentEligibleFighters(player.worldYear, player.sagaFighterTraining).length,
+    [player.worldYear, player.sagaFighterTraining]
+  );
+  const playerAge = getPlayerAge(player);
+  const isOverAgeLimit = playerAge >= WORLD_TOURNAMENT_MAX_AGE;
   const effectivePL = getEffectivePowerLevel(player);
   const activeRace = getRaceById(player.raceId);
   const raceSkills = getRaceCombatSkills(player.raceId);
@@ -257,7 +293,7 @@ export const WorldTournamentView: React.FC<WorldTournamentViewProps> = ({
 
   const handleRerollPool = () => {
     soundEngine.playClick();
-    const nextPool = drawRandomTournamentPool(12);
+    const nextPool = drawRandomTournamentPool(50, player.worldYear, player.sagaFighterTraining);
     setPool(nextPool);
     setSelectedIds((prev) => prev.filter((id) => nextPool.some((f) => f.id === id)));
   };
@@ -299,7 +335,7 @@ export const WorldTournamentView: React.FC<WorldTournamentViewProps> = ({
   );
 
   const handleStartTournament = () => {
-    if (!isTournamentOpen || player.isDead || selectedFighters.length !== 7) return;
+    if (!isTournamentOpen || player.isDead || isOverAgeLimit || selectedFighters.length !== 7) return;
     soundEngine.playTransform();
 
     // Resolve the 3 non-player Quarterfinal CPU matches immediately so bracket shows live matchups
@@ -326,7 +362,7 @@ export const WorldTournamentView: React.FC<WorldTournamentViewProps> = ({
   };
 
   const startCurrentRoundMatch = () => {
-    if (!bracket) return;
+    if (!bracket || isOverAgeLimit || player.isDead) return;
     const opponent =
       bracket.roundIndex === 0
         ? bracket.entrants[0]
@@ -875,7 +911,7 @@ export const WorldTournamentView: React.FC<WorldTournamentViewProps> = ({
                 setCompletedSummary(null);
                 setBracket(null);
                 setSelectedIds([]);
-                setPool(drawRandomTournamentPool(12));
+                setPool(drawRandomTournamentPool(50, player.worldYear, player.sagaFighterTraining));
                 setPhase('LOBBY');
               }}
               className="rounded-lg bg-amber-500 px-5 py-2.5 text-xs font-bold text-slate-950 hover:bg-amber-400 transition-colors whitespace-nowrap"
@@ -1370,11 +1406,19 @@ export const WorldTournamentView: React.FC<WorldTournamentViewProps> = ({
 
   // LOBBY OR 5-YEAR GAP COOLDOWN SCREEN
   const filteredPool = pool.filter((f) => {
-    if (poolFilter === 'ALL') return true;
-    if (poolFilter === 'SAGA_AND_Z') {
-      return f.sourceCategory === 'SAGA_BOSS' || f.sourceCategory === 'Z_FIGHTER';
+    if (poolFilter === 'SAGA_AND_Z' && f.sourceCategory !== 'SAGA_BOSS' && f.sourceCategory !== 'Z_FIGHTER') {
+      return false;
     }
-    return f.sourceCategory === 'BUDOKAI';
+    if (poolFilter === 'BUDOKAI' && f.sourceCategory !== 'BUDOKAI') {
+      return false;
+    }
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      f.name.toLowerCase().includes(q) ||
+      f.originLabel.toLowerCase().includes(q) ||
+      f.signatureMove.toLowerCase().includes(q)
+    );
   });
 
   const sagaInPoolCount = pool.filter(
@@ -1392,6 +1436,8 @@ export const WorldTournamentView: React.FC<WorldTournamentViewProps> = ({
               <span>World Timeline: Age {player.worldYear}</span>
               <span aria-hidden="true">·</span>
               <span>{TOURNAMENT_GAP_YEARS}-Year Tournament Cycle</span>
+              <span aria-hidden="true">·</span>
+              <span>Age Limit: Under {WORLD_TOURNAMENT_MAX_AGE} yrs</span>
             </div>
             <h2 className="font-display text-2xl tracking-wide text-white">
               {getOrdinal(player.tournamentEdition)} World Martial Arts Tournament
@@ -1401,12 +1447,14 @@ export const WorldTournamentView: React.FC<WorldTournamentViewProps> = ({
               <span aria-hidden="true"> · </span>
               <span>Entered: {player.tournamentsEntered}</span>
               <span aria-hidden="true"> · </span>
-              <span>{allEligibleCount} Total Fighters Eligible (Budokai, Z Fighters &amp; Saga Villains)</span>
+              <span>Your Age: {playerAge} yrs</span>
+              <span aria-hidden="true"> · </span>
+              <span>{allEligibleCount} Canon &amp; {pool.length} Drawn Contenders (Under Age {WORLD_TOURNAMENT_MAX_AGE})</span>
             </p>
           </div>
 
           <div className="rounded-lg border border-slate-800 bg-[#0B101B] px-4 py-2.5 text-right shrink-0">
-            <p className="text-[11px] text-slate-400">Tournament Status</p>
+            <p className="text-xs text-slate-400">Tournament Status</p>
             <p
               className={`font-display text-lg ${
                 isTournamentOpen ? 'text-emerald-400' : 'text-amber-300'
@@ -1418,6 +1466,20 @@ export const WorldTournamentView: React.FC<WorldTournamentViewProps> = ({
             </p>
           </div>
         </div>
+
+        {onNavigateTab && (
+          <QuickRouteBar
+            title="Quick Access:"
+            onNavigate={onNavigateTab}
+            routes={[
+              { tab: 'DOJO', label: 'Training Dojo' },
+              { tab: 'FORMS', label: 'Transformations' },
+              { tab: 'BATTLES', label: 'Saga Battles' },
+              { tab: 'DRAGON_BALLS', label: 'Dragon Balls' },
+              { tab: 'ACHIEVEMENTS', label: 'Achievements' },
+            ]}
+          />
+        )}
 
         {/* 5-Year Gap Intermission Panel when Tournament is Closed */}
         {!isTournamentOpen && (
@@ -1474,6 +1536,43 @@ export const WorldTournamentView: React.FC<WorldTournamentViewProps> = ({
       {/* Registration & Random Fighter Selection when Tournament is Open */}
       {isTournamentOpen && (
         <div className="space-y-4">
+          {isOverAgeLimit && (
+            <div className="rounded-xl border border-rose-500/50 bg-rose-950/25 p-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-1">
+                <p className="text-xs font-bold text-rose-200">
+                  Age Limit Reached ({playerAge} yrs · Max Under {WORLD_TOURNAMENT_MAX_AGE})
+                </p>
+                <p className="text-xs text-rose-200/85">
+                  World Martial Arts Tournament rules only allow fighters under age {WORLD_TOURNAMENT_MAX_AGE} to compete. Wish for youth using the Dragon Balls or Retire &amp; Pass the Torch to a younger successor!
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    onGoToDragonBalls();
+                  }}
+                  className="rounded-lg bg-emerald-500 px-3.5 py-2 text-xs font-bold text-slate-950 hover:bg-emerald-400 whitespace-nowrap"
+                >
+                  Wish for Youth (Dragon Balls)
+                </button>
+                {onGoToRetire && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      onGoToRetire();
+                    }}
+                    className="rounded-lg bg-amber-500 px-3.5 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400 whitespace-nowrap"
+                  >
+                    Retire &amp; Pass the Torch
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
           {player.isDead && (
             <div className="rounded-xl border border-amber-500/45 bg-amber-950/25 p-4 flex flex-wrap items-center justify-between gap-3">
               <p className="text-xs text-amber-200">
@@ -1501,7 +1600,7 @@ export const WorldTournamentView: React.FC<WorldTournamentViewProps> = ({
                   Select 7 Tournament Fighters ({selectedFighters.length}/7)
                 </h3>
                 <p className="text-xs text-slate-400">
-                  Randomly drawn pool includes {sagaInPoolCount} Saga / Z Fighters and {pool.length - sagaInPoolCount} Budokai contenders.
+                  {pool.length}-fighter pool (all under age {WORLD_TOURNAMENT_MAX_AGE}) includes {sagaInPoolCount} Saga / Z Fighters and {pool.length - sagaInPoolCount} Random &amp; Budokai contenders.
                 </p>
               </div>
 
@@ -1512,7 +1611,7 @@ export const WorldTournamentView: React.FC<WorldTournamentViewProps> = ({
                   className="flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-700 transition-colors whitespace-nowrap shrink-0"
                 >
                   <RefreshCw className="h-3.5 w-3.5 text-amber-400" />
-                  Reroll Random Fighters
+                  Reroll 50 Fighters
                 </button>
                 <button
                   type="button"
@@ -1544,8 +1643,8 @@ export const WorldTournamentView: React.FC<WorldTournamentViewProps> = ({
                 {(
                   [
                     { id: 'ALL', label: `All Drawn (${pool.length})` },
-                    { id: 'SAGA_AND_Z', label: `Saga & Z Fighters (${sagaInPoolCount})` },
-                    { id: 'BUDOKAI', label: `Budokai Contenders (${pool.length - sagaInPoolCount})` },
+                    { id: 'SAGA_AND_Z', label: `Saga & Z (${sagaInPoolCount})` },
+                    { id: 'BUDOKAI', label: `Budokai & Random (${pool.length - sagaInPoolCount})` },
                   ] as const
                 ).map((tab) => (
                   <button
@@ -1566,36 +1665,49 @@ export const WorldTournamentView: React.FC<WorldTournamentViewProps> = ({
                 ))}
               </div>
 
-              {/* Power Mode Toggle */}
-              <div className="flex items-center gap-1 rounded-lg bg-slate-900/90 p-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundEngine.playClick();
-                    setScalingMode('BALANCED');
-                  }}
-                  className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                    scalingMode === 'BALANCED'
-                      ? 'bg-sky-500 text-slate-950'
-                      : 'text-slate-300 hover:text-white'
-                  }`}
-                >
-                  Balanced Bracket
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundEngine.playClick();
-                    setScalingMode('CANON');
-                  }}
-                  className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                    scalingMode === 'CANON'
-                      ? 'bg-rose-500 text-white'
-                      : 'text-slate-300 hover:text-white'
-                  }`}
-                >
-                  Canon Power
-                </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative w-56">
+                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search 50 fighters..."
+                    className="w-full rounded-lg border border-slate-700 bg-slate-900 pl-8 pr-3 py-1.5 text-xs text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
+                  />
+                </div>
+
+                {/* Power Mode Toggle */}
+                <div className="flex items-center gap-1 rounded-lg bg-slate-900/90 p-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setScalingMode('BALANCED');
+                    }}
+                    className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                      scalingMode === 'BALANCED'
+                        ? 'bg-sky-500 text-slate-950'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    Balanced Bracket
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setScalingMode('CANON');
+                    }}
+                    className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                      scalingMode === 'CANON'
+                        ? 'bg-rose-500 text-white'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    Canon Power
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -1624,11 +1736,13 @@ export const WorldTournamentView: React.FC<WorldTournamentViewProps> = ({
 
               <button
                 type="button"
-                disabled={player.isDead || selectedFighters.length !== 7}
+                disabled={player.isDead || isOverAgeLimit || selectedFighters.length !== 7}
                 onClick={handleStartTournament}
                 className="rounded-lg bg-amber-500 px-5 py-2.5 text-xs font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-45 transition-colors whitespace-nowrap shrink-0"
               >
-                {selectedFighters.length === 7
+                {isOverAgeLimit
+                  ? `Age ${playerAge} (60+ Restricted)`
+                  : selectedFighters.length === 7
                   ? 'Begin Tournament'
                   : `Select ${7 - selectedFighters.length} More`}
               </button>
@@ -1636,7 +1750,7 @@ export const WorldTournamentView: React.FC<WorldTournamentViewProps> = ({
           </div>
 
           {/* Drawn Random Fighters Grid */}
-          <div className="grid gap-3.5 md:grid-cols-2">
+          <div className="grid gap-3.5 md:grid-cols-2 max-h-[680px] overflow-y-auto pr-1">
             {filteredPool.map((fighter) => {
               const slotIdx = selectedIds.indexOf(fighter.id);
               const isSelected = slotIdx !== -1;

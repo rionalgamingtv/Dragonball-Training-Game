@@ -7,11 +7,54 @@
     --font-mono: 'JetBrains Mono', ui-monospace, monospace;
   }
 
+  html.a11y-large-text {
+    font-size: 18px;
+  }
+
   body {
     font-family: var(--font-sans);
     background-color: #0B101B;
     color: #F1F5F9;
   }
+
+  html.a11y-high-contrast body {
+    background-color: #03060D;
+    color: #FFFFFF;
+  }
+
+  :where(button, a, input, select, textarea, [role="button"], [tabindex]):focus-visible {
+    outline: 2px solid #FBBF24;
+    outline-offset: 2px;
+  }
+}
+
+html.a11y-high-contrast .bg-\[\#0B101B\] {
+  background-color: #050912 !important;
+}
+
+html.a11y-high-contrast .bg-\[\#111827\] {
+  background-color: #0C1322 !important;
+}
+
+html.a11y-high-contrast .border-slate-800 {
+  border-color: #475569 !important;
+}
+
+html.a11y-high-contrast .text-slate-400 {
+  color: #CBD5E1 !important;
+}
+
+html.a11y-high-contrast .text-slate-500 {
+  color: #94A3B8 !important;
+}
+
+html.a11y-reduced-motion *,
+html.a11y-reduced-motion *::before,
+html.a11y-reduced-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
 }
 
 .font-display {

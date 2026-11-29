@@ -15,6 +15,8 @@ import {
 } from 'lucide-react';
 import {
   ASSETS,
+  SAGA_BOSSES,
+  Z_FIGHTERS,
   computePlayerMaxHp,
   formatPowerNumber,
   getCombatModifiers,
@@ -24,8 +26,10 @@ import {
   getPlayerAge,
   getRaceById,
   getRaceCombatSkills,
+  getScaledSagaBoss,
   getTransformationAttemptInfo,
   isKaiokenFormId,
+  isSagaFighterInAfterlife,
 } from '../data/gameData';
 import {
   OTHERWORLD_FIGHTERS,
@@ -176,18 +180,57 @@ export const OtherworldTournamentView: React.FC<OtherworldTournamentViewProps> =
   const activeForm = getFormById(player.activeFormId, player.raceId, player.kaiokenMultiplier);
   const nextEdition = (player.otherworldEntered ?? 0) + 1;
 
-  const filteredPool = useMemo(() => {
-    if (quadrantFilter === 'ALL') return rosterPool;
-    return rosterPool.filter((f) => f.quadrant === quadrantFilter);
-  }, [rosterPool, quadrantFilter]);
+  const deceasedSagaFighters = useMemo<OtherworldFighter[]>(() => {
+    const quadrants: OtherworldQuadrant[] = ['NORTH', 'SOUTH', 'EAST', 'WEST'];
+    return [...Z_FIGHTERS, ...SAGA_BOSSES]
+      .filter((b) => isSagaFighterInAfterlife(b, player.worldYear))
+      .map((b, idx) => {
+        const scaled = getScaledSagaBoss(b, player.worldYear, player.sagaFighterTraining);
+        const quadrant = quadrants[idx % quadrants.length];
+        return {
+          id: `ow_saga_${b.id}`,
+          name: `${b.name} (Afterlife Halo)`,
+          quadrant,
+          quadrantLabel: `${OTHERWORLD_QUADRANT_META[quadrant].label} · Fallen Mortal`,
+          title: scaled.activeFormName
+            ? `${scaled.activeFormName} · Passed at Age ${b.maxAge ?? '?'}`
+            : `Passed at Age ${b.maxAge ?? '?'}`,
+          archetype: b.category === 'Z_FIGHTER' ? 'ALL_ROUNDER' : 'CHAMPION',
+          difficultyTier: Math.min(8, Math.max(3, b.difficultyTier)),
+          difficultyLabel: b.difficultyLabel,
+          powerLevel: scaled.powerLevel,
+          maxHp: scaled.maxHp,
+          attackPower: scaled.attackPower,
+          hpWeight: 1.04,
+          atkWeight: 1.02,
+          defenseRating: 0.12,
+          evadeChance: b.id === 'zf_goku' ? 0.17 : 0.11,
+          signatureMove: b.signatureMove,
+          specialPerk: `Entered Otherworld after passing away at Age ${b.maxAge}.`,
+          accentColor: b.accentColor,
+          avatarInitials: b.avatarInitials,
+          description: `${b.name} passed away of old age in Year ${player.worldYear} and now battles in Grand Kai's Afterlife Arena.`,
+          ageLabel: `Spirit · Died Age ${b.maxAge ?? '?'}`,
+        };
+      });
+  }, [player.worldYear, player.sagaFighterTraining]);
 
-  const selectedFighters = useMemo(
-    () =>
-      selectedIds
-        .map((id) => OTHERWORLD_FIGHTERS.find((f) => f.id === id))
-        .filter((f): f is OtherworldFighter => Boolean(f)),
-    [selectedIds]
+  const combinedPool = useMemo(
+    () => [...deceasedSagaFighters, ...rosterPool],
+    [deceasedSagaFighters, rosterPool]
   );
+
+  const filteredPool = useMemo(() => {
+    if (quadrantFilter === 'ALL') return combinedPool;
+    return combinedPool.filter((f) => f.quadrant === quadrantFilter);
+  }, [combinedPool, quadrantFilter]);
+
+  const selectedFighters = useMemo(() => {
+    const allLookup = [...OTHERWORLD_FIGHTERS, ...deceasedSagaFighters];
+    return selectedIds
+      .map((id) => allLookup.find((f) => f.id === id))
+      .filter((f): f is OtherworldFighter => Boolean(f));
+  }, [selectedIds, deceasedSagaFighters]);
 
   const computePrizePool = (placement: OtherworldTournamentRecord['playerPlacement']) => {
     const basePurse = Math.max(25000, Math.min(4500000, Math.round(Math.sqrt(effectivePL) * 210)));
@@ -236,9 +279,10 @@ export const OtherworldTournamentView: React.FC<OtherworldTournamentViewProps> =
 
   const handleAutoFillSeven = () => {
     soundEngine.playClick();
-    const existing = selectedIds.filter((id) => OTHERWORLD_FIGHTERS.some((f) => f.id === id));
+    const allLookup = [...OTHERWORLD_FIGHTERS, ...deceasedSagaFighters];
+    const existing = selectedIds.filter((id) => allLookup.some((f) => f.id === id));
     if (existing.length >= 7) return;
-    const candidates = rosterPool.filter((f) => !existing.includes(f.id)).map((f) => f.id);
+    const candidates = combinedPool.filter((f) => !existing.includes(f.id)).map((f) => f.id);
     setSelectedIds([...existing, ...candidates.slice(0, 7 - existing.length)]);
   };
 
@@ -1441,7 +1485,7 @@ export const OtherworldTournamentView: React.FC<OtherworldTournamentViewProps> =
         <div className="flex flex-wrap items-center gap-1.5">
           {(
             [
-              { id: 'ALL', label: 'All 4 Quadrants (12)' },
+              { id: 'ALL', label: `All 4 Quadrants (${combinedPool.length})` },
               { id: 'NORTH', label: 'North Kai' },
               { id: 'SOUTH', label: 'South Kai' },
               { id: 'EAST', label: 'East Kai' },

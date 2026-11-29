@@ -9,6 +9,7 @@ import {
   getEffectiveGravityConfig,
   getEffectiveStats,
   getRaceById,
+  getSaiyanTrainingModifiers,
 } from '../data/gameData';
 import {
   OTHERWORLD_KAI_MASTERS,
@@ -16,8 +17,9 @@ import {
   getOtherworldKaiMaster,
   sanitizeOtherworldTraining,
 } from '../data/otherworldTrainingData';
-import { OtherworldKaiMasterId, PlayerProgress } from '../types/game';
+import { KaiPlanetId, OtherworldKaiMasterId, PlayerProgress } from '../types/game';
 import { soundEngine } from '../utils/sound';
+import { AfterlifeMapPanel } from './AfterlifeMapPanel';
 
 export interface OtherworldSpiritDrillPayload {
   masterId: OtherworldKaiMasterId;
@@ -38,10 +40,14 @@ interface OtherworldTrainingViewProps {
   onSelectMaster: (masterId: OtherworldKaiMasterId) => void;
   onCompleteSpiritDrill: (payload: OtherworldSpiritDrillPayload) => void;
   onToggleAfterlifeAutoTraining: () => void;
+  onSelectKaiPlanet: (planetId: KaiPlanetId) => void;
+  onUnlockKaiPlanet: (planetId: KaiPlanetId) => void;
+  onTrainAfterlifeLocation: (nodeId: string) => string | void;
   onRestRecover: () => void;
   onUseSenzu: () => void;
   onGoToSagaBattles: () => void;
   onGoToDragonBalls: () => void;
+  onGoToOtherworldTournament: () => void;
 }
 
 interface SpiritTarget {
@@ -56,10 +62,14 @@ export const OtherworldTrainingView: React.FC<OtherworldTrainingViewProps> = ({
   onSelectMaster,
   onCompleteSpiritDrill,
   onToggleAfterlifeAutoTraining,
+  onSelectKaiPlanet,
+  onUnlockKaiPlanet,
+  onTrainAfterlifeLocation,
   onRestRecover,
   onUseSenzu,
   onGoToSagaBattles,
   onGoToDragonBalls,
+  onGoToOtherworldTournament,
 }) => {
   const owState = sanitizeOtherworldTraining(player.otherworldTraining);
   const activeMaster = getOtherworldKaiMaster(owState.activeMasterId);
@@ -67,17 +77,23 @@ export const OtherworldTrainingView: React.FC<OtherworldTrainingViewProps> = ({
   const spirit = effectiveStats.spirit;
   const race = getRaceById(player.raceId);
   const activeGravity = getEffectiveGravityConfig(player);
+  const saiyanTraining = getSaiyanTrainingModifiers(player);
+  const saiyanGainMult = saiyanTraining.gainMultiplier;
   const autoRates = computeAfterlifeTickRates(player);
   const autoSession = player.afterlifeTraining;
   const autoEnabled = autoSession?.enabled ?? true;
 
   const isDead = Boolean(player.isDead);
-  const staminaCost = activeMaster.trialStaminaCost;
+  const staminaCost = Math.max(
+    1,
+    Math.round(activeMaster.trialStaminaCost * saiyanTraining.staminaCostMultiplier)
+  );
   const canAffordStamina = player.stamina >= staminaCost;
 
   const [trialRunning, setTrialRunning] = useState(false);
   const [meditating, setMeditating] = useState(false);
   const [lastSummary, setLastSummary] = useState<string | null>(null);
+  const trialSectionRef = useRef<HTMLDivElement | null>(null);
 
   // South Kai Trial: 40-Ton Spirit Cuffs (6 lockouts)
   const [cuffHeight, setCuffHeight] = useState(0);
@@ -158,9 +174,9 @@ export const OtherworldTrainingView: React.FC<OtherworldTrainingViewProps> = ({
     (quality: number) => {
       const gravityFactor = Math.max(1, Math.sqrt(activeGravity.gainBoost));
       const baseScale = Math.max(220, Math.round(player.basePowerLevel * 0.008));
-      return Math.round(baseScale * gravityFactor * quality);
+      return Math.max(20, Math.round(baseScale * gravityFactor * quality * saiyanGainMult));
     },
-    [activeGravity.gainBoost, player.basePowerLevel]
+    [activeGravity.gainBoost, player.basePowerLevel, saiyanGainMult]
   );
 
   // ----- South Kai Trial -----
@@ -197,8 +213,8 @@ export const OtherworldTrainingView: React.FC<OtherworldTrainingViewProps> = ({
         setCuffHeight(100);
         const gravScale = Math.max(1, Math.sqrt(activeGravity.multiplier));
         const powerGain = scalePowerReward(1.25);
-        const strengthGain = Math.max(4, Math.round(6 * gravScale));
-        const enduranceGain = Math.max(2, Math.round(3 * gravScale));
+        const strengthGain = Math.max(1, Math.round(6 * gravScale * saiyanGainMult));
+        const enduranceGain = Math.max(1, Math.round(3 * gravScale * saiyanGainMult));
         const spiritXpGain = 36;
         const summary = `South Kai Trial Complete: +${formatPowerNumber(powerGain)} PL · +${strengthGain} Strength · +${enduranceGain} Endurance · +${spiritXpGain} Spirit XP`;
         setLastSummary(summary);
@@ -231,6 +247,7 @@ export const OtherworldTrainingView: React.FC<OtherworldTrainingViewProps> = ({
     activeGravity.multiplier,
     onCompleteSpiritDrill,
     owState.activeMasterId,
+    saiyanGainMult,
     scalePowerReward,
     staminaCost,
     stopAllTrials,
@@ -280,7 +297,7 @@ export const OtherworldTrainingView: React.FC<OtherworldTrainingViewProps> = ({
         const hits = sprintHitsRef.current;
         const gravScale = Math.max(1, Math.sqrt(activeGravity.multiplier));
         const powerGain = scalePowerReward(0.95 + hits * 0.06);
-        const speedGain = Math.max(4, Math.round((3 + hits * 0.5) * gravScale));
+        const speedGain = Math.max(1, Math.round((3 + hits * 0.5) * gravScale * saiyanGainMult));
         const spiritXpGain = 26 + Math.min(20, hits * 2);
         const summary = `East Kai Sky Sprint (${hits} rings): +${formatPowerNumber(powerGain)} PL · +${speedGain} Speed · +${spiritXpGain} Spirit XP`;
         setLastSummary(summary);
@@ -368,7 +385,7 @@ export const OtherworldTrainingView: React.FC<OtherworldTrainingViewProps> = ({
       stopAllTrials();
       const gravScale = Math.max(1, Math.sqrt(activeGravity.multiplier));
       const powerGain = scalePowerReward(0.95 + nextScore * 0.06);
-      const kiGain = Math.max(4, Math.round((3 + nextScore * 0.45) * gravScale));
+      const kiGain = Math.max(1, Math.round((3 + nextScore * 0.45) * gravScale * saiyanGainMult));
       const spiritXpGain = 24 + nextScore * 2;
       const summary = `West Kai Spirit Flow (${nextScore}/12 Flow): +${formatPowerNumber(powerGain)} PL · +${kiGain} Ki Control · +12 Mastery XP · +${spiritXpGain} Spirit XP`;
       setLastSummary(summary);
@@ -412,8 +429,8 @@ export const OtherworldTrainingView: React.FC<OtherworldTrainingViewProps> = ({
         const hits = haloHitsRef.current;
         const gravScale = Math.max(1, Math.sqrt(activeGravity.multiplier));
         const powerGain = scalePowerReward(1.2 + hits * 0.07);
-        const enduranceGain = Math.max(4, Math.round((3 + hits * 0.45) * gravScale));
-        const allOther = Math.max(2, Math.round((1.5 + hits * 0.2) * gravScale));
+        const enduranceGain = Math.max(1, Math.round((3 + hits * 0.45) * gravScale * saiyanGainMult));
+        const allOther = Math.max(1, Math.round((1.5 + hits * 0.2) * gravScale * saiyanGainMult));
         const spiritXpGain = 28 + Math.min(22, hits * 2);
         const summary = `Grand Kai Halo Spar (${hits} harmonies): +${formatPowerNumber(powerGain)} PL · +${enduranceGain} Endurance · +${allOther} All Stats · +${spiritXpGain} Spirit XP`;
         setLastSummary(summary);
@@ -664,6 +681,23 @@ export const OtherworldTrainingView: React.FC<OtherworldTrainingViewProps> = ({
         </div>
       </section>
 
+      {/* Interactive Afterlife & Kai Realms Map */}
+      <AfterlifeMapPanel
+        player={player}
+        onSelectKaiPlanet={onSelectKaiPlanet}
+        onUnlockKaiPlanet={onUnlockKaiPlanet}
+        onTrainAfterlifeLocation={onTrainAfterlifeLocation}
+        onSelectOtherworldMaster={onSelectMaster}
+        onRestRecover={onRestRecover}
+        onUseSenzu={onUseSenzu}
+        onGoToOtherworldTournament={onGoToOtherworldTournament}
+        onFocusMasterTrial={() => {
+          window.setTimeout(() => {
+            trialSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }, 60);
+        }}
+      />
+
       {/* Four Kai Masters Selection Grid */}
       <section className="rounded-xl border border-slate-800 bg-[#111827] p-5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -793,7 +827,7 @@ export const OtherworldTrainingView: React.FC<OtherworldTrainingViewProps> = ({
 
       {/* Active Kai Spirit Trial & Afterlife Auto-Training Controls */}
       {isDead && (
-        <div className="grid gap-6 lg:grid-cols-12 items-start">
+        <div ref={trialSectionRef} className="grid gap-6 lg:grid-cols-12 items-start">
           {/* Interactive Kai Spirit Trial */}
           <section className="lg:col-span-7 rounded-xl border border-slate-800 bg-[#111827] p-5 space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-3">

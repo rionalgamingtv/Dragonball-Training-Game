@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowDownCircle,
+  Clock,
   Crown,
   HeartPulse,
   History,
@@ -12,16 +13,31 @@ import {
   Zap,
 } from 'lucide-react';
 import {
+  EARTH_DRAGON_BALL_MAX_USES_BEFORE_STONE,
   GRAVITY_TIERS,
+  formatDurationClock,
+  formatFormMultiplier,
   formatPowerNumber,
-  getFormsForRace,
+  getAvailableFormsForPlayer,
   getRaceById,
   getUnsuppressedPowerLevel,
+  isEarthDragonBallsStone,
   isKaiokenFormId,
+  isSaiyanBloodlineRace,
+  isSsj1FormId,
   normalizeKaiokenMultiplier,
 } from '../data/gameData';
-import { DragonBallSetType, PlayerProgress, SaiyanFormId, WishHistoryEntry } from '../types/game';
+import {
+  ActiveTab,
+  DragonBallSetType,
+  PlayerProgress,
+  SaiyanFormId,
+  WishHistoryEntry,
+} from '../types/game';
 import { soundEngine } from '../utils/sound';
+import { QuickRouteBar } from './QuickRouteBar';
+
+type WishCategoryFilter = 'ALL' | 'FORMS' | 'POWER' | 'BLESSINGS' | 'UTILITY';
 
 export interface ShenronWishPayload {
   wishTitle: string;
@@ -48,6 +64,8 @@ export interface ShenronWishPayload {
   kaiokenMultiplier?: number;
   masteryAllGain?: number;
   unlockGravityId?: string;
+  requiresGodhoodDenied?: boolean;
+  requiresLineageDenied?: boolean;
 }
 
 interface DragonBallsViewProps {
@@ -56,6 +74,7 @@ interface DragonBallsViewProps {
   shakeKey: number;
   onRadarHunt: (setType: DragonBallSetType) => void;
   onGrantWish: (wish: ShenronWishPayload, setType: DragonBallSetType) => void;
+  onNavigateTab?: (tab: ActiveTab) => void;
 }
 
 const STAR_COORDS: Record<number, Array<[number, number]>> = {
@@ -105,29 +124,40 @@ const DragonBallSvg: React.FC<{
   stars: number;
   collected: boolean;
   setType: DragonBallSetType;
-}> = ({ stars, collected, setType }) => {
+  isStone?: boolean;
+}> = ({ stars, collected, setType, isStone = false }) => {
   const coords = STAR_COORDS[stars] ?? STAR_COORDS[1];
-  const gradId = `db-grad-${setType}-${stars}`;
-  const shadowClass =
-    setType === 'SUPER'
-      ? 'drop-shadow-[0_0_16px_rgba(168,85,247,0.8)]'
-      : setType === 'NAMEK'
-      ? 'drop-shadow-[0_0_16px_rgba(16,185,129,0.75)]'
-      : 'drop-shadow-[0_0_14px_rgba(245,158,11,0.7)]';
+  const gradId = `db-grad-${setType}-${stars}-${isStone ? 'stone' : 'lit'}`;
+  const shadowClass = isStone
+    ? ''
+    : setType === 'SUPER'
+    ? 'drop-shadow-[0_0_16px_rgba(168,85,247,0.8)]'
+    : setType === 'NAMEK'
+    ? 'drop-shadow-[0_0_16px_rgba(16,185,129,0.75)]'
+    : 'drop-shadow-[0_0_14px_rgba(245,158,11,0.7)]';
   const sizeClass = setType === 'SUPER' ? 'h-16 w-16 sm:h-18 sm:w-18' : 'h-16 w-16';
-  const stop0 = setType === 'SUPER' ? '#FDE047' : setType === 'NAMEK' ? '#A7F3D0' : '#FEF08A';
-  const stop1 = setType === 'SUPER' ? '#F59E0B' : setType === 'NAMEK' ? '#FBBF24' : '#F59E0B';
-  const stop2 = setType === 'SUPER' ? '#7E22CE' : setType === 'NAMEK' ? '#047857' : '#B45309';
-  const strokeColor =
-    setType === 'SUPER' ? '#E9D5FF' : setType === 'NAMEK' ? '#34D399' : '#FCD34D';
+  const stop0 = isStone ? '#94A3B8' : setType === 'SUPER' ? '#FDE047' : setType === 'NAMEK' ? '#A7F3D0' : '#FEF08A';
+  const stop1 = isStone ? '#64748B' : setType === 'SUPER' ? '#F59E0B' : setType === 'NAMEK' ? '#FBBF24' : '#F59E0B';
+  const stop2 = isStone ? '#334155' : setType === 'SUPER' ? '#7E22CE' : setType === 'NAMEK' ? '#047857' : '#B45309';
+  const strokeColor = isStone
+    ? '#475569'
+    : setType === 'SUPER'
+    ? '#E9D5FF'
+    : setType === 'NAMEK'
+    ? '#34D399'
+    : '#FCD34D';
 
   return (
     <svg
       viewBox="0 0 100 100"
       className={`${sizeClass} transition-transform duration-200 ${
-        collected ? `${shadowClass} scale-100` : 'opacity-35 grayscale'
+        isStone
+          ? 'opacity-85 grayscale scale-100'
+          : collected
+          ? `${shadowClass} scale-100`
+          : 'opacity-35 grayscale'
       }`}
-      aria-label={`${stars}-Star ${setType} Dragon Ball`}
+      aria-label={`${stars}-Star ${setType} Dragon Ball${isStone ? ' (Stone)' : ''}`}
     >
       <defs>
         <radialGradient id={gradId} cx="35%" cy="30%" r="70%">
@@ -140,17 +170,33 @@ const DragonBallSvg: React.FC<{
         cx="50"
         cy="50"
         r="44"
-        fill={collected ? `url(#${gradId})` : '#1E293B'}
-        stroke={collected ? strokeColor : '#475569'}
+        fill={collected || isStone ? `url(#${gradId})` : '#1E293B'}
+        stroke={collected || isStone ? strokeColor : '#475569'}
         strokeWidth="3"
       />
-      <ellipse cx="36" cy="28" rx="14" ry="7" fill="#FFFFFF" opacity={collected ? 0.35 : 0.12} transform="rotate(-24 36 28)" />
+      <ellipse
+        cx="36"
+        cy="28"
+        rx="14"
+        ry="7"
+        fill="#FFFFFF"
+        opacity={isStone ? 0.14 : collected ? 0.35 : 0.12}
+        transform="rotate(-24 36 28)"
+      />
       {coords.map(([cx, cy], idx) => (
         <polygon
           key={idx}
           points="0,-7 2,-2 7,-2 3,1 4,6 0,3 -4,6 -3,1 -7,-2 -2,-2"
           transform={`translate(${cx}, ${cy}) scale(0.95)`}
-          fill={collected ? (setType === 'SUPER' ? '#9333EA' : '#DC2626') : '#64748B'}
+          fill={
+            isStone
+              ? '#334155'
+              : collected
+              ? setType === 'SUPER'
+                ? '#9333EA'
+                : '#DC2626'
+              : '#64748B'
+          }
         />
       ))}
     </svg>
@@ -460,7 +506,7 @@ function getSafeFiniteBasePL(player: PlayerProgress): number {
     Number.isFinite(player.basePowerLevel) &&
     player.basePowerLevel >= 1
   ) {
-    return Math.min(player.basePowerLevel, 1e24);
+    return Math.min(player.basePowerLevel, 1e27);
   }
   return 1_000_000;
 }
@@ -475,12 +521,12 @@ function getPowerOverflowStatus(player: PlayerProgress) {
     !Number.isFinite(rawEffectivePL);
   const isCriticalOverflow =
     hasNumericalError ||
-    player.basePowerLevel >= 1e21 ||
-    rawEffectivePL >= 1e24;
+    player.basePowerLevel >= 1e24 ||
+    rawEffectivePL >= 1e30;
   const isHighPowerWarning =
     isCriticalOverflow ||
-    player.basePowerLevel >= 1_000_000_000_000_000 ||
-    rawEffectivePL >= 1_000_000_000_000_000_000;
+    player.basePowerLevel >= 1e21 ||
+    rawEffectivePL >= 1e27;
 
   return {
     rawEffectivePL,
@@ -757,21 +803,26 @@ function interpretCustomWish(rawText: string, player: PlayerProgress): ShenronWi
     };
   }
 
-  // Check Godhood wishes
-  const raceForms = getFormsForRace(player.raceId);
+  // Check Godhood wishes (do not intercept explicit Divine SSJ transformation wishes)
+  const wantsDivineSSJ =
+    lower.includes('divine ssj') ||
+    lower.includes('divine super saiyan') ||
+    lower.includes('divine_ssj');
+  const raceForms = getAvailableFormsForPlayer(player);
   const godTierForms = raceForms
     .filter((f) => f.multiplier >= 4000 && f.multiplier < 500000)
     .slice(0, 2)
     .map((f) => f.id);
 
   if (
-    lower.includes('godhood') ||
-    lower.includes('god') ||
-    lower.includes('deity') ||
-    lower.includes('divine') ||
-    lower.includes('beerus') ||
-    lower.includes('whis') ||
-    lower.includes('angel')
+    !wantsDivineSSJ &&
+    (lower.includes('godhood') ||
+      lower.includes('god') ||
+      lower.includes('deity') ||
+      lower.includes('divine') ||
+      lower.includes('beerus') ||
+      lower.includes('whis') ||
+      lower.includes('angel'))
   ) {
     return {
       wishTitle: text,
@@ -790,6 +841,7 @@ function interpretCustomWish(rawText: string, player: PlayerProgress): ShenronWi
 
   // Check Transformation / Ascended Form wishes
   if (
+    wantsDivineSSJ ||
     lower.includes('kaioken') ||
     lower.includes('ssbk') ||
     lower.includes('ssj5') ||
@@ -850,9 +902,77 @@ function interpretCustomWish(rawText: string, player: PlayerProgress): ShenronWi
       }
     }
 
-    const lockedForms = raceForms.filter((f) => !player.unlockedForms.includes(f.id));
+    const isKaiokenCapped =
+      isSaiyanBloodlineRace(player.raceId) && player.canBecomeSuperSaiyan === false;
+    const isWishingForSSJ1 =
+      lower.includes('ssj1') ||
+      lower.includes('super saiyan 1') ||
+      lower.includes('first form') ||
+      (lower.includes('super saiyan') && !lower.includes('2') && !lower.includes('3') && !lower.includes('4') && !lower.includes('5')) ||
+      (lower.includes('ssj') && !lower.includes('2') && !lower.includes('3') && !lower.includes('4') && !lower.includes('5') && !lower.includes('bk'));
+
+    const requestedSSJLine =
+      wantsDivineSSJ ||
+      lower.includes('ssbk') ||
+      lower.includes('ssb') ||
+      (!isWishingForSSJ1 && (lower.includes('ssj2') || lower.includes('ssj3') || lower.includes('ssj4') || lower.includes('ssj5'))) ||
+      lower.includes('ultra instinct') ||
+      /\bui2?\b/.test(lower) ||
+      lower.includes('mythical') ||
+      lower.includes('ultimate') ||
+      lower.includes('mystic') ||
+      lower.includes('beast');
+
+    if (isKaiokenCapped && requestedSSJLine && !isWishingForSSJ1) {
+      return {
+        wishTitle: text,
+        shenronResponse:
+          'Even the Eternal Dragon cannot grant higher Super Saiyan forms to this bloodline—however, Shenron can awaken Super Saiyan 1 (or Half-Breed SSJ1) and nothing beyond!',
+        requiresLineageDenied: true,
+      };
+    }
+
+    if (isKaiokenCapped && isWishingForSSJ1) {
+      const targetSsj1 =
+        raceForms.find((f) => isSsj1FormId(f.id)) ??
+        raceForms.find((f) => f.multiplier > 1 && !isKaiokenFormId(f.id));
+      if (targetSsj1 && !player.unlockedForms.includes(targetSsj1.id)) {
+        return {
+          wishTitle: text,
+          shenronResponse:
+            `By divine miracle, the Dragon Balls bypass your Kaioken ceiling to awaken the legendary ${targetSsj1.name}! Note: Higher Super Saiyan forms (SSJ2+) remain beyond your reach.`,
+          unlockFormIds: [targetSsj1.id],
+          masteryAllGain: 80,
+          basePLGain: Math.max(80000, Math.round(safeBasePL * 0.3)),
+        };
+      }
+      if (targetSsj1 && player.unlockedForms.includes(targetSsj1.id)) {
+        return {
+          wishTitle: text,
+          shenronResponse:
+            `${targetSsj1.name} is already unlocked by the Dragon Balls! Higher Super Saiyan forms (SSJ2+) remain sealed for this bloodline, so I have boosted your Form Mastery and Base Power instead.`,
+          masteryAllGain: 120,
+          basePLGain: Math.max(100000, Math.round(safeBasePL * 0.35)),
+        };
+      }
+    }
+
+    if (wantsDivineSSJ && !player.hasGodhood) {
+      return {
+        wishTitle: text,
+        shenronResponse:
+          'Mortals cannot learn Divine Super Saiyan! Wish for True Godhood first, then awaken Divine SSJ.',
+        requiresGodhoodDenied: true,
+      };
+    }
+
+    const lockedForms = raceForms.filter(
+      (f) => !player.unlockedForms.includes(f.id) && (!f.requiresGodhood || player.hasGodhood)
+    );
     let targetForm = lockedForms[0];
-    if (lower.includes('ui2') || lower.includes('ui 2') || lower.includes('ultra instinct 2')) {
+    if (wantsDivineSSJ) {
+      targetForm = raceForms.find((f) => f.id === 'divine_ssj') ?? raceForms[raceForms.length - 1] ?? targetForm;
+    } else if (lower.includes('ui2') || lower.includes('ui 2') || lower.includes('ultra instinct 2')) {
       targetForm = raceForms.find((f) => f.id === 'ui2') ?? raceForms[raceForms.length - 1] ?? targetForm;
     } else if (lower.includes('ssj5') || lower.includes('mythical')) {
       targetForm =
@@ -1016,8 +1136,10 @@ export const DragonBallsView: React.FC<DragonBallsViewProps> = ({
   shakeKey,
   onRadarHunt,
   onGrantWish,
+  onNavigateTab,
 }) => {
   const [selectedSet, setSelectedSet] = useState<DragonBallSetType>('EARTH');
+  const [wishCategory, setWishCategory] = useState<WishCategoryFilter>('ALL');
   const [customWish, setCustomWish] = useState('');
   const [showAllHistory, setShowAllHistory] = useState(false);
   const [preWishDialogues, setPreWishDialogues] = useState<Record<DragonBallSetType, string>>(() => ({
@@ -1036,6 +1158,7 @@ export const DragonBallsView: React.FC<DragonBallsViewProps> = ({
   const [flashPulseKey, setFlashPulseKey] = useState(0);
   const [isFlashing, setIsFlashing] = useState(false);
   const [isShaking, setIsShaking] = useState(false);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   const prevFlashKeyRef = useRef(transformFlashKey);
   const prevShakeKeyRef = useRef(shakeKey);
@@ -1152,6 +1275,23 @@ export const DragonBallsView: React.FC<DragonBallsViewProps> = ({
     return () => window.clearTimeout(shakeTimer);
   }, [shakeKey]);
 
+  useEffect(() => {
+    if (!player.dragonBallsStoneUntil) return;
+    setNowMs(Date.now());
+    const timer = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [player.dragonBallsStoneUntil]);
+
+  const earthStone = isEarthDragonBallsStone(player, nowMs);
+  const earthStoneSecondsLeft =
+    earthStone && player.dragonBallsStoneUntil
+      ? Math.max(0, Math.ceil((player.dragonBallsStoneUntil - nowMs) / 1000))
+      : 0;
+  const earthStoneClock = formatDurationClock(earthStoneSecondsLeft);
+  const isSelectedSetStone = selectedSet === 'EARTH' && earthStone;
+
   const earthBalls = player.dragonBallsCollected ?? [];
   const namekBalls = player.namekDragonBallsCollected ?? [];
   const superBalls = player.superDragonBallsCollected ?? [];
@@ -1166,11 +1306,11 @@ export const DragonBallsView: React.FC<DragonBallsViewProps> = ({
   const collectedSet = new Set(activeBallsList);
   const collectedCount = collectedSet.size;
   const allSevenCollected = collectedCount >= 7;
-  const canAffordRadar = player.stamina >= 30 && !allSevenCollected;
+  const canAffordRadar = player.stamina >= 30 && !allSevenCollected && !isSelectedSetStone;
 
   const setPowerMult = selectedSet === 'SUPER' ? 6 : selectedSet === 'NAMEK' ? 2.5 : 1;
   const dragonName = getDragonLabel(selectedSet);
-  const canMakeWish = allSevenCollected;
+  const canMakeWish = allSevenCollected && !isSelectedSetStone;
   const safeBasePL = getSafeFiniteBasePL(player);
   const overflowStatus = getPowerOverflowStatus(player);
   const canUsePowerReductionWish =
@@ -1182,13 +1322,26 @@ export const DragonBallsView: React.FC<DragonBallsViewProps> = ({
     (g) => !player.unlockedGravityIds.includes(g.id)
   );
 
-  const raceForms = getFormsForRace(player.raceId);
+  const raceForms = getAvailableFormsForPlayer(player);
+  const isKaiokenCapped =
+    isSaiyanBloodlineRace(player.raceId) && player.canBecomeSuperSaiyan === false;
+  const kaiokenCappedSsj1Form = isKaiokenCapped
+    ? raceForms.find((f) => isSsj1FormId(f.id))
+    : undefined;
+  const showKaiokenCapSsj1Wish = Boolean(
+    kaiokenCappedSsj1Form && !player.unlockedForms.includes(kaiokenCappedSsj1Form.id)
+  );
   const godTierFormObjs = raceForms
     .filter((f) => f.multiplier >= 4000 && f.multiplier < 500000)
     .slice(0, 2);
   const godTierForms = godTierFormObjs.map((f) => f.id);
-  const godTierNames = godTierFormObjs.map((f) => f.shortName).join(' & ') || 'Ascended Forms';
-  const nextLockedForm = raceForms.find((f) => !player.unlockedForms.includes(f.id));
+  const godTierNames = godTierFormObjs.map((f) => f.shortName).join(' & ') || 'Ascended Power';
+  const nextLockedForm = raceForms.find(
+    (f) =>
+      !player.unlockedForms.includes(f.id) &&
+      (!f.requiresGodhood || player.hasGodhood) &&
+      !(showKaiokenCapSsj1Wish && isSsj1FormId(f.id))
+  );
 
   const scaleWishPayload = (payload: ShenronWishPayload): ShenronWishPayload => {
     if (setPowerMult === 1 || payload.isOverflowStabilize || payload.removeGodhood || payload.removeImmortality) {
@@ -1236,19 +1389,20 @@ export const DragonBallsView: React.FC<DragonBallsViewProps> = ({
       });
       return;
     }
-    const scaled = scaleWishPayload(payload);
-    const triggersOmegaShenron =
-      selectedSet === 'EARTH' &&
-      (player.earthDragonBallUses ?? 0) >= 2 &&
-      !overflowBypassAllowed &&
-      !player.isDead &&
-      !scaled.reviveFromAfterlife;
-    if (triggersOmegaShenron) {
-      soundEngine.playDefeat();
-      onGrantWish(scaled, selectedSet);
-      setCustomWish('');
+    if (payload.requiresGodhoodDenied || payload.requiresLineageDenied) {
+      soundEngine.playClick();
+      setLastShenronReply({
+        setType: selectedSet,
+        wishTitle: payload.wishTitle,
+        beforeDialogue: beforeLine,
+        afterDialogue: payload.requiresLineageDenied
+          ? `${dragonName} shakes its head: this bloodline's ceiling is Kaioken.`
+          : `${dragonName} shakes its head: mortals cannot wield Divine Super Saiyan.`,
+        outcome: payload.shenronResponse,
+      });
       return;
     }
+    const scaled = scaleWishPayload(payload);
     soundEngine.playTransform();
     const afterLine = pickRandomDragonDialogue(
       selectedSet,
@@ -1313,13 +1467,17 @@ export const DragonBallsView: React.FC<DragonBallsViewProps> = ({
               {
                 id: 'EARTH',
                 title: 'Earth · Shenron',
-                subtitle: `${earthBalls.length}/7 · 1.0x Wishes · Negative Energy Risk`,
-                activeBorder: 'border-amber-400/80 bg-amber-500/15 text-amber-200',
+                subtitle: earthStone
+                  ? `Turned to Stone · ${earthStoneClock}`
+                  : `${earthBalls.length}/7 · 1.0x Wishes · ${player.earthDragonBallUses ?? 0}/${EARTH_DRAGON_BALL_MAX_USES_BEFORE_STONE} Stone Limit`,
+                activeBorder: earthStone
+                  ? 'border-slate-500/80 bg-slate-800/50 text-slate-200'
+                  : 'border-amber-400/80 bg-amber-500/15 text-amber-200',
               },
               {
                 id: 'NAMEK',
                 title: 'Namek · Porunga',
-                subtitle: `${namekBalls.length}/7 · 2.5x Wish Power · No Negative Energy`,
+                subtitle: `${namekBalls.length}/7 · 2.5x Wish Power · No Stone Cooldown`,
                 activeBorder: 'border-emerald-400/80 bg-emerald-500/15 text-emerald-200',
               },
               {
@@ -1360,21 +1518,31 @@ export const DragonBallsView: React.FC<DragonBallsViewProps> = ({
                 : 'Earth Dragon Balls & Shenron Altar'}
             </h2>
             <p className="text-xs text-slate-400 mt-0.5">
-              <span>Collected {collectedCount} / 7 {selectedSet === 'SUPER' ? 'Super' : selectedSet === 'NAMEK' ? 'Namekian' : 'Earth'} Dragon Balls</span>
-              <span aria-hidden="true"> · </span>
-              <span>
-                {selectedSet === 'EARTH'
-                  ? 'Defeat Saga rivals or scan with the Dragon Radar to gather all 7'
-                  : `${dragonName} amplifies Base PL, Attribute, Zeni & Senzu wishes by ${setPowerMult}x!`}
-              </span>
+              {isSelectedSetStone ? (
+                <span className="text-slate-300">
+                  Turned to inert stone from overuse · Reactivates in{' '}
+                  <span className="font-mono-tabular font-semibold text-amber-300">{earthStoneClock}</span>
+                </span>
+              ) : (
+                <>
+                  <span>Collected {collectedCount} / 7 {selectedSet === 'SUPER' ? 'Super' : selectedSet === 'NAMEK' ? 'Namekian' : 'Earth'} Dragon Balls</span>
+                  <span aria-hidden="true"> · </span>
+                  <span>
+                    {selectedSet === 'EARTH'
+                      ? 'Defeat Saga rivals or scan with the Dragon Radar to gather all 7'
+                      : `${dragonName} amplifies Base PL, Attribute, Zeni & Senzu wishes by ${setPowerMult}x!`}
+                  </span>
+                </>
+              )}
             </p>
           </div>
 
           <button
             type="button"
-            disabled={!allSevenCollected && !canAffordRadar}
+            disabled={isSelectedSetStone || (!allSevenCollected && !canAffordRadar)}
             onClick={() => {
               soundEngine.playClick();
+              if (isSelectedSetStone) return;
               if (allSevenCollected) {
                 refreshPreWishDialogue(selectedSet);
                 wishCircleRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1384,14 +1552,30 @@ export const DragonBallsView: React.FC<DragonBallsViewProps> = ({
             }}
             className="flex items-center gap-2 rounded-lg border border-emerald-500/50 bg-emerald-500/15 px-4 py-2.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/25 disabled:opacity-45 transition-colors whitespace-nowrap shrink-0"
           >
-            <Radar className="h-4 w-4" />
-            {allSevenCollected
+            {isSelectedSetStone ? <Clock className="h-4 w-4" /> : <Radar className="h-4 w-4" />}
+            {isSelectedSetStone
+              ? `Stone Cooldown (${earthStoneClock})`
+              : allSevenCollected
               ? `All 7 Collected — Summon ${dragonName}`
               : player.stamina < 30
               ? 'Need 30 Stamina to Scan'
               : `Scan ${selectedSet === 'SUPER' ? 'Cosmic' : selectedSet === 'NAMEK' ? 'Namek' : 'Earth'} Radar (30 Stamina)`}
           </button>
         </div>
+
+        {onNavigateTab && (
+          <QuickRouteBar
+            title="Use Dragon Blessings In:"
+            onNavigate={onNavigateTab}
+            routes={[
+              { tab: 'FORMS', label: 'Transformations' },
+              { tab: 'DOJO', label: 'Training Dojo' },
+              { tab: 'BATTLES', label: 'Saga Battles' },
+              { tab: 'PLANETS', label: 'Galaxy Map' },
+              { tab: 'MISSIONS', label: 'Daily Missions' },
+            ]}
+          />
+        )}
 
         {/* Shenron Summoning & Departure Cinematic Theater */}
         {shenronSequence && (
@@ -1636,13 +1820,15 @@ export const DragonBallsView: React.FC<DragonBallsViewProps> = ({
                     {shenronSequence.phase === 'SUMMONING' || shenronSequence.phase === 'APPEARING'
                       ? `Summoning the Eternal ${getDragonLabel(shenronSequence.setType)} to hear your wish...`
                       : shenronSequence.phase === 'DISAPPEARING'
-                      ? `Farewell, warrior. The seven ${
-                          shenronSequence.setType === 'SUPER'
-                            ? 'Super'
-                            : shenronSequence.setType === 'NAMEK'
-                            ? 'Namekian'
-                            : 'Earth'
-                        } Dragon Balls scatter across the cosmos!`
+                      ? shenronSequence.setType === 'EARTH' && earthStone
+                        ? 'Farewell, warrior. Overused after 3 wishes, the seven Earth Dragon Balls turn to inert stone for 30 minutes as they scatter!'
+                        : `Farewell, warrior. The seven ${
+                            shenronSequence.setType === 'SUPER'
+                              ? 'Super'
+                              : shenronSequence.setType === 'NAMEK'
+                              ? 'Namekian'
+                              : 'Earth'
+                          } Dragon Balls scatter across the cosmos!`
                       : shenronSequence.response}
                   </p>
                 </div>
@@ -1710,12 +1896,19 @@ export const DragonBallsView: React.FC<DragonBallsViewProps> = ({
                 className={`flex flex-col items-center justify-center gap-2 rounded-lg border p-2.5 text-center transition-all ${
                   scattering
                     ? 'border-amber-400/80 bg-amber-500/20 animate-dragonball-scatter'
+                    : isSelectedSetStone && !showBallsLit
+                    ? 'border-slate-700/80 bg-slate-900/80'
                     : hasBall
                     ? 'border-amber-500/50 bg-amber-500/10'
                     : 'border-slate-800/90 bg-slate-900/50'
                 } ${showBallsLit ? 'shadow-[0_0_20px_rgba(245,158,11,0.45)]' : ''}`}
               >
-                <DragonBallSvg stars={starNum} collected={hasBall} setType={selectedSet} />
+                <DragonBallSvg
+                  stars={starNum}
+                  collected={hasBall}
+                  setType={selectedSet}
+                  isStone={isSelectedSetStone && !showBallsLit}
+                />
                 <div>
                   <p className="font-mono-tabular text-xs font-bold text-slate-100">
                     {starNum}-Star
@@ -1724,12 +1917,14 @@ export const DragonBallsView: React.FC<DragonBallsViewProps> = ({
                     className={`text-[11px] font-semibold ${
                       scattering
                         ? 'text-amber-200'
+                        : isSelectedSetStone && !showBallsLit
+                        ? 'text-slate-400'
                         : hasBall
                         ? 'text-amber-300'
                         : 'text-slate-500'
                     }`}
                   >
-                    {scattering ? 'SCATTERING' : hasBall ? 'FOUND' : 'MISSING'}
+                    {scattering ? 'SCATTERING' : isSelectedSetStone && !showBallsLit ? 'STONE' : hasBall ? 'FOUND' : 'MISSING'}
                   </p>
                 </div>
               </div>
@@ -1878,7 +2073,9 @@ export const DragonBallsView: React.FC<DragonBallsViewProps> = ({
                 : `${dragonName} Summoning Circle`}
             </h3>
             <p className="text-xs text-slate-400 mt-0.5">
-              {canMakeWish
+              {isSelectedSetStone
+                ? `Earth Dragon Balls are turned to stone for 30 minutes (${earthStoneClock} remaining). Switch to Namek or Super Dragon Balls in the meantime.`
+                : canMakeWish
                 ? `Choose a wish below or type any custom wish for ${dragonName}.`
                 : `Gather ${7 - collectedCount} more ${selectedSet === 'SUPER' ? 'Super' : selectedSet === 'NAMEK' ? 'Namekian' : 'Earth'} Dragon Ball${7 - collectedCount === 1 ? '' : 's'} to summon ${dragonName}.`}
             </p>
@@ -1931,23 +2128,34 @@ export const DragonBallsView: React.FC<DragonBallsViewProps> = ({
           </div>
         )}
 
-        {/* Negative Energy Warning (Earth Set Only) */}
+        {/* Earth Dragon Ball Overuse & Stone Petrification Status (Earth Set Only) */}
         {selectedSet === 'EARTH' && (
-          <div className={`rounded-lg border p-3.5 text-xs ${
-            (player.earthDragonBallUses ?? 0) >= 2
-              ? 'border-rose-500/50 bg-rose-500/10 text-rose-200'
-              : 'border-amber-500/40 bg-amber-500/10 text-amber-200'
-          }`}>
+          <div
+            className={`rounded-lg border p-3.5 text-xs ${
+              earthStone
+                ? 'border-slate-600/80 bg-slate-900/85 text-slate-200'
+                : (player.earthDragonBallUses ?? 0) >= 2
+                ? 'border-amber-500/60 bg-amber-500/15 text-amber-200'
+                : 'border-amber-500/40 bg-amber-500/10 text-amber-200'
+            }`}
+          >
             <div className="flex items-center justify-between font-semibold">
-              <span>Earth Dragon Balls Negative Energy:</span>
-              <span className="font-mono-tabular">{player.earthDragonBallUses ?? 0} / 3 Uses</span>
+              <span className="flex items-center gap-2">
+                {earthStone && <Clock className="h-3.5 w-3.5 text-slate-300" />}
+                {earthStone ? 'Earth Dragon Balls Petrified (Stone):' : 'Earth Dragon Balls Overuse Limit:'}
+              </span>
+              <span className="font-mono-tabular">
+                {earthStone
+                  ? `Reactivates in ${earthStoneClock}`
+                  : `${player.earthDragonBallUses ?? 0} / ${EARTH_DRAGON_BALL_MAX_USES_BEFORE_STONE} Wishes`}
+              </span>
             </div>
-            <p className="mt-1 text-slate-300">
-              {(player.earthDragonBallUses ?? 0) >= 2
-                ? player.isDead
-                  ? 'Maximum negative energy reached—however, Resurrection wishes remain safe while in the Afterlife. Omega Shenron will emerge on your next Earth wish after returning to life.'
-                  : 'Warning: Maximum negative energy reached! Making another wish on the Earth Dragon Balls will shatter them and summon Omega Shenron!'
-                : 'Using the Earth Dragon Balls repeatedly accumulates negative energy. Namekian & Super Dragon Balls carry zero negative energy.'}
+            <p className="mt-1 text-slate-300 leading-relaxed">
+              {earthStone
+                ? `Overuse turned the Earth Dragon Balls into inert stone for 30 minutes. They cannot be scanned, dropped, or used for wishes until ${earthStoneClock} elapses. Namekian & Super Dragon Balls remain fully active!`
+                : (player.earthDragonBallUses ?? 0) >= 2
+                ? 'Final wish before stone cooldown: granting your 3rd wish on the Earth Dragon Balls will turn them to stone for 30 minutes before reactivating.'
+                : 'Overusing the Earth Dragon Balls (3 wishes) turns them to stone for 30 minutes before they reactivate. Namekian & Super Dragon Balls never turn to stone.'}
             </p>
           </div>
         )}
@@ -1987,8 +2195,74 @@ export const DragonBallsView: React.FC<DragonBallsViewProps> = ({
           </div>
         </form>
 
+        {/* Wish Category Filter */}
+        <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-800 bg-[#0B101B] p-1.5 w-fit">
+          {(
+            [
+              { id: 'ALL', label: 'All Wishes' },
+              { id: 'FORMS', label: showKaiokenCapSsj1Wish ? 'Forms & SSJ1' : 'Forms & Mastery' },
+              { id: 'POWER', label: 'Power & Stats' },
+              { id: 'BLESSINGS', label: 'Godhood & Immortality' },
+              { id: 'UTILITY', label: 'Youth, Stabilize & Revive' },
+            ] as Array<{ id: WishCategoryFilter; label: string }>
+          ).map((cat) => {
+            const active = wishCategory === cat.id;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  setWishCategory(cat.id);
+                }}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                  active ? 'bg-emerald-500 text-slate-950' : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                {cat.label}
+              </button>
+            );
+          })}
+        </div>
+
         {/* Preset Iconic Wishes */}
         <div className="grid gap-3 md:grid-cols-2">
+          {(wishCategory === 'ALL' || wishCategory === 'FORMS') &&
+            showKaiokenCapSsj1Wish &&
+            kaiokenCappedSsj1Form && (
+            <article className="flex flex-col justify-between rounded-lg border border-amber-500/50 bg-amber-950/20 p-4 space-y-3 md:col-span-2">
+              <div>
+                <h4 className="flex items-center gap-2 font-display text-lg text-amber-300">
+                  <Sparkles className="h-4 w-4" />
+                  Unlock Super Saiyan (SSJ1) — Bloodline Wish
+                </h4>
+                <p className="mt-1 text-xs text-slate-200 leading-relaxed">
+                  Your Kaioken-capped {getRaceById(player.raceId).shortName} bloodline cannot awaken Super Saiyan through training alone. Wish on the Dragon Balls to unlock{' '}
+                  <strong className="text-amber-300">{kaiokenCappedSsj1Form.name} ({formatFormMultiplier(kaiokenCappedSsj1Form.multiplier)})</strong>,{' '}
+                  plus +80 Form Mastery XP and +{formatPowerNumber(Math.max(80000, Math.round(safeBasePL * 0.3)))} Base PL. (SSJ1 is your absolute limit — SSJ2 and higher remain sealed.)
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={!canMakeWish}
+                onClick={() =>
+                  submitWish({
+                    wishTitle: `Unlock ${kaiokenCappedSsj1Form.name} (SSJ1)`,
+                    shenronResponse:
+                      `By divine miracle, ${dragonName} bypasses your Kaioken ceiling and unlocks ${kaiokenCappedSsj1Form.name}! Higher Super Saiyan forms (SSJ2+) remain beyond this bloodline.`,
+                    unlockFormIds: [kaiokenCappedSsj1Form.id],
+                    masteryAllGain: 80,
+                    basePLGain: Math.max(80000, Math.round(safeBasePL * 0.3)),
+                  })
+                }
+                className="w-full rounded-lg bg-amber-500 px-4 py-2.5 text-xs font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-45 transition-colors whitespace-nowrap"
+              >
+                Wish to Unlock SSJ1
+              </button>
+            </article>
+          )}
+
+          {(wishCategory === 'ALL' || wishCategory === 'BLESSINGS') && (
           <article className="flex flex-col justify-between rounded-lg border border-slate-800 bg-[#0B101B] p-4 space-y-3">
             <div>
               <h4 className="flex items-center gap-2 font-display text-lg text-emerald-300">
@@ -2041,7 +2315,9 @@ export const DragonBallsView: React.FC<DragonBallsViewProps> = ({
               )}
             </div>
           </article>
+          )}
 
+          {(wishCategory === 'ALL' || wishCategory === 'BLESSINGS') && (
           <article className="flex flex-col justify-between rounded-lg border border-slate-800 bg-[#0B101B] p-4 space-y-3">
             <div>
               <h4 className="flex items-center gap-2 font-display text-lg text-sky-300">
@@ -2096,7 +2372,9 @@ export const DragonBallsView: React.FC<DragonBallsViewProps> = ({
               )}
             </div>
           </article>
+          )}
 
+          {(wishCategory === 'ALL' || wishCategory === 'POWER') && (
           <article className="flex flex-col justify-between rounded-lg border border-slate-800 bg-[#0B101B] p-4 space-y-3">
             <div>
               <h4 className="flex items-center gap-2 font-display text-lg text-amber-300">
@@ -2127,7 +2405,9 @@ export const DragonBallsView: React.FC<DragonBallsViewProps> = ({
               Wish for Power
             </button>
           </article>
+          )}
 
+          {(wishCategory === 'ALL' || wishCategory === 'FORMS') && (
           <article className="flex flex-col justify-between rounded-lg border border-slate-800 bg-[#0B101B] p-4 space-y-3">
             <div>
               <h4 className="flex items-center gap-2 font-display text-lg text-purple-300">
@@ -2138,7 +2418,7 @@ export const DragonBallsView: React.FC<DragonBallsViewProps> = ({
               </h4>
               <p className="mt-1 text-xs text-slate-300 leading-relaxed">
                 {nextLockedForm
-                  ? `Bypass all training and boss barriers to immediately unlock ${nextLockedForm.name} (${nextLockedForm.multiplier.toLocaleString()}x)!`
+                  ? `Bypass all training and boss barriers to immediately unlock ${nextLockedForm.name} (${formatFormMultiplier(nextLockedForm.multiplier)})!`
                   : 'All forms unlocked! Gain +150 Mastery XP across all transformations, +300,000 Zeni, and +10 Senzu Beans.'}
               </p>
             </div>
@@ -2167,8 +2447,10 @@ export const DragonBallsView: React.FC<DragonBallsViewProps> = ({
               {nextLockedForm ? `Unlock ${nextLockedForm.shortName}` : 'Wish for Fortune & Mastery'}
             </button>
           </article>
+          )}
 
           {/* Additional Wish Types */}
+          {(wishCategory === 'ALL' || wishCategory === 'POWER') && (
           <article className="flex flex-col justify-between rounded-lg border border-slate-800 bg-[#0B101B] p-4 space-y-3">
             <div>
               <h4 className="flex items-center gap-2 font-display text-lg text-cyan-300">
@@ -2200,7 +2482,9 @@ export const DragonBallsView: React.FC<DragonBallsViewProps> = ({
               Wish for Vessel &amp; Stats
             </button>
           </article>
+          )}
 
+          {(wishCategory === 'ALL' || wishCategory === 'POWER') && (
           <article className="flex flex-col justify-between rounded-lg border border-slate-800 bg-[#0B101B] p-4 space-y-3">
             <div>
               <h4 className="flex items-center gap-2 font-display text-lg text-lime-300">
@@ -2229,7 +2513,9 @@ export const DragonBallsView: React.FC<DragonBallsViewProps> = ({
               Wish for Wealth &amp; Senzu
             </button>
           </article>
+          )}
 
+          {(wishCategory === 'ALL' || wishCategory === 'FORMS') && (
           <article className="flex flex-col justify-between rounded-lg border border-slate-800 bg-[#0B101B] p-4 space-y-3">
             <div>
               <h4 className="flex items-center gap-2 font-display text-lg text-orange-300">
@@ -2270,7 +2556,9 @@ export const DragonBallsView: React.FC<DragonBallsViewProps> = ({
               {nextLockedGravity ? 'Unlock Next Gravity Chamber' : 'Perfect Kaioken & Mastery'}
             </button>
           </article>
+          )}
 
+          {(wishCategory === 'ALL' || wishCategory === 'UTILITY') && (
           <article className="flex flex-col justify-between rounded-lg border border-slate-800 bg-[#0B101B] p-4 space-y-3">
             <div>
               <h4 className="flex items-center gap-2 font-display text-lg text-pink-300">
@@ -2299,9 +2587,11 @@ export const DragonBallsView: React.FC<DragonBallsViewProps> = ({
               Restore Youth (Age 18)
             </button>
           </article>
+          )}
         </div>
 
         {/* Reduce / Stabilize Power Level Wish Card */}
+        {(wishCategory === 'ALL' || wishCategory === 'UTILITY') && (
         <div
           className={`rounded-lg border p-4 space-y-3 ${
             overflowStatus.isHighPowerWarning
@@ -2418,6 +2708,7 @@ export const DragonBallsView: React.FC<DragonBallsViewProps> = ({
             </button>
           </div>
         </div>
+        )}
 
         {player.isDead && (
           <div className="rounded-lg border border-amber-500/45 bg-amber-950/25 p-4 flex flex-wrap items-center justify-between gap-3">
