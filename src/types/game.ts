@@ -2,15 +2,15 @@ export type GameScreen = 'TITLE_MENU' | 'PLAYING';
 
 export type ActiveTab =
   | 'DOJO'
+  | 'FORMS'
+  | 'RACES'
+  | 'BATTLES'
   | 'PLANETS'
   | 'OTHERWORLD'
-  | 'FORMS'
-  | 'BATTLES'
   | 'TOURNAMENT'
-  | 'UNIVERSE'
-  | 'DRAGON_BALLS'
-  | 'MISSIONS'
-  | 'ACHIEVEMENTS';
+  | 'DRAGON_BALLS';
+
+export type SagaEra = 'DB' | 'DBZ' | 'DBGT' | 'DBS';
 
 export type WarriorRaceId =
   | 'saiyan'
@@ -20,8 +20,6 @@ export type WarriorRaceId =
   | 'frieza'
   | 'majin'
   | 'android';
-
-export type SaiyanClassId = 'low_class' | 'medium_class' | 'elite_class';
 
 export interface WarriorRace {
   id: WarriorRaceId;
@@ -34,10 +32,110 @@ export interface WarriorRace {
   accentText: string;
   badgeBg: string;
   borderColor: string;
-  baseFormId: string;
+  baseFormId: SaiyanFormId;
 }
 
-export type SaiyanFormId = string;
+export type SaiyanClassId = 'low_class' | 'medium_class' | 'elite_class';
+
+export type SaiyanFormId =
+  | 'base'
+  | 'kaioken'
+  | 'ssj1'
+  | 'lssj'
+  | 'ussj'
+  | 'ussj2'
+  | 'ssj2'
+  | 'ssj3'
+  | 'ssj4'
+  | 'ssg'
+  | 'ssb'
+  | 'ssb_kaioken'
+  | 'lssj_fp'
+  | 'ui'
+  | 'ssj5'
+  | 'ui_ssj5'
+  | 'ssj6'
+  | 'ui2'
+  | 'divine_ssj'
+  | 'half_base'
+  | 'half_kaioken'
+  | 'half_ssj1'
+  | 'half_lssj'
+  | 'half_ussj'
+  | 'half_ussj2'
+  | 'half_ssj2'
+  | 'half_mystic'
+  | 'half_ultimate'
+  | 'half_beast'
+  | 'half_lssj_fp'
+  | 'half_true_beast'
+  | 'half_astral_beast'
+  | 'half_celestial_zenith'
+  | 'human_base'
+  | 'human_kaioken'
+  | 'human_buff'
+  | 'human_four_witches'
+  | 'human_potential'
+  | 'human_no_ego'
+  | 'human_ultimate'
+  | 'human_god_ki'
+  | 'human_ui'
+  | 'human_seraphic'
+  | 'human_astral_apex'
+  | 'human_eternal_zen'
+  | 'nam_base'
+  | 'nam_kaioken'
+  | 'nam_giant'
+  | 'nam_nail'
+  | 'nam_kami'
+  | 'nam_red_eye'
+  | 'nam_potential'
+  | 'nam_orange'
+  | 'nam_god'
+  | 'nam_namek_sage'
+  | 'nam_eternal_emerald'
+  | 'nam_zalama_heir'
+  | 'fr_first'
+  | 'fr_second'
+  | 'fr_third'
+  | 'fr_final'
+  | 'fr_100pct'
+  | 'fr_fifth'
+  | 'fr_golden'
+  | 'fr_true_golden'
+  | 'fr_black'
+  | 'fr_true_black'
+  | 'fr_cosmic_emperor'
+  | 'fr_astral_tyrant'
+  | 'maj_fat'
+  | 'maj_evil'
+  | 'maj_super'
+  | 'maj_gotenks'
+  | 'maj_gohan'
+  | 'maj_kid'
+  | 'maj_dark'
+  | 'maj_grand'
+  | 'maj_ultra'
+  | 'maj_primordial'
+  | 'maj_astral_chaos'
+  | 'maj_eternal_majin'
+  | 'and_imperfect'
+  | 'and_semi'
+  | 'and_super'
+  | 'and_perfect'
+  | 'and_super_perfect'
+  | 'and_x'
+  | 'and_max'
+  | 'and_god'
+  | 'and_singularity'
+  | 'and_infinite_god'
+  | 'and_celestial_core';
+
+export interface FormStatRequirement {
+  stat: 'strength' | 'kiControl' | 'speed' | 'endurance';
+  value: number;
+  label: string;
+}
 
 export interface SaiyanForm {
   id: SaiyanFormId;
@@ -48,23 +146,14 @@ export interface SaiyanForm {
   hpDrainPerTurn: number;
   evadeBonus: number;
   unlockPowerLevel: number;
-  unlockStat?: {
-    stat: 'strength' | 'kiControl' | 'speed' | 'endurance';
-    value: number;
-    label: string;
-  };
-  unlockStats?: Array<{
-    stat: 'strength' | 'kiControl' | 'speed' | 'endurance';
-    value: number;
-    label: string;
-  }>;
-  unlockBossId?: string;
-  unlockBossName?: string;
+  unlockStat?: FormStatRequirement;
+  unlockStats?: FormStatRequirement[];
   unlockPriorFormMastery?: {
     formId: SaiyanFormId;
     level: number;
     label: string;
   };
+  requiresLegendaryBloodline?: boolean;
   requiresGodhood?: boolean;
   auraColor: string;
   auraSecondary: string;
@@ -88,68 +177,6 @@ export interface GravityTier {
   description: string;
 }
 
-export type KaiPlanetId =
-  | 'earth'
-  | 'north_kai'
-  | 'south_kai'
-  | 'east_kai'
-  | 'west_kai'
-  | 'grand_kai'
-  | 'supreme_kai';
-
-export interface KaiPlanet {
-  id: KaiPlanetId;
-  name: string;
-  kaiMaster: string;
-  quadrantLabel: string;
-  gravityNote: string;
-  description: string;
-  powerMultiplier: number;
-  strengthMultiplier: number;
-  kiMultiplier: number;
-  speedMultiplier: number;
-  enduranceMultiplier: number;
-  zeniMultiplier: number;
-  masteryBonusXp: number;
-  staminaCostMultiplier: number;
-  dragonDropBonus: number;
-  requiredBasePL: number;
-  costZeni: number;
-  accentText: string;
-  borderColor: string;
-  badgeBg: string;
-}
-
-export type PlanetEra = 'DBZ' | 'DBGT' | 'DBS';
-
-export interface GalaxyPlanet {
-  id: string;
-  name: string;
-  era: PlanetEra;
-  sectorLabel: string;
-  gravityLabel: string;
-  description: string;
-  mapX: number;
-  mapY: number;
-  planetRadius: number;
-  planetColor: string;
-  accentColor: string;
-  accentText: string;
-  borderColor: string;
-  hasRings?: boolean;
-  ringColor?: string;
-  powerMultiplier: number;
-  statMultiplier: number;
-  zeniMultiplier: number;
-  masteryBonusXp: number;
-  staminaCostMultiplier: number;
-  dragonDropBonus: number;
-  zenkaiBonusPct?: number;
-  requiredBasePL: number;
-  travelCostZeni: number;
-  boss: SagaBoss;
-}
-
 export interface GearItem {
   id: string;
   name: string;
@@ -162,310 +189,129 @@ export interface GearItem {
   bonusEndurance: number;
 }
 
-export interface SagaBoss {
-  id: string;
+export type KaiPlanetId =
+  | 'earth'
+  | 'north_kai'
+  | 'south_kai'
+  | 'east_kai'
+  | 'west_kai'
+  | 'grand_kai'
+  | 'sacred_kai';
+
+export type OtherworldKaiMasterId =
+  | 'north_kai'
+  | 'south_kai'
+  | 'west_kai'
+  | 'east_kai'
+  | 'grand_kai'
+  | 'supreme_kai';
+
+export interface KaiPlanet {
+  id: KaiPlanetId;
   name: string;
-  saga: string;
-  category?: 'VILLAIN' | 'Z_FIGHTER';
-  difficultyTier: number;
-  difficultyLabel: string;
-  powerLevel: number;
-  maxHp: number;
-  attackPower: number;
-  signatureMove: string;
-  rewardZeni: number;
-  rewardSenzu: number;
-  rewardPowerBoost: number;
-  accentColor: string;
-  avatarInitials: string;
+  kaiMaster: string;
+  gravityLabel: string;
+  powerMultiplier: number;
+  statMultiplier: number;
+  masteryBonusXp: number;
+  dragonDropBonus: number;
+  costZeni: number;
+  requiredBasePL: number;
   description: string;
-  isNearImpossible?: boolean;
-  isUndefeatable?: boolean;
-  baseAge?: number;
-  maxAge?: number;
-  ageLabel?: string;
-  activeFormName?: string;
-  trainingLevel?: number;
-}
-
-export interface TournamentFighter {
-  id: string;
-  name: string;
-  originLabel: string;
-  sourceCategory: 'SAGA_BOSS' | 'Z_FIGHTER' | 'BUDOKAI';
-  difficultyTier: number;
-  difficultyLabel: string;
-  powerLevel: number;
-  maxHp: number;
-  attackPower: number;
-  signatureMove: string;
-  accentColor: string;
-  avatarInitials: string;
-  description: string;
-  ringPushResist: number;
-  baseAge?: number;
-  ageLabel?: string;
-}
-
-export interface TournamentRecord {
-  edition: number;
-  year: number;
-  championName: string;
-  playerPlacement: 'Champion' | 'Finalist' | 'Semifinalist' | 'Quarterfinalist';
-  finalOpponentName: string;
-  prizeZeni: number;
-  winMethod: string;
-}
-
-export type TopUniverseNumber = 2 | 3 | 4 | 6 | 7 | 9 | 10 | 11;
-
-export interface TopParticipant {
-  id: string;
-  name: string;
-  universe: TopUniverseNumber;
-  role: string;
-  signatureMove: string;
-  difficultyTier: number;
-  canonPowerLevel: number;
-  accentColor: string;
-  avatarInitials: string;
-  description: string;
-  waveStage: 1 | 2 | 3; // 1 = Opening Brawl, 2 = Mid-Tournament, 3 = Climax Aces
-  assistLabel?: string;
-  baseAge?: number;
-  ageLabel?: string;
-}
-
-export interface TopUniverseInfo {
-  universe: TopUniverseNumber;
-  name: string;
-  teamName: string;
-  destroyer: string;
-  kai: string;
-  angel: string;
-  accentColor: string;
   accentText: string;
   borderColor: string;
 }
 
-export interface TopRecord {
-  runNumber: number;
-  won: boolean;
-  eliminationsByPlayer: number;
-  universesErased: number;
-  finalOpponentName: string;
-  prizeZeni: number;
-  minutesSurvived: number;
-}
-
-export type DragonBallSetType = 'EARTH' | 'NAMEK' | 'SUPER';
-
-export type OtherworldQuadrant = 'NORTH' | 'SOUTH' | 'EAST' | 'WEST';
-
-export type OtherworldArchetype =
-  | 'CHAMPION'
-  | 'SPEEDSTER'
-  | 'HEAVYWEIGHT'
-  | 'TECHNICIAN'
-  | 'ALL_ROUNDER';
-
-export type OtherworldKaiMasterId = 'grand_kai' | 'south_kai' | 'east_kai' | 'west_kai';
-
-export interface OtherworldKaiProgress {
-  xp: number;
-  drillsCompleted: number;
-}
-
-export interface OtherworldTrainingState {
-  activeMasterId: OtherworldKaiMasterId;
-  masterProgress: Record<OtherworldKaiMasterId, OtherworldKaiProgress>;
-}
-
-export interface OtherworldFighter {
+export interface GalaxyPlanet {
   id: string;
   name: string;
-  quadrant: OtherworldQuadrant;
-  quadrantLabel: string;
-  title: string;
-  archetype: OtherworldArchetype;
-  difficultyTier: number;
-  difficultyLabel: string;
-  powerLevel: number;
-  maxHp: number;
-  attackPower: number;
-  hpWeight: number;
-  atkWeight: number;
-  defenseRating: number;
-  evadeChance: number;
-  signatureMove: string;
-  specialPerk: string;
-  accentColor: string;
-  avatarInitials: string;
+  era: 'DBZ' | 'DBGT' | 'DBS';
+  quadrant: string;
+  gravityLabel: string;
+  powerMultiplier: number;
+  statMultiplier: number;
+  zeniMultiplier: number;
+  zenkaiBonusPct?: number;
+  dragonDropBonus: number;
+  requiredBasePL: number;
+  travelCostZeni: number;
   description: string;
-  baseAge?: number;
-  ageLabel?: string;
+  bossId: string;
+  bossName: string;
+  accentText: string;
+  borderColor: string;
+  mapX: number;
+  mapY: number;
+  planetSize: 'sm' | 'md' | 'lg' | 'xl';
+  planetSurface: string;
+  planetAtmosphere: string;
+  hasRing?: boolean;
+  hasHalo?: boolean;
 }
 
-export interface OtherworldTournamentRecord {
-  edition: number;
-  championName: string;
-  playerPlacement: 'Grand Kai Champion' | 'Finalist' | 'Semifinalist' | 'Quarterfinalist';
-  finalOpponentName: string;
-  prizeZeni: number;
-  winMethod: string;
-  inAfterlife: boolean;
+export interface SagaBoss {
+  id: string;
+  name: string;
+  title: string;
+  saga: string;
+  era: SagaEra;
+  powerLevel: number;
+  maxHp: number;
+  attack: number;
+  defense: number;
+  speed: number;
+  rewardPowerBoost: number;
+  rewardZeni: number;
+  rewardSenzu: number;
+  description: string;
+  specialAttack: string;
+  taunt: string;
+  imageSrc: string;
+  imageFilter: string;
+  auraColor: string;
+  isUndefeatable?: boolean;
+  isGrandPriest?: boolean;
+  isAlmostUnbeatable?: boolean;
 }
+
+export type DragonType = 'EARTH' | 'NAMEK' | 'SUPER';
 
 export interface WishHistoryEntry {
   wishTitle: string;
   grantedAt: string;
-  dragonType?: DragonBallSetType;
-  outcomeSummary?: string;
+  dragonType: DragonType;
+  outcomeSummary: string;
 }
 
-export interface RetiredWarriorRecord {
-  id: string;
-  warriorName: string;
-  raceId: WarriorRaceId;
-  retiredAtAge: number;
-  retiredAtWorldYear: number;
-  effectivePowerLevel: number;
-  basePowerLevel: number;
-  peakFormName: string;
-  tournamentsWon: number;
-  topWins: number;
-  otherworldWins: number;
-  totalBattlesWon: number;
-  legacyBonusPct: number;
-  retiredAtIso: string;
+export interface TournamentHistoryEntry {
+  edition: number;
+  year: number;
+  championName: string;
+  playerPlacement: string;
+  finalOpponentName: string;
+  prizeZeni: number;
+  winMethod: string;
 }
 
-export interface RandomUniverseFighter {
-  id: string;
-  name: string;
-  raceId: WarriorRaceId;
-  title: string;
-  formName: string;
-  origin: string;
-  signatureMove: string;
-  powerLevel: number;
-  basePowerLevel?: number;
-  formId?: SaiyanFormId;
-  trainingSessions?: number;
-  recentAwakening?: string;
-  baseAge: number;
-  maxAge: number;
-  accentColor: string;
-  avatarInitials: string;
+export interface TopHistoryEntry {
+  edition: number;
+  winningUniverse: number;
+  playerPlacement: string;
+  eliminatedCount: number;
+  prizeZeni: number;
+  mvpName: string;
 }
 
-export interface NpcFighterTrainingState {
-  trainingLevel: number;
-  formIndex: number;
+export interface OtherworldTournamentEntry {
+  edition: number;
+  championName: string;
+  playerPlacement: string;
+  finalOpponentName: string;
+  prizeZeni: number;
+  winMethod: string;
 }
 
-export type TrainingActivityCategory =
-  | 'GRAVITY'
-  | 'FORM'
-  | 'MASTERY'
-  | 'REALM'
-  | 'GEAR'
-  | 'ZENKAI'
-  | 'DRILL';
-
-export interface TrainingActivityEntry {
-  id: string;
-  title: string;
-  detail?: string;
-  timestamp: string;
-  category: TrainingActivityCategory;
-}
-
-export interface PlayerProgress {
-  warriorName: string;
-  raceId: WarriorRaceId;
-  basePowerLevel: number;
-  strength: number;
-  kiControl: number;
-  speed: number;
-  endurance: number;
-  maxKi: number;
-  stamina: number;
-  maxStamina: number;
-  zeni: number;
-  senzuBeans: number;
-  zenkaiCharge: number; // 0 to 100
-  zenkaiCount: number;
-  activeFormId: SaiyanFormId;
-  kaiokenMultiplier: number;
-  suppressedPowerLevel?: number | null;
-  unlockedForms: SaiyanFormId[];
-  formMastery: Record<SaiyanFormId, number>; // XP 0..500 -> Lv 1..5
-  activeGravityId: string;
-  customGravityMultiplier?: number;
-  unlockedGravityIds: string[];
-  activeKaiPlanetId?: KaiPlanetId;
-  unlockedKaiPlanetIds?: KaiPlanetId[];
-  activeGalaxyPlanetId?: string;
-  unlockedGalaxyPlanetIds?: string[];
-  ownedGearIds: string[];
-  defeatedBossIds: string[];
-  totalDrillsCompleted: number;
-  maxWeightLifted: number;
-  maxPushups: number;
-  maxSitups: number;
-  maxSpeedDrills: number;
-  dailyClaims: Record<string, boolean>; // e.g. { drill: true, weight: true, battle: true }
-  lastClaimDate: string; // YYYY-MM-DD
-  claimedAchievements: Record<string, boolean>;
-  dragonBallsCollected: number[]; // 1..7
-  namekDragonBallsCollected?: number[]; // 1..7
-  superDragonBallsCollected?: number[]; // 1..7
-  earthDragonBallUses?: number;
-  dragonBallsStoneUntil?: number | null;
-  hasImmortality: boolean;
-  hasGodhood: boolean;
-  wishesGrantedCount: number;
-  porungaWishesCount?: number;
-  superShenronWishesCount?: number;
-  wishHistory?: Array<WishHistoryEntry | string>;
-  totalBattlesWon: number;
-  totalDamageDealt: number;
-  bossDefeatCounts: Record<string, number>;
-  isDead: boolean;
-  afterlifeEndsAt: number | null;
-  afterlifeDeathsCount: number;
-  afterlifeFallenTo?: string;
-  deathCause?: 'BATTLE' | 'NATURAL';
-  afterlifeTraining?: AfterlifeTrainingSession;
-  otherworldTraining?: OtherworldTrainingState;
-  worldYear: number;
-  birthWorldYear?: number;
-  nextTournamentYear: number;
-  tournamentEdition: number;
-  tournamentsWon: number;
-  tournamentsEntered: number;
-  tournamentHistory: TournamentRecord[];
-  topWins: number;
-  topEntered: number;
-  topHistory: TopRecord[];
-  otherworldWins?: number;
-  otherworldEntered?: number;
-  otherworldHistory?: OtherworldTournamentRecord[];
-  retiredWarriors?: RetiredWarriorRecord[];
-  legacyMultiplier?: number;
-  randomUniverseFighters?: RandomUniverseFighter[];
-  sagaFighterTraining?: Record<string, NpcFighterTrainingState>;
-  isGrandPriest?: boolean;
-  isGrandZeno?: boolean;
-  zenoAfterlifeEndsAt?: number | null;
-  trainingActivityLog?: TrainingActivityEntry[];
-  saiyanClass?: SaiyanClassId;
-  canBecomeSuperSaiyan?: boolean;
-  powerHistory?: Array<{ year: number; basePowerLevel: number; effectivePL: number }>;
-}
-
-export interface AfterlifeTrainingSession {
+export interface AfterlifeTrainingState {
   enabled: boolean;
   powerLevelGained: number;
   strengthGained: number;
@@ -476,15 +322,114 @@ export interface AfterlifeTrainingSession {
   ticksCompleted: number;
 }
 
-export interface RaceCombatSkills {
-  strikeName: string;
-  ringBlowName: string;
-  blastName: string;
-  guardName: string;
-  strikeMultiplier: number;
-  blastMultiplier: number;
-  ringPushBonus: number;
-  ringKiCost: number;
-  blastKiCost: number;
-  perkNote: string;
+export interface OtherworldMasterProgress {
+  xp: number;
+  drillsCompleted: number;
+}
+
+export interface OtherworldTrainingState {
+  activeMasterId: OtherworldKaiMasterId;
+  masterProgress: Record<OtherworldKaiMasterId, OtherworldMasterProgress>;
+}
+
+export type TrainingActivityCategory =
+  | 'GRAVITY'
+  | 'FORM'
+  | 'MASTERY'
+  | 'GEAR'
+  | 'ZENKAI'
+  | 'DRILL'
+  | 'REALM'
+  | 'BATTLE'
+  | 'WISH';
+
+export interface TrainingActivityEntry {
+  id: string;
+  title: string;
+  detail: string;
+  category: TrainingActivityCategory;
+  timestamp: string;
+}
+
+export interface PowerHistoryEntry {
+  year: number;
+  basePowerLevel: number;
+  effectivePL: number;
+}
+
+export interface PlayerProgress {
+  warriorName: string;
+  raceId: WarriorRaceId;
+  saiyanClass?: SaiyanClassId;
+  hasLegendaryBloodline?: boolean;
+  basePowerLevel: number;
+  strength: number;
+  kiControl: number;
+  speed: number;
+  endurance: number;
+  maxKi: number;
+  stamina: number;
+  maxStamina: number;
+  zeni: number;
+  senzuBeans: number;
+  zenkaiCharge: number;
+  zenkaiCount: number;
+  activeFormId: SaiyanFormId;
+  kaiokenMultiplier: number;
+  suppressedPowerLevel: number | null;
+  unlockedForms: SaiyanFormId[];
+  formMastery: Record<string, number>;
+  activeGravityId: string;
+  customGravityMultiplier: number;
+  unlockedGravityIds: string[];
+  ownedGearIds: string[];
+  totalDrillsCompleted: number;
+  maxWeightLifted: number;
+  maxPushups: number;
+  maxSitups: number;
+  maxSpeedDrills: number;
+  worldYear: number;
+  birthWorldYear: number;
+  hasImmortality: boolean;
+  hasGodhood: boolean;
+  isDead: boolean;
+  deathCause?: 'BATTLE' | 'NATURAL';
+  afterlifeEndsAt: number | null;
+  afterlifeFallenTo?: string;
+  afterlifeDeathsCount: number;
+  afterlifeTraining?: AfterlifeTrainingState;
+  otherworldTraining?: OtherworldTrainingState;
+  activeKaiPlanetId: KaiPlanetId;
+  unlockedKaiPlanetIds: KaiPlanetId[];
+  activeGalaxyPlanetId: string;
+  unlockedGalaxyPlanetIds: string[];
+  defeatedBossIds: string[];
+  bossDefeatCounts: Record<string, number>;
+  totalBattlesWon: number;
+  totalDamageDealt: number;
+  nextTournamentYear: number;
+  tournamentEdition: number;
+  tournamentsWon: number;
+  tournamentsEntered: number;
+  tournamentHistory: TournamentHistoryEntry[];
+  topWins: number;
+  topEntered: number;
+  topHistory: TopHistoryEntry[];
+  otherworldWins: number;
+  otherworldEntered: number;
+  otherworldHistory: OtherworldTournamentEntry[];
+  dragonBallsCollected: number[];
+  namekDragonBallsCollected: number[];
+  superDragonBallsCollected: number[];
+  earthDragonBallUses: number;
+  dragonBallsStoneUntil: number | null;
+  wishesGrantedCount: number;
+  porungaWishesCount: number;
+  superShenronWishesCount: number;
+  wishHistory: WishHistoryEntry[];
+  isGrandPriest: boolean;
+  formerGrandPriestOtherworldEndsAt: number | null;
+  formerGrandPriestReadyToChallenge: boolean;
+  trainingActivityLog?: TrainingActivityEntry[];
+  powerHistory: PowerHistoryEntry[];
 }

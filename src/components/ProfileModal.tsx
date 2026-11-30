@@ -1,10 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Award, Check, Flame, Shield, Sparkles, Swords, Trophy, User, Wind, X, Zap } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Check, Dumbbell, Shield, Sparkles, Swords, User, Wind, X, Zap } from 'lucide-react';
 import {
-  SAGA_BOSSES,
   TRAINING_GEAR,
   WARRIOR_RACES,
-  Z_FIGHTERS,
   formatPowerNumber,
   getAvailableFormsForPlayer,
   getEffectivePowerLevel,
@@ -16,15 +14,13 @@ import {
   getSaiyanClassMeta,
   isSaiyanBloodlineRace,
 } from '../data/gameData';
-import { PlayerProgress, SagaBoss, WarriorRaceId } from '../types/game';
-import { ACHIEVEMENTS_LIST } from './AchievementsView';
+import { PlayerProgress, WarriorRaceId } from '../types/game';
 import { soundEngine } from '../utils/sound';
 
 interface ProfileModalProps {
   isOpen: boolean;
   player: PlayerProgress;
   onUpdateIdentity: (warriorName: string, raceId: WarriorRaceId, ageYears?: number) => void;
-  onOpenUniverseRetire?: () => void;
   onClose: () => void;
 }
 
@@ -32,7 +28,6 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   isOpen,
   player,
   onUpdateIdentity,
-  onOpenUniverseRetire,
   onClose,
 }) => {
   const currentAge = getPlayerAge(player);
@@ -49,6 +44,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
       setSavedNotice(false);
     }
   }, [isOpen, player.warriorName, player.raceId, player.worldYear, player.birthWorldYear]);
+
   useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -89,54 +85,14 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
     window.setTimeout(() => setSavedNotice(false), 2500);
   };
 
-  const battleSummary = useMemo(() => {
-    const allRivals: SagaBoss[] = [...SAGA_BOSSES, ...Z_FIGHTERS];
-    const countsMap: Record<string, number> = { ...(player.bossDefeatCounts ?? {}) };
-
-    // Backfill legacy saves that recorded defeatedBossIds before bossDefeatCounts existed
-    for (const id of player.defeatedBossIds) {
-      if (!countsMap[id] || countsMap[id] < 1) {
-        countsMap[id] = 1;
-      }
-    }
-
-    const defeatedEntries = allRivals
-      .map((rival) => ({
-        rival,
-        defeats: countsMap[rival.id] ?? 0,
-      }))
-      .filter((entry) => entry.defeats > 0);
-
-    // Most Challenging Rival: highest difficulty tier / power level among defeated rivals
-    // (tie-breaker: fewer defeats indicates a harder-fought victory, then higher power level)
-    const sortedByChallenge = [...defeatedEntries].sort((a, b) => {
-      if (b.rival.difficultyTier !== a.rival.difficultyTier) {
-        return b.rival.difficultyTier - a.rival.difficultyTier;
-      }
-      if (b.rival.powerLevel !== a.rival.powerLevel) {
-        return b.rival.powerLevel - a.rival.powerLevel;
-      }
-      return a.defeats - b.defeats;
-    });
-
-    const mostChallenging = sortedByChallenge[0] ?? null;
-
-    const totalWinsFromCounts = Object.values(countsMap).reduce((sum, n) => sum + n, 0);
-    const totalBattlesWon = Math.max(player.totalBattlesWon ?? 0, totalWinsFromCounts);
-
-    return {
-      totalBattlesWon,
-      totalDamageDealt: player.totalDamageDealt ?? 0,
-      mostChallenging,
-      defeatedEntries: sortedByChallenge,
-    };
-  }, [player.bossDefeatCounts, player.defeatedBossIds, player.totalBattlesWon, player.totalDamageDealt]);
-
-  const unlockedTitles = useMemo(() => {
-    return ACHIEVEMENTS_LIST.filter((a) => !!player.claimedAchievements?.[a.id]).map(
-      (a) => a.rewardTitle
-    );
-  }, [player.claimedAchievements]);
+  const handleResetAgeTo18 = () => {
+    const cleaned = draftName.trim() || 'Kakarot';
+    soundEngine.playTransform();
+    setDraftAge('18');
+    onUpdateIdentity(cleaned, draftRace, 18);
+    setSavedNotice(true);
+    window.setTimeout(() => setSavedNotice(false), 2500);
+  };
 
   if (!isOpen) return null;
 
@@ -182,58 +138,54 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                   <span className="font-display text-lg tracking-wide text-white mr-1">
                     {player.warriorName}
                   </span>
-                  <span
-                    className={`inline-flex items-center rounded-lg border px-2.5 py-0.5 text-xs font-semibold ${activeRace.badgeBg} ${activeRace.accentText} ${activeRace.borderColor}`}
-                  >
+                  <span className={`text-xs font-semibold ${activeRace.accentText}`}>
                     {activeRace.name}
                   </span>
                   {isSaiyanBloodline && saiyanClassMeta && (
-                    <span
-                      className={`inline-flex items-center rounded-lg border px-2.5 py-0.5 text-xs font-semibold ${saiyanClassMeta.badgeBg} ${saiyanClassMeta.accentText} ${saiyanClassMeta.borderColor}`}
-                    >
-                      {saiyanClassMeta.label}
-                    </span>
+                    <>
+                      <span aria-hidden="true" className="text-slate-600">·</span>
+                      <span className={`text-xs font-semibold ${saiyanClassMeta.accentText}`}>
+                        {saiyanClassMeta.label}
+                      </span>
+                    </>
                   )}
-                  {isSaiyanBloodline && (
-                    <span
-                      className={`inline-flex items-center rounded-lg border px-2.5 py-0.5 text-xs font-semibold ${
-                        player.canBecomeSuperSaiyan === false
-                          ? 'border-red-500/40 bg-red-500/10 text-red-300'
-                          : 'border-amber-500/40 bg-amber-500/10 text-amber-300'
-                      }`}
-                    >
-                      {player.canBecomeSuperSaiyan === false
-                        ? 'Kaioken Peak (SSJ1 via Dragon Balls)'
-                        : 'Super Saiyan Lineage'}
-                    </span>
-                  )}
-                  {player.hasImmortality && (
-                    <span className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-300">
-                      Immortal
-                    </span>
-                  )}
-                  {player.hasGodhood && (
-                    <span className="rounded-lg border border-sky-500/40 bg-sky-500/10 px-2.5 py-1 text-xs font-semibold text-sky-300">
-                      Godhood (1.5x)
-                    </span>
-                  )}
-                  {player.isGrandZeno && (
-                    <span className="rounded-lg border border-fuchsia-400/60 bg-fuchsia-500/15 px-2.5 py-1 text-xs font-semibold text-fuchsia-200">
-                      Grand Zeno
-                    </span>
+                  {isSaiyanBloodline && player.hasLegendaryBloodline && (
+                    <>
+                      <span aria-hidden="true" className="text-slate-600">·</span>
+                      <span className="text-xs font-semibold text-lime-300">Legendary Bloodline</span>
+                    </>
                   )}
                   {player.isGrandPriest && (
-                    <span className="rounded-lg border border-cyan-400/60 bg-cyan-500/15 px-2.5 py-1 text-xs font-semibold text-cyan-200">
-                      Grand Priest
-                    </span>
+                    <>
+                      <span aria-hidden="true" className="text-slate-600">·</span>
+                      <span className="text-xs font-semibold text-amber-300">New Grand Priest</span>
+                    </>
+                  )}
+                  {player.hasGodhood && (
+                    <>
+                      <span aria-hidden="true" className="text-slate-600">·</span>
+                      <span className="text-xs font-semibold text-cyan-300">Godhood</span>
+                    </>
+                  )}
+                  {player.hasImmortality && (
+                    <>
+                      <span aria-hidden="true" className="text-slate-600">·</span>
+                      <span className="text-xs font-semibold text-emerald-300">Immortal</span>
+                    </>
+                  )}
+                  {player.isDead && (
+                    <>
+                      <span aria-hidden="true" className="text-slate-600">·</span>
+                      <span className="text-xs font-semibold text-sky-300">Otherworld Spirit</span>
+                    </>
                   )}
                 </div>
                 <p className="text-xs text-slate-400">
                   Age:{' '}
                   <strong className="font-mono-tabular text-slate-200">
                     {currentAge} yrs
-                    {player.isDead
-                      ? ' (Frozen · Afterlife)'
+                    {player.hasGodhood || player.hasImmortality
+                      ? ' (Ageless)'
                       : ageVitality.isTransformLockedByAge
                       ? ` (-${ageVitality.statLossPct}% Stats · Forms Sealed)`
                       : ageVitality.isStatDeclining
@@ -249,11 +201,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                   </span>
                   <span aria-hidden="true"> · </span>
                   <span>
-                    Gear: {player.ownedGearIds.length}/{TRAINING_GEAR.length}
-                  </span>
-                  <span aria-hidden="true"> · </span>
-                  <span>
-                    Budokai Titles: {player.tournamentsWon ?? 0} · ToP Wins: {player.topWins ?? 0} · Retired Legends: {(player.retiredWarriors ?? []).length} (+{Math.round(((player.legacyMultiplier ?? 1) - 1) * 100)}% Legacy) · Timeline: Age {player.worldYear ?? 750}
+                    Battles: {player.totalBattlesWon} · Titles: {player.tournamentsWon + player.otherworldWins + player.topWins}
                   </span>
                 </p>
               </div>
@@ -305,23 +253,6 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 </span>
               </div>
             </div>
-
-            {unlockedTitles.length > 0 && (
-              <div className="border-t border-slate-800/80 pt-3">
-                <p className="text-[11px] font-medium text-slate-400 mb-1.5">Earned Titles</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {unlockedTitles.map((title) => (
-                    <span
-                      key={title}
-                      className="inline-flex items-center gap-1 rounded border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-300"
-                    >
-                      <Award className="h-3 w-3" />
-                      {title}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
           </section>
 
           {/* Warrior Name, Age & Race Customization */}
@@ -369,6 +300,13 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                   />
                 </div>
                 <button
+                  type="button"
+                  onClick={handleResetAgeTo18}
+                  className="rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-2 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/25 transition-colors whitespace-nowrap shrink-0 h-[38px]"
+                >
+                  Reset to 18
+                </button>
+                <button
                   type="submit"
                   className="rounded-lg bg-amber-500 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400 transition-colors whitespace-nowrap shrink-0 h-[38px]"
                 >
@@ -413,130 +351,72 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 {isSaiyanBloodlineRace(draftRace) && (
                   <p className="mt-1.5 rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-200">
                     {draftRace === player.raceId && saiyanClassMeta
-                      ? `Current Bloodline: ${saiyanClassMeta.label} (${
-                          player.canBecomeSuperSaiyan === false
-                            ? 'Kaioken Peak — SSJ1 must be unlocked via Dragon Balls'
-                            : 'Super Saiyan Lineage'
-                        }) · ${saiyanClassMeta.trainingPaceLabel}. Switching to a Saiyan or Half-Breed race randomly rolls Low, Medium, or Elite Class and Super Saiyan eligibility.`
-                      : 'Choosing Saiyan or Half-Breed randomly rolls Low Class (easy to train up), Medium Class (slower to train up), or Elite Class (hardest to train up)—and some warriors cap at Kaioken (x5–x100), requiring a Dragon Ball wish to unlock SSJ1.'}
+                      ? `Current Bloodline: ${saiyanClassMeta.label} · ${saiyanClassMeta.trainingPaceLabel}. All Saiyan transformations unlock through Dojo training.`
+                      : 'Choosing Saiyan or Half-Breed randomly rolls Low Class (fastest training), Medium Class (balanced), or Elite Class (higher starting power, slower training pace).'}
                   </p>
                 )}
               </div>
             </form>
           </section>
 
-          {/* Battle History Section */}
-          <section className="rounded-lg border border-slate-800 bg-[#0B101B] p-4 space-y-4">
+          {/* Training & Forms Summary */}
+          <section className="rounded-lg border border-slate-800 bg-[#0B101B] p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Trophy className="h-4 w-4 text-amber-400" />
-                <h3 className="font-display text-lg tracking-wide text-white">Battle History</h3>
+                <Dumbbell className="h-4 w-4 text-amber-400" />
+                <h3 className="font-display text-lg tracking-wide text-white">
+                  Training &amp; Forms Summary
+                </h3>
               </div>
-              <span className="text-xs text-slate-400">
-                Rivals Cleared: {battleSummary.defeatedEntries.length} /{' '}
-                {SAGA_BOSSES.filter((b) => !b.isUndefeatable).length + Z_FIGHTERS.length}
+              <span className="inline-flex items-center gap-1 text-xs text-slate-400">
+                <Sparkles className="h-3.5 w-3.5 text-amber-400" />
+                {unlockedRaceFormsCount} / {raceForms.length} {activeRace.shortName} Forms
               </span>
             </div>
 
-            {/* 3 Primary Battle History Stats */}
-            <div className="grid gap-3 sm:grid-cols-3">
-              <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-3 space-y-1">
-                <p className="text-xs text-slate-400 flex items-center gap-1.5">
-                  <Trophy className="h-3.5 w-3.5 text-emerald-400" />
-                  Total Battles Won
-                </p>
-                <p className="font-mono-tabular text-2xl font-bold text-emerald-400">
-                  {battleSummary.totalBattlesWon.toLocaleString()}
-                </p>
-                <p className="text-[11px] text-slate-500">Confirmed arena victories</p>
-              </div>
-
-              <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-3 space-y-1">
-                <p className="text-xs text-slate-400 flex items-center gap-1.5">
-                  <Flame className="h-3.5 w-3.5 text-amber-400" />
-                  Total Damage Dealt
-                </p>
-                <p className="font-mono-tabular text-2xl font-bold text-amber-400">
-                  {formatPowerNumber(battleSummary.totalDamageDealt)}
-                </p>
-                <p className="font-mono-tabular text-[11px] text-slate-500">
-                  {battleSummary.totalDamageDealt.toLocaleString()} cumulative dmg
+            <div className="grid gap-2.5 sm:grid-cols-3 text-xs">
+              <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-3">
+                <p className="text-slate-400">Drills Completed</p>
+                <p className="font-mono-tabular text-lg font-bold text-amber-300 mt-0.5">
+                  {player.totalDrillsCompleted.toLocaleString()}
                 </p>
               </div>
-
-              <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-3 space-y-1">
-                <p className="text-xs text-slate-400 flex items-center gap-1.5">
-                  <Swords className="h-3.5 w-3.5 text-rose-400" />
-                  Most Challenging Rival
+              <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-3">
+                <p className="text-slate-400">Best Weight Lift</p>
+                <p className="font-mono-tabular text-lg font-bold text-sky-300 mt-0.5">
+                  {player.maxWeightLifted > 0 ? `${player.maxWeightLifted.toLocaleString()} lbs` : '0 lbs'}
                 </p>
-                {battleSummary.mostChallenging ? (
-                  <>
-                    <p className="font-display text-lg font-bold text-rose-300 truncate">
-                      {battleSummary.mostChallenging.rival.name}
-                    </p>
-                    <p className="text-[11px] text-slate-400 truncate">
-                      {battleSummary.mostChallenging.rival.difficultyLabel} ·{' '}
-                      <span className="font-mono-tabular text-slate-300">
-                        {battleSummary.mostChallenging.defeats}{' '}
-                        {battleSummary.mostChallenging.defeats === 1 ? 'defeat' : 'defeats'}
-                      </span>
-                    </p>
-                  </>
-                ) : (
-                  <>
-                    <p className="font-display text-base font-semibold text-slate-400">None Yet</p>
-                    <p className="text-[11px] text-slate-500">Defeat a rival in Saga Battles</p>
-                  </>
-                )}
               </div>
-            </div>
-
-            {/* Boss Defeat Counts Breakdown */}
-            <div className="space-y-2 border-t border-slate-800/80 pt-3">
-              <p className="text-xs font-medium text-slate-300">Boss &amp; Rival Defeat Counts</p>
-              {battleSummary.defeatedEntries.length === 0 ? (
-                <p className="rounded-lg border border-slate-800/80 bg-slate-900/40 px-3 py-3 text-xs text-slate-400 text-center">
-                  No rivals defeated yet. Challenge Krillin, Raditz, or other fighters in Saga Battles!
+              <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-3">
+                <p className="text-slate-400">Speed Afterimages</p>
+                <p className="font-mono-tabular text-lg font-bold text-cyan-300 mt-0.5">
+                  {player.maxSpeedDrills.toLocaleString()}
                 </p>
-              ) : (
-                <div className="grid gap-2 sm:grid-cols-2 max-h-44 overflow-y-auto pr-1">
-                  {battleSummary.defeatedEntries.map(({ rival, defeats }) => (
-                    <div
-                      key={rival.id}
-                      className="flex items-center justify-between gap-2 rounded-md border border-slate-800 bg-slate-900/70 px-3 py-2 text-xs"
-                    >
-                      <div className="min-w-0">
-                        <p className="font-semibold text-slate-100 truncate">{rival.name}</p>
-                        <p className="text-[11px] text-slate-400 truncate">{rival.difficultyLabel}</p>
-                      </div>
-                      <span className="font-mono-tabular font-bold text-amber-300 whitespace-nowrap shrink-0">
-                        {defeats} {defeats === 1 ? 'win' : 'wins'}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
+              </div>
+              <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-3">
+                <p className="text-slate-400">Max Pushups Set</p>
+                <p className="font-mono-tabular text-base font-bold text-emerald-300 mt-0.5">
+                  {player.maxPushups.toLocaleString()}
+                </p>
+              </div>
+              <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-3">
+                <p className="text-slate-400">Max Situps Set</p>
+                <p className="font-mono-tabular text-base font-bold text-emerald-300 mt-0.5">
+                  {player.maxSitups.toLocaleString()}
+                </p>
+              </div>
+              <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-3">
+                <p className="text-slate-400">Gear Owned</p>
+                <p className="font-mono-tabular text-base font-bold text-white mt-0.5">
+                  {player.ownedGearIds.length} / {TRAINING_GEAR.length}
+                </p>
+              </div>
             </div>
           </section>
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between gap-3 border-t border-slate-800 px-5 py-3.5">
-          {onOpenUniverseRetire ? (
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.playClick();
-                onClose();
-                onOpenUniverseRetire();
-              }}
-              className="rounded-lg border border-amber-500/50 bg-amber-500/15 px-4 py-2 text-xs font-semibold text-amber-300 hover:bg-amber-500/25 transition-colors"
-            >
-              Universe Rankings &amp; Retire
-            </button>
-          ) : (
-            <span />
-          )}
+        <div className="flex items-center justify-end gap-3 border-t border-slate-800 px-5 py-3.5">
           <button
             type="button"
             onClick={() => {

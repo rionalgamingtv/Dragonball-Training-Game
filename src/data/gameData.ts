@@ -1,39 +1,27 @@
 import {
-  AfterlifeTrainingSession,
-  GalaxyPlanet,
+  AfterlifeTrainingState,
   GearItem,
   GravityTier,
   KaiPlanet,
   KaiPlanetId,
-  NpcFighterTrainingState,
   PlayerProgress,
-  RaceCombatSkills,
-  RandomUniverseFighter,
   SagaBoss,
   SaiyanClassId,
   SaiyanForm,
   SaiyanFormId,
-  TournamentFighter,
   TrainingActivityEntry,
   WarriorRace,
   WarriorRaceId,
 } from '../types/game';
-import {
-  DEFAULT_UNLOCKED_GALAXY_PLANETS,
-  getActiveGalaxyPlanet,
-} from './galaxyPlanets';
-import {
-  INITIAL_OTHERWORLD_TRAINING,
-  SpiritMultiplierSummary,
-  getSpiritMultiplierSummary,
-  sanitizeOtherworldTraining,
-} from './otherworldTrainingData';
 
 export const ASSETS = {
   dojoChamber: '/src/assets/images/dojo_capsule_chamber_1795573600546.jpg',
-  wastelandArena: '/src/assets/images/arena_wasteland_1795573600247.jpg',
+  arenaWasteland: '/src/assets/images/arena_wasteland_1795573600247.jpg',
   worldTournamentArena: '/src/assets/images/world_tournament_arena_1795641125813.jpg',
-  tournamentOfPowerArena: '/src/assets/images/tournament_of_power_arena_1795641349001.jpg',
+  topArena: '/src/assets/images/tournament_of_power_arena_1795641349001.jpg',
+  otherworldPalace: '/src/assets/images/otherworld_grand_kai_palace_1796027231244.jpg',
+  galaxyCosmos: '/src/assets/images/dragon_galaxy_cosmos_1796027231577.jpg',
+  shenronSky: '/src/assets/images/shenron_summon_sky_1796027231417.jpg',
   baseFighter: '/src/assets/images/saiyan_base_fighter_1795573601349.jpg',
   ssjFighter: '/src/assets/images/saiyan_ssj_fighter_1795573601744.jpg',
   blueFighter: '/src/assets/images/saiyan_blue_fighter_1795573601978.jpg',
@@ -47,7 +35,7 @@ export const WARRIOR_RACES: WarriorRace[] = [
     shortName: 'Saiyan',
     tagline: 'Warrior race forged by Zenkai breakthroughs and Super Saiyan evolution.',
     passiveTitle: 'Zenkai Boost',
-    passiveDescription: 'Exclusive Saiyan Zenkai Surge, near-death powerups, and revival breakthroughs.',
+    passiveDescription: 'Exclusive Saiyan Zenkai Surge (+8% Base PL breakthroughs) & full Super Saiyan evolution.',
     accentColor: '#F59E0B',
     accentText: 'text-amber-300',
     badgeBg: 'bg-amber-950/70',
@@ -60,7 +48,7 @@ export const WARRIOR_RACES: WarriorRace[] = [
     shortName: 'Half-Saiyan',
     tagline: 'Hybrid prodigies possessing dormant rage and exceptional Super Saiyan & Mystic potential.',
     passiveTitle: 'Hybrid Potential',
-    passiveDescription: '+20% Form Mastery XP gains · Access to Super Saiyan & Mystic evolution.',
+    passiveDescription: '+20% Form Mastery XP gains · Access to Super Saiyan, Mystic & Beast evolution.',
     accentColor: '#3B82F6',
     accentText: 'text-blue-300',
     badgeBg: 'bg-blue-950/70',
@@ -73,7 +61,7 @@ export const WARRIOR_RACES: WarriorRace[] = [
     shortName: 'Human',
     tagline: 'Disciplined Earth martial artists who refine technique, speed, and Ki efficiency.',
     passiveTitle: 'Martial Prodigy',
-    passiveDescription: '+15% Ki & Speed drill gains · 20% lower transformation Ki drain.',
+    passiveDescription: '+15% Ki & Speed drill gains · Focused Turtle & Crane School mastery forms.',
     accentColor: '#38BDF8',
     accentText: 'text-sky-300',
     badgeBg: 'bg-sky-950/70',
@@ -84,9 +72,9 @@ export const WARRIOR_RACES: WarriorRace[] = [
     id: 'namekian',
     name: 'Namekian',
     shortName: 'Namekian',
-    tagline: 'Mystic Dragon Clan & Warrior Clan sages wielding Namekian fusion and regeneration.',
-    passiveTitle: 'Namekian Regeneration',
-    passiveDescription: 'Restores +3% Max HP every battle turn · +15% Endurance gains.',
+    tagline: 'Mystic Dragon Clan & Warrior Clan sages wielding Namekian fusion and Dragon forms.',
+    passiveTitle: 'Namekian Resilience',
+    passiveDescription: '+15% Endurance gains from drills · Great Namekian, Orange & Dragon Ascendant forms.',
     accentColor: '#10B981',
     accentText: 'text-emerald-300',
     badgeBg: 'bg-emerald-950/70',
@@ -99,7 +87,7 @@ export const WARRIOR_RACES: WarriorRace[] = [
     shortName: 'Frieza Race',
     tagline: 'Galactic prodigies who shed suppressed shells to unleash Golden and Black forms.',
     passiveTitle: 'Tyrant Prodigy',
-    passiveDescription: '+10% battle damage · +15% Strength gains from drills.',
+    passiveDescription: '+15% Strength gains from drills · Shed forms into Golden & Black Evolution.',
     accentColor: '#C084FC',
     accentText: 'text-purple-300',
     badgeBg: 'bg-purple-950/70',
@@ -110,9 +98,9 @@ export const WARRIOR_RACES: WarriorRace[] = [
     id: 'majin',
     name: 'Majin',
     shortName: 'Majin',
-    tagline: 'Ancient chaotic beings with elastic bodies, rapid healing, and absorption power.',
-    passiveTitle: 'Elastic Regeneration',
-    passiveDescription: 'Restores +4% Max HP every battle turn · 15% lower Dojo stamina cost.',
+    tagline: 'Ancient chaotic beings with elastic bodies, boundless stamina, and cosmic evolution.',
+    passiveTitle: 'Elastic Stamina',
+    passiveDescription: '15% lower Dojo stamina cost · Pure, Dark & Cosmic Majin forms.',
     accentColor: '#F472B6',
     accentText: 'text-pink-300',
     badgeBg: 'bg-pink-950/70',
@@ -123,9 +111,9 @@ export const WARRIOR_RACES: WarriorRace[] = [
     id: 'android',
     name: 'Bio-Android',
     shortName: 'Bio-Android',
-    tagline: 'Engineered apex combatants powered by perpetual Ki reactors and perfection.',
+    tagline: 'Engineered apex combatants powered by perpetual Ki reactors and quantum perfection.',
     passiveTitle: 'Perpetual Reactor',
-    passiveDescription: 'Recovers +5 Battle Ki every turn · +12% Power & Zeni from drills.',
+    passiveDescription: '+12% Power Level & Zeni gains from drills · Infinite Reactor & Singularity forms.',
     accentColor: '#22D3EE',
     accentText: 'text-cyan-300',
     badgeBg: 'bg-cyan-950/70',
@@ -193,6 +181,28 @@ export const SAIYAN_FORMS: SaiyanForm[] = [
     hasLightning: false,
     description: 'The legendary 50x golden awakening (3M Base → 150M PL) triggered by intense training and Saiyan fury.',
     perkSummary: '50x Power · Blazing golden Ki surge',
+  },
+  {
+    id: 'lssj',
+    name: "Broly's Legendary Super Saiyan",
+    shortName: 'Broly LSSJ',
+    multiplier: 125,
+    kiDrainPerTurn: 16,
+    hpDrainPerTurn: 0,
+    evadeBonus: 0.14,
+    unlockPowerLevel: 4200000,
+    unlockStat: { stat: 'strength', value: 42, label: '42 Strength' },
+    requiresLegendaryBloodline: true,
+    auraColor: '#84CC16',
+    auraSecondary: '#FACC15',
+    accentText: 'text-lime-300',
+    borderGlow: 'border-lime-400/80',
+    imageSrc: ASSETS.ssjFighter,
+    imageFilter: 'hue-rotate(36deg) saturate(1.45) contrast(1.18) drop-shadow(0 0 20px rgba(132,204,22,0.75))',
+    hasLightning: true,
+    description:
+      "Broly's rare bloodline-exclusive emerald Super Saiyan form surging with overflowing berserker Ki.",
+    perkSummary: "125x Power · Broly Legendary Bloodline exclusive",
   },
   {
     id: 'ussj',
@@ -308,8 +318,11 @@ export const SAIYAN_FORMS: SaiyanForm[] = [
     hpDrainPerTurn: 0,
     evadeBonus: 0.24,
     unlockPowerLevel: 80000000,
-    unlockBossId: 'buu',
-    unlockBossName: 'Kid Buu',
+    unlockStats: [
+      { stat: 'kiControl', value: 220, label: '220 Ki Control' },
+      { stat: 'endurance', value: 210, label: '210 Endurance' },
+    ],
+    unlockPriorFormMastery: { formId: 'ssj4', level: 2, label: 'SSJ4 Mastery Lv. 2' },
     auraColor: '#F43F5E',
     auraSecondary: '#FB923C',
     accentText: 'text-rose-400',
@@ -368,6 +381,32 @@ export const SAIYAN_FORMS: SaiyanForm[] = [
     perkSummary: '300,000x Power · +25% Ki Blast & +20% Strike dmg · 4% HP recoil/turn',
   },
   {
+    id: 'lssj_fp',
+    name: "Broly's Legendary Super Saiyan Full Power",
+    shortName: 'Broly LSSJ FP',
+    multiplier: 650000,
+    kiDrainPerTurn: 34,
+    hpDrainPerTurn: 0,
+    evadeBonus: 0.36,
+    unlockPowerLevel: 260000000,
+    unlockStats: [
+      { stat: 'strength', value: 340, label: '340 Strength' },
+      { stat: 'endurance', value: 300, label: '300 Endurance' },
+    ],
+    unlockPriorFormMastery: { formId: 'lssj', level: 2, label: 'Broly LSSJ Mastery Lv. 2' },
+    requiresLegendaryBloodline: true,
+    auraColor: '#22C55E',
+    auraSecondary: '#FDE047',
+    accentText: 'text-lime-200',
+    borderGlow: 'border-lime-300/90',
+    imageSrc: ASSETS.ssjFighter,
+    imageFilter: 'hue-rotate(44deg) saturate(1.65) contrast(1.24) drop-shadow(0 0 28px rgba(34,197,94,0.88))',
+    hasLightning: true,
+    description:
+      "Unfettered zenith of Broly's Legendary Super Saiyan bloodline, exploding with limitless emerald shockwaves.",
+    perkSummary: "650,000x Power · Broly Legendary Bloodline exclusive · +36% Evade",
+  },
+  {
     id: 'ui',
     name: 'Ultra Instinct',
     shortName: 'Ultra Instinct',
@@ -376,8 +415,7 @@ export const SAIYAN_FORMS: SaiyanForm[] = [
     hpDrainPerTurn: 0,
     evadeBonus: 0.48,
     unlockPowerLevel: 250000000,
-    unlockBossId: 'jiren',
-    unlockBossName: 'Jiren (Full Power)',
+    unlockStat: { stat: 'speed', value: 320, label: '320 Speed' },
     unlockPriorFormMastery: { formId: 'ssb', level: 3, label: 'SSJ Blue Mastery Lv. 3' },
     auraColor: '#E2E8F0',
     auraSecondary: '#7DD3FC',
@@ -512,7 +550,6 @@ export const SAIYAN_FORMS: SaiyanForm[] = [
       { stat: 'endurance', value: 1300, label: '1,300 Endurance' },
     ],
     unlockPriorFormMastery: { formId: 'ui2', level: 3, label: 'UI 2 Mastery Lv. 3' },
-    requiresGodhood: true,
     auraColor: '#FDE047',
     auraSecondary: '#38BDF8',
     accentText: 'text-amber-200',
@@ -522,8 +559,8 @@ export const SAIYAN_FORMS: SaiyanForm[] = [
       'saturate(1.25) brightness(1.38) contrast(1.18) drop-shadow(0 0 36px rgba(253,224,71,0.95)) drop-shadow(0 0 22px rgba(56,189,248,0.8))',
     hasLightning: true,
     description:
-      'Absolute apex of Saiyan divinity—requires Divine Godhood (mortals cannot learn this form). Celestial golden-prism Ki multiplying combat power by 20 trillion.',
-    perkSummary: '20,000,000,000,000x Power · Godhood Required (No Mortals) · 78% Evade',
+      'Absolute apex of Saiyan divinity unlocked through transcendent training and UI 2 Mastery Lv. 3. Celestial golden-prism Ki multiplying combat power by 20 trillion.',
+    perkSummary: '20,000,000,000,000x Power · Celestial apex · 78% Evade',
   },
 ];
 
@@ -586,6 +623,27 @@ export const HALF_SAIYAN_FORMS: SaiyanForm[] = [
     hasLightning: false,
     description: 'The legendary golden awakening unlocked by hybrid fury and emotion.',
     perkSummary: '50x Power · Golden hybrid aura',
+  },
+  {
+    id: 'half_lssj',
+    name: "Broly's Legendary Super Saiyan (Hybrid)",
+    shortName: 'Hybrid LSSJ',
+    multiplier: 125,
+    kiDrainPerTurn: 16,
+    hpDrainPerTurn: 0,
+    evadeBonus: 0.14,
+    unlockPowerLevel: 3800000,
+    unlockStat: { stat: 'strength', value: 38, label: '38 Strength' },
+    requiresLegendaryBloodline: true,
+    auraColor: '#84CC16',
+    auraSecondary: '#FACC15',
+    accentText: 'text-lime-300',
+    borderGlow: 'border-lime-400/80',
+    imageSrc: ASSETS.ssjFighter,
+    imageFilter: 'hue-rotate(36deg) saturate(1.45) contrast(1.18) drop-shadow(0 0 20px rgba(132,204,22,0.75))',
+    hasLightning: true,
+    description: "Rare hybrid inheritance of Broly's Legendary Super Saiyan emerald rage.",
+    perkSummary: "125x Power · Broly Legendary Bloodline exclusive",
   },
   {
     id: 'half_ussj',
@@ -701,8 +759,7 @@ export const HALF_SAIYAN_FORMS: SaiyanForm[] = [
     hpDrainPerTurn: 0,
     evadeBonus: 0.48,
     unlockPowerLevel: 250000000,
-    unlockBossId: 'jiren',
-    unlockBossName: 'Jiren (Full Power)',
+    unlockStat: { stat: 'strength', value: 330, label: '330 Strength' },
     unlockPriorFormMastery: { formId: 'half_ultimate', level: 3, label: 'Ultimate Mastery Lv. 3' },
     auraColor: '#E2E8F0',
     auraSecondary: '#A855F7',
@@ -713,6 +770,28 @@ export const HALF_SAIYAN_FORMS: SaiyanForm[] = [
     hasLightning: true,
     description: 'A dormant hybrid beast roaring past human and Saiyan bounds with piercing silver-violet lightning.',
     perkSummary: '500,000x Power · 48% Autonomous Dodge · Crimson-violet aura',
+  },
+  {
+    id: 'half_lssj_fp',
+    name: "Broly's Legendary Full Power (Hybrid)",
+    shortName: 'Hybrid LSSJ FP',
+    multiplier: 650000,
+    kiDrainPerTurn: 34,
+    hpDrainPerTurn: 0,
+    evadeBonus: 0.36,
+    unlockPowerLevel: 260000000,
+    unlockStat: { stat: 'strength', value: 335, label: '335 Strength' },
+    unlockPriorFormMastery: { formId: 'half_lssj', level: 2, label: 'Hybrid LSSJ Lv. 2' },
+    requiresLegendaryBloodline: true,
+    auraColor: '#22C55E',
+    auraSecondary: '#FDE047',
+    accentText: 'text-lime-200',
+    borderGlow: 'border-lime-300/90',
+    imageSrc: ASSETS.ssjFighter,
+    imageFilter: 'hue-rotate(44deg) saturate(1.65) contrast(1.24) drop-shadow(0 0 28px rgba(34,197,94,0.88))',
+    hasLightning: true,
+    description: "Hybrid mastery channeling Broly's overflowing Legendary emerald energy at peak battle intensity.",
+    perkSummary: "650,000x Power · Broly Legendary Bloodline exclusive · +36% Evade",
   },
   {
     id: 'half_true_beast',
@@ -914,8 +993,7 @@ export const HUMAN_FORMS: SaiyanForm[] = [
     hpDrainPerTurn: 0,
     evadeBonus: 0.26,
     unlockPowerLevel: 75000000,
-    unlockBossId: 'buu',
-    unlockBossName: 'Kid Buu',
+    unlockStat: { stat: 'kiControl', value: 220, label: '220 Ki Control' },
     unlockPriorFormMastery: { formId: 'human_no_ego', level: 2, label: 'No Ego Mastery Lv. 2' },
     auraColor: '#E2E8F0',
     auraSecondary: '#93C5FD',
@@ -957,8 +1035,7 @@ export const HUMAN_FORMS: SaiyanForm[] = [
     hpDrainPerTurn: 0,
     evadeBonus: 0.5,
     unlockPowerLevel: 250000000,
-    unlockBossId: 'jiren',
-    unlockBossName: 'Jiren (Full Power)',
+    unlockStat: { stat: 'speed', value: 320, label: '320 Speed' },
     unlockPriorFormMastery: { formId: 'human_god_ki', level: 3, label: 'Divine Ki Mastery Lv. 3' },
     auraColor: '#E2E8F0',
     auraSecondary: '#7DD3FC',
@@ -1170,8 +1247,7 @@ export const NAMEKIAN_FORMS: SaiyanForm[] = [
     hpDrainPerTurn: 0,
     evadeBonus: 0.25,
     unlockPowerLevel: 75000000,
-    unlockBossId: 'buu',
-    unlockBossName: 'Kid Buu',
+    unlockStat: { stat: 'endurance', value: 215, label: '215 Endurance' },
     unlockPriorFormMastery: { formId: 'nam_red_eye', level: 2, label: 'Red-Eyed Lv. 2' },
     auraColor: '#FACC15',
     auraSecondary: '#A3E635',
@@ -1213,8 +1289,7 @@ export const NAMEKIAN_FORMS: SaiyanForm[] = [
     hpDrainPerTurn: 0,
     evadeBonus: 0.46,
     unlockPowerLevel: 250000000,
-    unlockBossId: 'jiren',
-    unlockBossName: 'Jiren (Full Power)',
+    unlockStat: { stat: 'endurance', value: 320, label: '320 Endurance' },
     unlockPriorFormMastery: { formId: 'nam_orange', level: 3, label: 'Orange Namekian Lv. 3' },
     auraColor: '#34D399',
     auraSecondary: '#FDE047',
@@ -1426,8 +1501,7 @@ export const FRIEZA_FORMS: SaiyanForm[] = [
     hpDrainPerTurn: 0,
     evadeBonus: 0.25,
     unlockPowerLevel: 80000000,
-    unlockBossId: 'buu',
-    unlockBossName: 'Kid Buu',
+    unlockStat: { stat: 'strength', value: 220, label: '220 Strength' },
     unlockPriorFormMastery: { formId: 'fr_fifth', level: 2, label: '5th Form Lv. 2' },
     auraColor: '#FACC15',
     auraSecondary: '#FEF08A',
@@ -1469,8 +1543,7 @@ export const FRIEZA_FORMS: SaiyanForm[] = [
     hpDrainPerTurn: 0,
     evadeBonus: 0.45,
     unlockPowerLevel: 250000000,
-    unlockBossId: 'jiren',
-    unlockBossName: 'Jiren (Full Power)',
+    unlockStat: { stat: 'strength', value: 330, label: '330 Strength' },
     unlockPriorFormMastery: { formId: 'fr_true_golden', level: 3, label: 'True Golden Lv. 3' },
     auraColor: '#1E293B',
     auraSecondary: '#C084FC',
@@ -1682,8 +1755,7 @@ export const MAJIN_FORMS: SaiyanForm[] = [
     hpDrainPerTurn: 0,
     evadeBonus: 0.28,
     unlockPowerLevel: 80000000,
-    unlockBossId: 'buu',
-    unlockBossName: 'Kid Buu',
+    unlockStat: { stat: 'kiControl', value: 215, label: '215 Ki Control' },
     unlockPriorFormMastery: { formId: 'maj_kid', level: 2, label: 'Pure Majin Lv. 2' },
     auraColor: '#9333EA',
     auraSecondary: '#F472B6',
@@ -1725,8 +1797,7 @@ export const MAJIN_FORMS: SaiyanForm[] = [
     hpDrainPerTurn: 0,
     evadeBonus: 0.46,
     unlockPowerLevel: 250000000,
-    unlockBossId: 'jiren',
-    unlockBossName: 'Jiren (Full Power)',
+    unlockStat: { stat: 'endurance', value: 320, label: '320 Endurance' },
     unlockPriorFormMastery: { formId: 'maj_grand', level: 3, label: 'Grand Kai Lv. 3' },
     auraColor: '#F472B6',
     auraSecondary: '#BAE6FD',
@@ -1917,8 +1988,7 @@ export const ANDROID_FORMS: SaiyanForm[] = [
     hpDrainPerTurn: 0,
     evadeBonus: 0.25,
     unlockPowerLevel: 75000000,
-    unlockBossId: 'buu',
-    unlockBossName: 'Kid Buu',
+    unlockStat: { stat: 'strength', value: 215, label: '215 Strength' },
     unlockPriorFormMastery: { formId: 'and_super_perfect', level: 2, label: 'Super Perfect Lv. 2' },
     auraColor: '#EF4444',
     auraSecondary: '#22D3EE',
@@ -1960,8 +2030,7 @@ export const ANDROID_FORMS: SaiyanForm[] = [
     hpDrainPerTurn: 0,
     evadeBonus: 0.46,
     unlockPowerLevel: 250000000,
-    unlockBossId: 'jiren',
-    unlockBossName: 'Jiren (Full Power)',
+    unlockStat: { stat: 'kiControl', value: 320, label: '320 Ki Control' },
     unlockPriorFormMastery: { formId: 'and_max', level: 3, label: 'Max Core Lv. 3' },
     auraColor: '#22D3EE',
     auraSecondary: '#FFFFFF',
@@ -2104,182 +2173,6 @@ export const GRAVITY_TIERS: GravityTier[] = [
   },
 ];
 
-export const DEFAULT_UNLOCKED_KAI_PLANETS: KaiPlanetId[] = [
-  'earth',
-  'north_kai',
-  'south_kai',
-  'east_kai',
-  'west_kai',
-];
-
-export const KAI_PLANETS: KaiPlanet[] = [
-  {
-    id: 'earth',
-    name: 'Earth Capsule Dojo',
-    kaiMaster: 'Capsule Corp',
-    quadrantLabel: 'Mortal Realm · Baseline',
-    gravityNote: 'Standard Environment',
-    description: 'Home training facility on Earth with balanced drills and no Kai aura modifiers.',
-    powerMultiplier: 1,
-    strengthMultiplier: 1,
-    kiMultiplier: 1,
-    speedMultiplier: 1,
-    enduranceMultiplier: 1,
-    zeniMultiplier: 1,
-    masteryBonusXp: 0,
-    staminaCostMultiplier: 1,
-    dragonDropBonus: 0,
-    requiredBasePL: 0,
-    costZeni: 0,
-    accentText: 'text-slate-200',
-    borderColor: 'border-slate-700',
-    badgeBg: 'bg-slate-800/70',
-  },
-  {
-    id: 'north_kai',
-    name: "North Kai's Planet",
-    kaiMaster: 'King Kai (North Kai)',
-    quadrantLabel: 'North Quadrant · Other World',
-    gravityNote: 'Dense Mini-Planetoid',
-    description:
-      'King Kai’s compact grassy world at the end of Snake Way—ideal for Spirit Bomb focus, Ki Control, and Kaioken conditioning.',
-    powerMultiplier: 1.25,
-    strengthMultiplier: 1.15,
-    kiMultiplier: 1.4,
-    speedMultiplier: 1.15,
-    enduranceMultiplier: 1.3,
-    zeniMultiplier: 1.1,
-    masteryBonusXp: 3,
-    staminaCostMultiplier: 1,
-    dragonDropBonus: 0,
-    requiredBasePL: 0,
-    costZeni: 0,
-    accentText: 'text-sky-300',
-    borderColor: 'border-sky-500/60',
-    badgeBg: 'bg-sky-500/15',
-  },
-  {
-    id: 'south_kai',
-    name: "South Kai's Planet",
-    kaiMaster: 'South Kai',
-    quadrantLabel: 'South Quadrant · Other World',
-    gravityNote: '40-Ton Iron Grounds',
-    description:
-      'Brutal strength-forging sanctuary where South Kai stacks colossal weighted cuffs to skyrocket raw Strength and Endurance.',
-    powerMultiplier: 1.45,
-    strengthMultiplier: 1.65,
-    kiMultiplier: 1.1,
-    speedMultiplier: 1.1,
-    enduranceMultiplier: 1.4,
-    zeniMultiplier: 1.15,
-    masteryBonusXp: 3,
-    staminaCostMultiplier: 1.05,
-    dragonDropBonus: 0,
-    requiredBasePL: 0,
-    costZeni: 0,
-    accentText: 'text-amber-300',
-    borderColor: 'border-amber-500/60',
-    badgeBg: 'bg-amber-500/15',
-  },
-  {
-    id: 'east_kai',
-    name: "East Kai's Planet",
-    kaiMaster: 'East Kai',
-    quadrantLabel: 'East Quadrant · Other World',
-    gravityNote: 'Supersonic Sky Circuits',
-    description:
-      'High-velocity racing world overseen by East Kai—sharpens footwork, afterimage speed, and tournament prize instincts.',
-    powerMultiplier: 1.45,
-    strengthMultiplier: 1.15,
-    kiMultiplier: 1.2,
-    speedMultiplier: 1.7,
-    enduranceMultiplier: 1.15,
-    zeniMultiplier: 1.3,
-    masteryBonusXp: 3,
-    staminaCostMultiplier: 0.95,
-    dragonDropBonus: 0,
-    requiredBasePL: 0,
-    costZeni: 0,
-    accentText: 'text-cyan-300',
-    borderColor: 'border-cyan-500/60',
-    badgeBg: 'bg-cyan-500/15',
-  },
-  {
-    id: 'west_kai',
-    name: "West Kai's Planet",
-    kaiMaster: 'West Kai',
-    quadrantLabel: 'West Quadrant · Other World',
-    gravityNote: 'Pikkon’s Proving Grounds',
-    description:
-      'Fierce martial dojo rivaling North Kai—accelerates Form Mastery XP and balanced offensive speed for Super Kaioken forms.',
-    powerMultiplier: 1.55,
-    strengthMultiplier: 1.35,
-    kiMultiplier: 1.25,
-    speedMultiplier: 1.35,
-    enduranceMultiplier: 1.25,
-    zeniMultiplier: 1.2,
-    masteryBonusXp: 7,
-    staminaCostMultiplier: 1,
-    dragonDropBonus: 0,
-    requiredBasePL: 0,
-    costZeni: 0,
-    accentText: 'text-emerald-300',
-    borderColor: 'border-emerald-500/60',
-    badgeBg: 'bg-emerald-500/15',
-  },
-  {
-    id: 'grand_kai',
-    name: "Grand Kai's Planet",
-    kaiMaster: 'Grand Kai',
-    quadrantLabel: 'Other World Summit · Heaven',
-    gravityNote: 'Grand Tournament Sanctuary',
-    description:
-      'Celestial paradise overlooking all four quadrants where elite heroes train—doubles Power Level yield and lowers Stamina drain.',
-    powerMultiplier: 2.1,
-    strengthMultiplier: 1.65,
-    kiMultiplier: 1.65,
-    speedMultiplier: 1.65,
-    enduranceMultiplier: 1.65,
-    zeniMultiplier: 1.5,
-    masteryBonusXp: 11,
-    staminaCostMultiplier: 0.85,
-    dragonDropBonus: 0.05,
-    requiredBasePL: 15000,
-    costZeni: 2000,
-    accentText: 'text-purple-300',
-    borderColor: 'border-purple-500/65',
-    badgeBg: 'bg-purple-500/15',
-  },
-  {
-    id: 'supreme_kai',
-    name: "Supreme Kai's Planet",
-    kaiMaster: 'Shin & Elder Kai',
-    quadrantLabel: 'Sacred World of the Kais',
-    gravityNote: 'Z-Sword & Ultimate Ritual',
-    description:
-      'The transcendent Sacred Realm outside the universe—massive Power, All-Stat, Form Mastery, and Dragon Radar amplification.',
-    powerMultiplier: 3.2,
-    strengthMultiplier: 2.2,
-    kiMultiplier: 2.4,
-    speedMultiplier: 2.2,
-    enduranceMultiplier: 2.2,
-    zeniMultiplier: 2.0,
-    masteryBonusXp: 18,
-    staminaCostMultiplier: 0.8,
-    dragonDropBonus: 0.12,
-    requiredBasePL: 100000,
-    costZeni: 12000,
-    accentText: 'text-rose-300',
-    borderColor: 'border-rose-400/70',
-    badgeBg: 'bg-rose-500/15',
-  },
-];
-
-export function getActiveKaiPlanet(player: PlayerProgress): KaiPlanet {
-  const targetId = player.activeKaiPlanetId ?? 'earth';
-  return KAI_PLANETS.find((p) => p.id === targetId) ?? KAI_PLANETS[0];
-}
-
 export const TRAINING_GEAR: GearItem[] = [
   {
     id: 'wristbands',
@@ -2415,519 +2308,904 @@ export const TRAINING_GEAR: GearItem[] = [
   },
 ];
 
+export const DEFAULT_PLAYER_BIRTH_YEAR = 732;
+export const AFTERLIFE_DURATION_MS = 30 * 60 * 1000; // 30 minutes
+export const GRAND_PRIEST_EXILE_MS = 7 * 24 * 60 * 60 * 1000; // 1 week (7 days)
+export const EARTH_DRAGON_BALL_MAX_USES_BEFORE_STONE = 5;
+export const EARTH_DRAGON_BALL_STONE_DURATION_MS = 15 * 60 * 1000; // 15 minutes
+export const GRAND_PRIEST_POWER_LEVEL = 1.5e22;
+export const ZENO_BOSS_POWER_LEVEL = 9.99e24;
+
+export const INITIAL_AFTERLIFE_TRAINING: AfterlifeTrainingState = {
+  enabled: true,
+  powerLevelGained: 0,
+  strengthGained: 0,
+  kiControlGained: 0,
+  speedGained: 0,
+  enduranceGained: 0,
+  masteryXpGained: 0,
+  ticksCompleted: 0,
+};
+
+export const DEFAULT_UNLOCKED_KAI_PLANETS: KaiPlanetId[] = ['earth', 'north_kai'];
+
+export const KAI_PLANETS: KaiPlanet[] = [
+  {
+    id: 'earth',
+    name: 'Earth (Kami’s Lookout)',
+    kaiMaster: 'Kami & Mr. Popo',
+    gravityLabel: '1x Mortal Realm',
+    powerMultiplier: 1.0,
+    statMultiplier: 1.0,
+    masteryBonusXp: 2,
+    dragonDropBonus: 0.04,
+    costZeni: 0,
+    requiredBasePL: 0,
+    description: 'Tranquil sky sanctuary ideal for mastering foundational Ki control.',
+    accentText: 'text-sky-300',
+    borderColor: 'border-sky-500/50',
+  },
+  {
+    id: 'north_kai',
+    name: 'North Kai’s Planet',
+    kaiMaster: 'North Kai (King Kai)',
+    gravityLabel: '10x Spirit Gravity',
+    powerMultiplier: 1.35,
+    statMultiplier: 1.25,
+    masteryBonusXp: 5,
+    dragonDropBonus: 0.05,
+    costZeni: 0,
+    requiredBasePL: 0,
+    description: 'King Kai’s miniature planet at the end of Snake Way.',
+    accentText: 'text-emerald-300',
+    borderColor: 'border-emerald-500/50',
+  },
+  {
+    id: 'west_kai',
+    name: 'West Kai’s Planet',
+    kaiMaster: 'West Kai',
+    gravityLabel: 'Sonic Gale Track',
+    powerMultiplier: 1.85,
+    statMultiplier: 1.6,
+    masteryBonusXp: 8,
+    dragonDropBonus: 0.06,
+    costZeni: 3500,
+    requiredBasePL: 18000,
+    description: 'Home of Pikkon’s mentor, built for blinding speed and reflex conditioning.',
+    accentText: 'text-cyan-300',
+    borderColor: 'border-cyan-500/55',
+  },
+  {
+    id: 'east_kai',
+    name: 'East Kai’s Planet',
+    kaiMaster: 'East Kai',
+    gravityLabel: 'Precision Circuit',
+    powerMultiplier: 2.35,
+    statMultiplier: 1.9,
+    masteryBonusXp: 10,
+    dragonDropBonus: 0.07,
+    costZeni: 12000,
+    requiredBasePL: 120000,
+    description: 'High-speed celestial track sharpening Ki efficiency and form retention.',
+    accentText: 'text-indigo-300',
+    borderColor: 'border-indigo-500/55',
+  },
+  {
+    id: 'south_kai',
+    name: 'South Kai’s Planet',
+    kaiMaster: 'South Kai',
+    gravityLabel: '40-Ton Spirit Arena',
+    powerMultiplier: 2.9,
+    statMultiplier: 2.4,
+    masteryBonusXp: 12,
+    dragonDropBonus: 0.08,
+    costZeni: 35000,
+    requiredBasePL: 1500000,
+    description: 'Heavy-tonnage world forging raw Strength and physical resilience.',
+    accentText: 'text-orange-300',
+    borderColor: 'border-orange-500/60',
+  },
+  {
+    id: 'grand_kai',
+    name: 'Grand Kai’s Planet & Palace',
+    kaiMaster: 'Grand Kai',
+    gravityLabel: 'Heavenly Zenith',
+    powerMultiplier: 4.2,
+    statMultiplier: 3.1,
+    masteryBonusXp: 18,
+    dragonDropBonus: 0.1,
+    costZeni: 95000,
+    requiredBasePL: 18000000,
+    description: 'Palace overlooking all four galaxies and host to the Otherworld Tournament.',
+    accentText: 'text-yellow-300',
+    borderColor: 'border-yellow-500/65',
+  },
+  {
+    id: 'sacred_kai',
+    name: 'Sacred World of the Kai',
+    kaiMaster: 'Supreme Kai & Elder Kai',
+    gravityLabel: 'Kaioshin Sanctuary',
+    powerMultiplier: 6.5,
+    statMultiplier: 4.4,
+    masteryBonusXp: 25,
+    dragonDropBonus: 0.14,
+    costZeni: 320000,
+    requiredBasePL: 120000000,
+    description: 'Ancient Kaioshin realm of the Z-Sword and dormant potential awakening.',
+    accentText: 'text-fuchsia-300',
+    borderColor: 'border-fuchsia-500/70',
+  },
+];
+
+export function getKaiPlanetById(planetId?: KaiPlanetId): KaiPlanet {
+  return KAI_PLANETS.find((p) => p.id === planetId) ?? KAI_PLANETS[0];
+}
+
+export function getActiveKaiPlanet(player: { activeKaiPlanetId?: KaiPlanetId }): KaiPlanet {
+  return getKaiPlanetById(player.activeKaiPlanetId);
+}
+
+export function isEarthDragonBallsStone(player: {
+  dragonBallsStoneUntil?: number | null;
+}): boolean {
+  return (
+    typeof player.dragonBallsStoneUntil === 'number' &&
+    Number.isFinite(player.dragonBallsStoneUntil) &&
+    player.dragonBallsStoneUntil > Date.now()
+  );
+}
+
+export function formatDurationClock(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  const days = Math.floor(safe / 86400);
+  const hours = Math.floor((safe % 86400) / 3600);
+  const mins = Math.floor((safe % 3600) / 60);
+  const secs = safe % 60;
+  if (days > 0) {
+    return `${days}d ${hours}h ${String(mins).padStart(2, '0')}m`;
+  }
+  if (hours > 0) {
+    return `${hours}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  }
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
 export const SAGA_BOSSES: SagaBoss[] = [
+  // Dragon Ball (Original)
+  {
+    id: 'mercenary_tao',
+    name: 'Mercenary Tao',
+    title: 'Deadly Red Ribbon Assassin',
+    saga: 'Dragon Ball · Commander Red Saga',
+    era: 'DB',
+    powerLevel: 1800,
+    maxHp: 750,
+    attack: 62,
+    defense: 24,
+    speed: 45,
+    rewardPowerBoost: 450,
+    rewardZeni: 420,
+    rewardSenzu: 1,
+    description: 'Master of the Crane School’s Dodon Ray who rides thrown pillars across continents.',
+    specialAttack: 'Dodon Ray',
+    taunt: '“You dare challenge the world’s deadliest assassin?”',
+    imageSrc: ASSETS.baseFighter,
+    imageFilter: 'hue-rotate(310deg) contrast(1.1)',
+    auraColor: '#F43F5E',
+  },
+  {
+    id: 'king_piccolo',
+    name: 'King Piccolo',
+    title: 'Demon King of Earth',
+    saga: 'Dragon Ball · King Piccolo Saga',
+    era: 'DB',
+    powerLevel: 3800,
+    maxHp: 1450,
+    attack: 110,
+    defense: 42,
+    speed: 62,
+    rewardPowerBoost: 950,
+    rewardZeni: 750,
+    rewardSenzu: 1,
+    description: 'Ancient Namekian half restored to his ruthless prime via Shenron’s wish.',
+    specialAttack: 'Explosive Demon Wave',
+    taunt: '“Kneel before the Demon King of this world!”',
+    imageSrc: ASSETS.baseFighter,
+    imageFilter: 'hue-rotate(110deg) saturate(1.25)',
+    auraColor: '#22C55E',
+  },
+  {
+    id: 'piccolo_jr',
+    name: 'Piccolo Jr. (23rd Budokai)',
+    title: 'Reincarnated Demon Heir',
+    saga: 'Dragon Ball · 23rd World Tournament',
+    era: 'DB',
+    powerLevel: 8500,
+    maxHp: 2800,
+    attack: 185,
+    defense: 75,
+    speed: 95,
+    rewardPowerBoost: 2400,
+    rewardZeni: 1300,
+    rewardSenzu: 1,
+    description: 'Trained relentlessly to avenge King Piccolo with towering Giant Form and Hyper Explosive Demon Wave.',
+    specialAttack: 'Hyper Explosive Demon Wave',
+    taunt: '“This arena won’t survive what comes next!”',
+    imageSrc: ASSETS.baseFighter,
+    imageFilter: 'hue-rotate(98deg) saturate(1.3)',
+    auraColor: '#4ADE80',
+  },
+  {
+    id: 'king_kai_boss',
+    name: 'North Kai (King Kai)',
+    title: '10x Gravity Master',
+    saga: 'DBZ · End of Snake Way',
+    era: 'DBZ',
+    powerLevel: 12000,
+    maxHp: 3600,
+    attack: 220,
+    defense: 95,
+    speed: 120,
+    rewardPowerBoost: 3600,
+    rewardZeni: 1600,
+    rewardSenzu: 1,
+    description: 'Guardian of the North Quadrant testing challengers with 10x gravity and Kaioken fundamentals.',
+    specialAttack: '10x Gravity Impact',
+    taunt: '“Catch Bubbles first, then survive my 10x gravity!”',
+    imageSrc: ASSETS.baseFighter,
+    imageFilter: 'hue-rotate(155deg) saturate(1.2)',
+    auraColor: '#34D399',
+  },
+
+  // Dragon Ball Z
   {
     id: 'raditz',
     name: 'Raditz',
-    saga: 'Saiyan Arrival',
-    difficultyTier: 1,
-    difficultyLabel: 'Tier I · Hard',
-    powerLevel: 1500,
-    maxHp: 6500,
-    attackPower: 300,
-    signatureMove: 'Double Sunday',
-    rewardZeni: 700,
+    title: 'Low-Class Saiyan Scout',
+    saga: 'DBZ · Saiyan Saga',
+    era: 'DBZ',
+    powerLevel: 15000,
+    maxHp: 4500,
+    attack: 260,
+    defense: 110,
+    speed: 135,
+    rewardPowerBoost: 4500,
+    rewardZeni: 1800,
     rewardSenzu: 1,
-    rewardPowerBoost: 1200,
-    accentColor: '#A855F7',
-    avatarInitials: 'RD',
-    description: 'Ruthless Saiyan scout testing your guard timing and fundamentals under Earth’s sky.',
-    baseAge: 28,
-    maxAge: 92,
+    description: 'Brutal Saiyan vanguard arriving on Earth with Double Sunday energy blasts.',
+    specialAttack: 'Double Sunday',
+    taunt: '“My scouter says your power level is pathetic!”',
+    imageSrc: ASSETS.baseFighter,
+    imageFilter: 'contrast(1.12)',
+    auraColor: '#A855F7',
   },
   {
     id: 'nappa',
     name: 'Nappa',
-    saga: 'Saiyan Saga',
-    difficultyTier: 2,
-    difficultyLabel: 'Tier II · Challenger',
-    powerLevel: 4000,
-    maxHp: 16000,
-    attackPower: 430,
-    signatureMove: 'Giant Storm',
-    rewardZeni: 1500,
+    title: 'Saiyan Elite General',
+    saga: 'DBZ · Saiyan Saga',
+    era: 'DBZ',
+    powerLevel: 42000,
+    maxHp: 11000,
+    attack: 490,
+    defense: 210,
+    speed: 210,
+    rewardPowerBoost: 14000,
+    rewardZeni: 3200,
     rewardSenzu: 1,
-    rewardPowerBoost: 2800,
-    accentColor: '#F59E0B',
-    avatarInitials: 'NP',
-    description: 'Towering Saiyan elite whose ruthless Giant Storm shatters unprepared defenders before Vegeta steps in.',
-    baseAge: 50,
-    maxAge: 94,
+    description: 'Colossal Saiyan veteran capable of leveling entire cities with a two-finger Volcano Explosion.',
+    specialAttack: 'Giant Storm',
+    taunt: '“Brace yourself—this shockwave flattens mountains!”',
+    imageSrc: ASSETS.baseFighter,
+    imageFilter: 'saturate(1.2) contrast(1.15)',
+    auraColor: '#F59E0B',
   },
   {
     id: 'vegeta',
-    name: 'Vegeta',
-    saga: 'Saiyan Saga',
-    difficultyTier: 2,
-    difficultyLabel: 'Tier II · Hard',
-    powerLevel: 18000,
-    maxHp: 45000,
-    attackPower: 640,
-    signatureMove: 'Galick Gun',
-    rewardZeni: 3200,
+    name: 'Vegeta (Saiyan Saga)',
+    title: 'Prince of All Saiyans',
+    saga: 'DBZ · Saiyan Saga',
+    era: 'DBZ',
+    powerLevel: 180000,
+    maxHp: 32000,
+    attack: 1200,
+    defense: 520,
+    speed: 480,
+    rewardPowerBoost: 65000,
+    rewardZeni: 6500,
     rewardSenzu: 1,
-    rewardPowerBoost: 6000,
-    accentColor: '#3B82F6',
-    avatarInitials: 'VG',
-    description: 'The Prince of all Saiyans—unyielding pride boosts his ferocity when pushed below 50% HP.',
-    baseAge: 29,
-    maxAge: 96,
+    description: 'Proud elite warrior firing planet-shattering Galick Guns with relentless pride.',
+    specialAttack: 'Galick Gun',
+    taunt: '“I am a Saiyan elite—try stopping my Galick Gun!”',
+    imageSrc: ASSETS.baseFighter,
+    imageFilter: 'hue-rotate(210deg) saturate(1.25)',
+    auraColor: '#8B5CF6',
   },
   {
     id: 'guldo',
-    name: 'Guldo',
-    saga: 'Namek Saga · Ginyu Force',
-    difficultyTier: 2,
-    difficultyLabel: 'Tier II · Hard',
-    powerLevel: 12000,
-    maxHp: 35000,
-    attackPower: 520,
-    signatureMove: 'Time Freeze Psychic Paralysis',
-    rewardZeni: 2200,
+    name: 'Guldo (Ginyu Force)',
+    title: 'Time-Freeze Psychic',
+    saga: 'DBZ · Namek Ginyu Force',
+    era: 'DBZ',
+    powerLevel: 380000,
+    maxHp: 58000,
+    attack: 1900,
+    defense: 900,
+    speed: 780,
+    rewardPowerBoost: 120000,
+    rewardZeni: 8200,
     rewardSenzu: 1,
-    rewardPowerBoost: 4500,
-    accentColor: '#10B981',
-    avatarInitials: 'GL',
-    description: 'Psychic Ginyu Force member who can temporarily paralyze opponents with his gaze and telekinesis.',
-    baseAge: 35,
-    maxAge: 90,
+    description: 'Stops time while holding his breath to unleash telekinetic Paralysis and spike volleys.',
+    specialAttack: 'Time Freeze Psycho Javelin',
+    taunt: '“Hold still while I freeze time and pin you down!”',
+    imageSrc: ASSETS.baseFighter,
+    imageFilter: 'hue-rotate(92deg) saturate(1.2)',
+    auraColor: '#84CC16',
   },
   {
     id: 'recoome',
-    name: 'Recoome',
-    saga: 'Namek Saga · Ginyu Force',
-    difficultyTier: 2,
-    difficultyLabel: 'Tier II · Hard',
-    powerLevel: 65000,
-    maxHp: 120000,
-    attackPower: 780,
-    signatureMove: 'Recoome Eraser Gun',
-    rewardZeni: 4500,
+    name: 'Recoome (Ginyu Force)',
+    title: 'Heavy Brawler of the Force',
+    saga: 'DBZ · Namek Ginyu Force',
+    era: 'DBZ',
+    powerLevel: 950000,
+    maxHp: 135000,
+    attack: 4200,
+    defense: 2100,
+    speed: 1450,
+    rewardPowerBoost: 320000,
+    rewardZeni: 12000,
     rewardSenzu: 1,
-    rewardPowerBoost: 12000,
-    accentColor: '#F97316',
-    avatarInitials: 'RC',
-    description: 'Brash brawler with extreme durability and devastating heavy-impact martial arts.',
-    baseAge: 32,
-    maxAge: 92,
+    description: 'Theatrical giant whose Recoome Eraser Gun obliterates islands.',
+    specialAttack: 'Recoome Eraser Gun',
+    taunt: '“The name’s Recoome—and it rhymes with doom!”',
+    imageSrc: ASSETS.baseFighter,
+    imageFilter: 'saturate(1.3) contrast(1.12)',
+    auraColor: '#FB923C',
   },
   {
     id: 'burter',
-    name: 'Burter',
-    saga: 'Namek Saga · Ginyu Force',
-    difficultyTier: 3,
-    difficultyLabel: 'Tier III · Challenger',
-    powerLevel: 85000,
-    maxHp: 160000,
-    attackPower: 920,
-    signatureMove: 'Blue Hurricane',
-    rewardZeni: 6000,
+    name: 'Burter (Ginyu Force)',
+    title: 'Blue Hurricane',
+    saga: 'DBZ · Namek Ginyu Force',
+    era: 'DBZ',
+    powerLevel: 1400000,
+    maxHp: 175000,
+    attack: 5800,
+    defense: 2400,
+    speed: 3200,
+    rewardPowerBoost: 480000,
+    rewardZeni: 14500,
     rewardSenzu: 1,
-    rewardPowerBoost: 18000,
-    accentColor: '#06B6D4',
-    avatarInitials: 'BR',
-    description: 'The fastest fighter in the universe, spinning into a devastating Blue Hurricane.',
-    baseAge: 30,
-    maxAge: 90,
+    description: 'Fastest speedster in the Ginyu Force, striking with Blue Hurricane Mach kicks.',
+    specialAttack: 'Mach Kick Hurricane',
+    taunt: '“Nobody in the galaxy is faster than the Blue Hurricane!”',
+    imageSrc: ASSETS.blueFighter,
+    imageFilter: 'hue-rotate(195deg) saturate(1.2)',
+    auraColor: '#38BDF8',
   },
   {
     id: 'jeice',
-    name: 'Jeice',
-    saga: 'Namek Saga · Ginyu Force',
-    difficultyTier: 3,
-    difficultyLabel: 'Tier III · Challenger',
-    powerLevel: 90000,
-    maxHp: 180000,
-    attackPower: 980,
-    signatureMove: 'Crusher Ball',
-    rewardZeni: 7000,
+    name: 'Jeice (Ginyu Force)',
+    title: 'Red Magma Crusher',
+    saga: 'DBZ · Namek Ginyu Force',
+    era: 'DBZ',
+    powerLevel: 1850000,
+    maxHp: 220000,
+    attack: 7400,
+    defense: 3000,
+    speed: 3600,
+    rewardPowerBoost: 680000,
+    rewardZeni: 16500,
     rewardSenzu: 1,
-    rewardPowerBoost: 22000,
-    accentColor: '#EF4444',
-    avatarInitials: 'JC',
-    description: 'Red Magma commander wielding the fiery Crusher Ball energy attack.',
-    baseAge: 31,
-    maxAge: 90,
+    description: 'Second-in-command who hurls blazing Crusher Balls across Planet Namek.',
+    specialAttack: 'Crusher Ball',
+    taunt: '“Take a taste of the Red Magma’s Crusher Ball!”',
+    imageSrc: ASSETS.ssjFighter,
+    imageFilter: 'hue-rotate(-30deg) saturate(1.4)',
+    auraColor: '#EF4444',
   },
   {
     id: 'ginyu',
     name: 'Captain Ginyu',
-    saga: 'Namek Saga · Ginyu Force',
-    difficultyTier: 3,
-    difficultyLabel: 'Tier III · Hard',
-    powerLevel: 120000,
-    maxHp: 250000,
-    attackPower: 1150,
-    signatureMove: 'Body Change Special',
-    rewardZeni: 10000,
+    title: 'Commander of the Ginyu Force',
+    saga: 'DBZ · Namek Ginyu Force',
+    era: 'DBZ',
+    powerLevel: 4200000,
+    maxHp: 460000,
+    attack: 14500,
+    defense: 6200,
+    speed: 5800,
+    rewardPowerBoost: 1800000,
+    rewardZeni: 24000,
     rewardSenzu: 1,
-    rewardPowerBoost: 35000,
-    accentColor: '#8B5CF6',
-    avatarInitials: 'GN',
-    description: 'Elite captain of the Ginyu Force with elite battle power and tactical combat mastery.',
-    baseAge: 40,
-    maxAge: 100,
+    description: 'Frieza’s elite captain commanding Milky Cannon and the dreaded Body Change.',
+    specialAttack: 'Milky Cannon',
+    taunt: '“Behold the elite pose and might of Captain Ginyu!”',
+    imageSrc: ASSETS.baseFighter,
+    imageFilter: 'hue-rotate(265deg) saturate(1.35)',
+    auraColor: '#C084FC',
   },
   {
-    id: 'frieza',
-    name: 'Frieza (Final Form)',
-    saga: 'Namek Saga',
-    difficultyTier: 3,
-    difficultyLabel: 'Tier III · Very Hard',
+    id: 'king_vegeta',
+    name: 'King Vegeta',
+    title: 'Sovereign of Planet Vegeta',
+    saga: 'DBZ · Saiyan Homeworld',
+    era: 'DBZ',
+    powerLevel: 28000000,
+    maxHp: 2400000,
+    attack: 58000,
+    defense: 24000,
+    speed: 22000,
+    rewardPowerBoost: 9500000,
+    rewardZeni: 42000,
+    rewardSenzu: 1,
+    description: 'Royal Saiyan monarch wielding Execution Beams beneath Planet Vegeta’s 10x crimson sky.',
+    specialAttack: 'Orga Blaster',
+    taunt: '“Kneel before the royal crest of Planet Vegeta!”',
+    imageSrc: ASSETS.ssjFighter,
+    imageFilter: 'hue-rotate(335deg) saturate(1.4) contrast(1.12)',
+    auraColor: '#F43F5E',
+  },
+  {
+    id: 'frieza_final',
+    name: 'Frieza (100% Final Form)',
+    title: 'Emperor of Universe 7',
+    saga: 'DBZ · Frieza Saga',
+    era: 'DBZ',
     powerLevel: 120000000,
-    maxHp: 450000,
-    attackPower: 1350,
-    signatureMove: 'Death Beam Volley',
-    rewardZeni: 18000,
+    maxHp: 8500000,
+    attack: 180000,
+    defense: 75000,
+    speed: 68000,
+    rewardPowerBoost: 45000000,
+    rewardZeni: 65000,
     rewardSenzu: 2,
-    rewardPowerBoost: 250000,
-    accentColor: '#EC4899',
-    avatarInitials: 'FR',
-    description: 'Galactic tyrant at 100% Namek power (120M)—demands Super Saiyan mastery and disciplined defense.',
-    baseAge: 62,
-    maxAge: 120,
+    description: 'Galactic tyrant unleashing 100% Death Saucers and planet-splitting Death Balls.',
+    specialAttack: '100% Death Ball',
+    taunt: '“Five minutes until Namek turns to space dust!”',
+    imageSrc: ASSETS.blueFighter,
+    imageFilter: 'hue-rotate(255deg) saturate(1.45)',
+    auraColor: '#A855F7',
   },
   {
-    id: 'cell',
+    id: 'metal_cooler',
+    name: 'Metal Cooler',
+    title: 'Big Gete Star Avatar',
+    saga: 'DBZ · New Planet Namek',
+    era: 'DBZ',
+    powerLevel: 680000000,
+    maxHp: 42000000,
+    attack: 760000,
+    defense: 320000,
+    speed: 310000,
+    rewardPowerBoost: 240000000,
+    rewardZeni: 155000,
+    rewardSenzu: 2,
+    description: 'Self-repairing chrome tyrant invading New Planet Namek with Instant Transmission and Lock-On Busters.',
+    specialAttack: 'Supernova Core',
+    taunt: '“The Big Gete Star enabled me to cheat death itself!”',
+    imageSrc: ASSETS.blueFighter,
+    imageFilter: 'saturate(0.3) brightness(1.18) contrast(1.22)',
+    auraColor: '#CBD5E1',
+  },
+  {
+    id: 'android_17',
+    name: 'Android 17',
+    title: 'Infinite Energy Cyborg',
+    saga: 'DBZ · Android Saga',
+    era: 'DBZ',
+    powerLevel: 420000000,
+    maxHp: 28000000,
+    attack: 520000,
+    defense: 220000,
+    speed: 210000,
+    rewardPowerBoost: 150000000,
+    rewardZeni: 110000,
+    rewardSenzu: 2,
+    description: 'Powered by an infinite energy reactor with impenetrable Android Barriers.',
+    specialAttack: 'Super Electric Strike',
+    taunt: '“My stamina never drops—let’s see how long you last.”',
+    imageSrc: ASSETS.blueFighter,
+    imageFilter: 'hue-rotate(165deg) saturate(1.15)',
+    auraColor: '#22D3EE',
+  },
+  {
+    id: 'cell_perfect',
     name: 'Perfect Cell',
-    saga: 'Cell Games',
-    difficultyTier: 4,
-    difficultyLabel: 'Tier IV · Very Hard',
-    powerLevel: 1500000000,
-    maxHp: 4500000,
-    attackPower: 2800,
-    signatureMove: 'Solar Kamehameha',
-    rewardZeni: 72000,
+    title: 'Ultimate Bio-Android',
+    saga: 'DBZ · Cell Games',
+    era: 'DBZ',
+    powerLevel: 3200000000,
+    maxHp: 185000000,
+    attack: 2900000,
+    defense: 1250000,
+    speed: 1100000,
+    rewardPowerBoost: 1100000000,
+    rewardZeni: 240000,
     rewardSenzu: 2,
-    rewardPowerBoost: 1200000,
-    accentColor: '#10B981',
-    avatarInitials: 'CL',
-    description: 'Bio-engineered perfection with cellular regeneration every 3 turns and crushing Solar Kamehamehas.',
-    baseAge: 6,
-    maxAge: 95,
+    description: 'Perfected genetic warrior firing Solar Kamehamehas with Saiyan, Namekian, and Frieza DNA.',
+    specialAttack: 'Solar Kamehameha',
+    taunt: '“Let us test perfection in the Cell Games ring!”',
+    imageSrc: ASSETS.ssjFighter,
+    imageFilter: 'hue-rotate(84deg) contrast(1.18) saturate(1.25)',
+    auraColor: '#10B981',
   },
   {
-    id: 'buu',
+    id: 'kid_buu',
     name: 'Kid Buu',
-    saga: 'Majin Saga',
-    difficultyTier: 5,
-    difficultyLabel: 'Tier V · Extreme',
-    powerLevel: 18000000000,
-    maxHp: 45000000,
-    attackPower: 5800,
-    signatureMove: 'Planet Burst',
-    rewardZeni: 230000,
-    rewardSenzu: 3,
-    rewardPowerBoost: 4500000,
-    accentColor: '#F472B6',
-    avatarInitials: 'KB',
-    description: 'Pure chaotic destruction with 4% Majin regeneration every 3 turns and erratic Planet Burst charges.',
-    ageLabel: '5M+ yrs',
+    title: 'Pure Primordial Chaos',
+    saga: 'DBZ · Majin Buu Saga',
+    era: 'DBZ',
+    powerLevel: 45000000000,
+    maxHp: 1900000000,
+    attack: 24000000,
+    defense: 10500000,
+    speed: 9800000,
+    rewardPowerBoost: 16000000000,
+    rewardZeni: 550000,
+    rewardSenzu: 2,
+    description: 'Untamed primal Majin tearing through planets and the Sacred World of the Kai.',
+    specialAttack: 'Planet Burst',
+    taunt: '“Gyaaaahaha!!”',
+    imageSrc: ASSETS.mythicalSsj5Fighter,
+    imageFilter: 'hue-rotate(295deg) saturate(1.5)',
+    auraColor: '#F472B6',
+  },
+
+  // Dragon Ball GT
+  {
+    id: 'ledgic',
+    name: 'Ledgic',
+    title: 'Strongest Blade of Imecka',
+    saga: 'DBGT · Planet Imecka Saga',
+    era: 'DBGT',
+    powerLevel: 72000000000,
+    maxHp: 2900000000,
+    attack: 36000000,
+    defense: 15500000,
+    speed: 14500000,
+    rewardPowerBoost: 26000000000,
+    rewardZeni: 640000,
+    rewardSenzu: 2,
+    description: 'Honorable mercenary hired by Don Kee on Planet Imecka who manifests twin energy blades.',
+    specialAttack: 'Dual Lancer Cleave',
+    taunt: '“Show me the strength of a true Saiyan warrior!”',
+    imageSrc: ASSETS.blueFighter,
+    imageFilter: 'hue-rotate(42deg) saturate(1.25)',
+    auraColor: '#F59E0B',
   },
   {
     id: 'rilldo',
-    name: 'General Rilldo',
-    saga: 'GT · Machine Mutant Saga',
-    difficultyTier: 6,
-    difficultyLabel: 'Tier VI · Extreme',
-    powerLevel: 45000000000,
-    maxHp: 120000000,
-    attackPower: 7600,
-    signatureMove: 'Hyper Metal Drill',
-    rewardZeni: 380000,
-    rewardSenzu: 3,
-    rewardPowerBoost: 9500000,
-    accentColor: '#94A3B8',
-    avatarInitials: 'GR',
-    description: 'Metallic alloy armor resists Strike Combos by 20%—melt him down with Kamehameha blasts!',
-    baseAge: 42,
-    maxAge: 105,
+    name: 'General Rilldo (Meta-Rilldo)',
+    title: 'Machine Mutant Supreme',
+    saga: 'DBGT · Planet M2 Saga',
+    era: 'DBGT',
+    powerLevel: 180000000000,
+    maxHp: 6800000000,
+    attack: 82000000,
+    defense: 36000000,
+    speed: 31000000,
+    rewardPowerBoost: 65000000000,
+    rewardZeni: 850000,
+    rewardSenzu: 2,
+    description: 'Dr. Myuu’s strongest cybernetic commander turning entire cities into liquid metal.',
+    specialAttack: 'Metal Breath & Drill Beam',
+    taunt: '“Every metallic atom on M2 answers to my command!”',
+    imageSrc: ASSETS.blueFighter,
+    imageFilter: 'saturate(0.35) contrast(1.22)',
+    auraColor: '#94A3B8',
   },
   {
-    id: 'baby_vegeta',
+    id: 'lord_luud',
+    name: 'Lord Luud',
+    title: 'Colossal Machine Idol',
+    saga: 'DBGT · Planet Luud Saga',
+    era: 'DBGT',
+    powerLevel: 540000000000,
+    maxHp: 18000000000,
+    attack: 210000000,
+    defense: 92000000,
+    speed: 74000000,
+    rewardPowerBoost: 185000000000,
+    rewardZeni: 1150000,
+    rewardSenzu: 2,
+    description: 'Towering mechanical deity fueled by absorbed cultists inside the crystalline Planet Luud temple.',
+    specialAttack: 'Luud Crimson Annihilation',
+    taunt: '“All energy in this temple feeds Lord Luud!”',
+    imageSrc: ASSETS.ssjFighter,
+    imageFilter: 'hue-rotate(280deg) saturate(1.45)',
+    auraColor: '#C084FC',
+  },
+  {
+    id: 'super_baby_2',
     name: 'Super Baby 2',
-    saga: 'GT · Baby Saga',
-    difficultyTier: 7,
-    difficultyLabel: 'Tier VII · Brutal',
-    powerLevel: 180000000000,
-    maxHp: 400000000,
-    attackPower: 10800,
-    signatureMove: 'Revenge Death Ball',
-    rewardZeni: 580000,
-    rewardSenzu: 3,
-    rewardPowerBoost: 24000000,
-    accentColor: '#EAB308',
-    avatarInitials: 'BV',
-    description: 'Enrages early at 60% HP and drains 8 Ki on unguarded hits while charging Revenge Death Balls.',
-    baseAge: 38,
-    maxAge: 95,
+    title: 'Tuffle Parasite Sovereign',
+    saga: 'DBGT · Baby Saga',
+    era: 'DBGT',
+    powerLevel: 1200000000000,
+    maxHp: 38000000000,
+    attack: 440000000,
+    defense: 180000000,
+    speed: 165000000,
+    rewardPowerBoost: 420000000000,
+    rewardZeni: 1500000,
+    rewardSenzu: 2,
+    description: 'Tuffle vengeance incarnate channeling Revenge Death Ball from New Planet Plant.',
+    specialAttack: 'Revenge Death Ball',
+    taunt: '“Feel the hatred of the entire Tuffle race!”',
+    imageSrc: ASSETS.mythicalSsj5Fighter,
+    imageFilter: 'hue-rotate(340deg) saturate(1.3)',
+    auraColor: '#EF4444',
   },
   {
     id: 'super_17',
     name: 'Super 17',
-    saga: 'GT · Super 17 Saga',
-    difficultyTier: 8,
-    difficultyLabel: 'Tier VIII · Brutal',
-    powerLevel: 500000000000,
-    maxHp: 1200000000,
-    attackPower: 15500,
-    signatureMove: 'Shocking Death Ball',
-    rewardZeni: 840000,
-    rewardSenzu: 4,
-    rewardPowerBoost: 45000000,
-    accentColor: '#6366F1',
-    avatarInitials: 'S17',
-    description: 'Absorbs Kamehameha energy blasts to heal and enrages at 60% HP! Rely on Strike Combos.',
-    baseAge: 26,
-    maxAge: 110,
+    title: 'Ultimate Hell Fighter Fusion',
+    saga: 'DBGT · Super 17 Saga',
+    era: 'DBGT',
+    powerLevel: 8500000000000,
+    maxHp: 220000000000,
+    attack: 2600000000,
+    defense: 1100000000,
+    speed: 980000000,
+    rewardPowerBoost: 3000000000000,
+    rewardZeni: 2600000,
+    rewardSenzu: 2,
+    description: 'Dual-reactor Android fusion absorbing energy attacks to unleash Shocking Death Ball.',
+    specialAttack: 'Shocking Death Ball',
+    taunt: '“Blast me with Ki—you’ll only feed my reactor!”',
+    imageSrc: ASSETS.blueFighter,
+    imageFilter: 'hue-rotate(185deg) contrast(1.2)',
+    auraColor: '#06B6D4',
+  },
+  {
+    id: 'nuova_shenron',
+    name: 'Nuova Shenron',
+    title: 'Four-Star Solar Dragon',
+    saga: 'DBGT · Shadow Dragon Saga',
+    era: 'DBGT',
+    powerLevel: 38000000000000,
+    maxHp: 900000000000,
+    attack: 10500000000,
+    defense: 4500000000,
+    speed: 4800000000,
+    rewardPowerBoost: 14000000000000,
+    rewardZeni: 4200000,
+    rewardSenzu: 2,
+    description: 'Honorable golden flame dragon burning hotter than the core of the sun.',
+    specialAttack: 'Burst Attack',
+    taunt: '“Let us settle this honorably in blinding golden fire!”',
+    imageSrc: ASSETS.ssjFighter,
+    imageFilter: 'hue-rotate(-14deg) saturate(1.55)',
+    auraColor: '#F59E0B',
   },
   {
     id: 'omega_shenron',
     name: 'Omega Shenron',
-    saga: 'GT · Shadow Dragon Saga',
-    difficultyTier: 9,
-    difficultyLabel: 'Tier IX · Nightmare',
-    powerLevel: 2400000000000,
-    maxHp: 3500000000,
-    attackPower: 23500,
-    signatureMove: 'Minus Energy Power Ball',
-    rewardZeni: 1100000,
-    rewardSenzu: 4,
-    rewardPowerBoost: 75000000,
-    accentColor: '#06B6D4',
-    avatarInitials: 'OS',
-    description: 'Shadow Dragon born of negative Dragon Ball energy; enrages below 60% HP with Minus Energy Power Balls.',
-    ageLabel: 'Ancient',
+    title: 'Shadow Dragon of Minus Energy',
+    saga: 'DBGT · Shadow Dragon Saga',
+    era: 'DBGT',
+    powerLevel: 240000000000000,
+    maxHp: 5200000000000,
+    attack: 58000000000,
+    defense: 25000000000,
+    speed: 22000000000,
+    rewardPowerBoost: 85000000000000,
+    rewardZeni: 7500000,
+    rewardSenzu: 3,
+    description: 'All seven Shadow Dragons absorbed into one cataclysmic Minus Energy Karma Ball.',
+    specialAttack: 'Minus Energy Power Ball',
+    taunt: '“All seven Dragon Balls belong to darkness now!”',
+    imageSrc: ASSETS.mythicalSsj5Fighter,
+    imageFilter: 'hue-rotate(240deg) saturate(1.4)',
+    auraColor: '#C084FC',
+  },
+
+  // Dragon Ball Super
+  {
+    id: 'beerus',
+    name: 'Beerus (God of Destruction)',
+    title: 'Destroyer of Universe 7',
+    saga: 'DBS · Battle of Gods',
+    era: 'DBS',
+    powerLevel: 1800000000000000,
+    maxHp: 36000000000000,
+    attack: 420000000000,
+    defense: 190000000000,
+    speed: 175000000000,
+    rewardPowerBoost: 650000000000000,
+    rewardZeni: 15000000,
+    rewardSenzu: 3,
+    description: 'Feline God of Destruction wielding Hakai erasure and Beerus Balls.',
+    specialAttack: 'Sphere of Destruction',
+    taunt: '“Show me a fight worth delaying my nap for.”',
+    imageSrc: ASSETS.blueFighter,
+    imageFilter: 'hue-rotate(265deg) saturate(1.5)',
+    auraColor: '#A855F7',
+  },
+  {
+    id: 'hit',
+    name: 'Hit (Time-Skip Assassin)',
+    title: 'Legendary Assassin of U6',
+    saga: 'DBS · Universe 6 Saga',
+    era: 'DBS',
+    powerLevel: 12000000000000000,
+    maxHp: 210000000000000,
+    attack: 2400000000000,
+    defense: 1100000000000,
+    speed: 1450000000000,
+    rewardPowerBoost: 4500000000000000,
+    rewardZeni: 28000000,
+    rewardSenzu: 3,
+    description: 'Master of Time-Skip who stores skipped moments in a parallel dimension.',
+    specialAttack: 'Time-Skip Molotov',
+    taunt: '“Your movements are already frozen in my Time-Skip.”',
+    imageSrc: ASSETS.blueFighter,
+    imageFilter: 'hue-rotate(235deg) saturate(1.3)',
+    auraColor: '#818CF8',
+  },
+  {
+    id: 'fused_zamasu',
+    name: 'Fused Zamasu',
+    title: 'Immortal Divine Halo',
+    saga: 'DBS · Future Trunks Saga',
+    era: 'DBS',
+    powerLevel: 75000000000000000,
+    maxHp: 1200000000000000,
+    attack: 13500000000000,
+    defense: 6200000000000,
+    speed: 5800000000000,
+    rewardPowerBoost: 28000000000000000,
+    rewardZeni: 48000000,
+    rewardSenzu: 3,
+    description: 'Potara fusion radiating Holy Wrath and Blades of Judgment.',
+    specialAttack: 'Lightning of Absolution',
+    taunt: '“Revere this supreme, immortal god!”',
+    imageSrc: ASSETS.mythicalSsj5Fighter,
+    imageFilter: 'hue-rotate(110deg) brightness(1.15)',
+    auraColor: '#FDE047',
   },
   {
     id: 'jiren',
-    name: 'Jiren (Full Power)',
-    saga: 'Tournament of Power',
-    difficultyTier: 10,
-    difficultyLabel: 'Tier X · Nightmare',
-    powerLevel: 15000000000000,
-    maxHp: 8000000000,
-    attackPower: 38000,
-    signatureMove: 'Overheat Magnetron',
-    rewardZeni: 1500000,
+    name: 'Jiren (Limit-Broken Full Power)',
+    title: 'Strongest Mortal of U11',
+    saga: 'DBS · Tournament of Power',
+    era: 'DBS',
+    powerLevel: 1200000000000000000,
+    maxHp: 18000000000000000,
+    attack: 195000000000000,
+    defense: 92000000000000,
+    speed: 88000000000000,
+    rewardPowerBoost: 450000000000000000,
+    rewardZeni: 95000000,
+    rewardSenzu: 4,
+    description: 'Pride Trooper titan whose sheer glare deflects Spirit Bombs.',
+    specialAttack: 'Overheat Magnetron',
+    taunt: '“Power is absolute. Nothing else matters.”',
+    imageSrc: ASSETS.ssjFighter,
+    imageFilter: 'hue-rotate(-32deg) saturate(1.7) contrast(1.2)',
+    auraColor: '#EF4444',
+  },
+  {
+    id: 'broly_dbs',
+    name: 'Broly (Full Power LSSJ)',
+    title: 'Legendary Beast of Vampa',
+    saga: 'DBS · Broly Movie',
+    era: 'DBS',
+    powerLevel: 6500000000000000000,
+    maxHp: 85000000000000000,
+    attack: 920000000000000,
+    defense: 410000000000000,
+    speed: 390000000000000,
+    rewardPowerBoost: 2400000000000000000,
+    rewardZeni: 165000000,
+    rewardSenzu: 4,
+    description: 'Shatters dimensions with Gigantic Omegas as his power climbs endlessly.',
+    specialAttack: 'Gigantic Roar',
+    taunt: '“KAKAROT!! GRAAAHHH!!”',
+    imageSrc: ASSETS.ssjFighter,
+    imageFilter: 'hue-rotate(42deg) saturate(1.65) contrast(1.2)',
+    auraColor: '#84CC16',
+  },
+  {
+    id: 'black_frieza',
+    name: 'Black Frieza',
+    title: 'Ten-Year Hyperbolic Apex',
+    saga: 'DBS · Granolah / Black Frieza',
+    era: 'DBS',
+    powerLevel: 45000000000000000000,
+    maxHp: 520000000000000000,
+    attack: 5800000000000000,
+    defense: 2600000000000000,
+    speed: 2500000000000000,
+    rewardPowerBoost: 16000000000000000000,
+    rewardZeni: 320000000,
+    rewardSenzu: 4,
+    description: 'Obsidian-chrome emperor forged inside a hidden Time Chamber.',
+    specialAttack: 'Black Emperor Burst',
+    taunt: '“Ten years of training—and now I rule the cosmos.”',
+    imageSrc: ASSETS.mythicalSsj5Fighter,
+    imageFilter: 'saturate(0.25) contrast(1.35) brightness(0.9)',
+    auraColor: '#CBD5E1',
+  },
+  {
+    id: 'whis',
+    name: 'Whis (Angel Attendant)',
+    title: 'Master of Autonomous Ultra Instinct',
+    saga: 'DBS · Angel Realm',
+    era: 'DBS',
+    powerLevel: 320000000000000000000,
+    maxHp: 3400000000000000000,
+    attack: 38000000000000000,
+    defense: 19000000000000000,
+    speed: 22000000000000000,
+    rewardPowerBoost: 110000000000000000000,
+    rewardZeni: 750000000,
     rewardSenzu: 5,
-    rewardPowerBoost: 120000000,
-    accentColor: '#EF4444',
-    avatarInitials: 'JR',
-    description: 'Enraged Ki barrier cuts incoming damage by 30%, burns extra Ki each turn, and unleashes lethal pressure.',
-    baseAge: 45,
-    maxAge: 112,
+    description: 'Universe 7 Angel teacher dodging nearly every strike effortlessly.',
+    specialAttack: 'Symphonic Angel Strike',
+    taunt: '“Oh my, still thinking before your fists move?”',
+    imageSrc: ASSETS.blueFighter,
+    imageFilter: 'saturate(0.3) brightness(1.3)',
+    auraColor: '#7DD3FC',
   },
   {
     id: 'grand_priest',
     name: 'Grand Priest',
-    saga: 'Super · Angel Realm',
-    difficultyTier: 11,
-    difficultyLabel: 'Tier XI · Near-Impossible',
-    powerLevel: 950000000000000,
-    maxHp: 2500000000000,
-    attackPower: 68000,
-    signatureMove: 'Angel Void Erasure',
-    rewardZeni: 25000000,
-    rewardSenzu: 15,
-    rewardPowerBoost: 5000000000,
-    accentColor: '#38BDF8',
-    avatarInitials: 'GP',
-    description:
-      'Father of the Angels with an astronomical 2.5T HP pool, Autonomous Angel Instinct dodges, and 78% aura mitigation. Defeat him to become the Grand Priest until he defeats you.',
-    isNearImpossible: true,
-    ageLabel: 'Eons',
+    title: 'Father of Angels (Almost Unbeatable)',
+    saga: 'DBS · Zeno’s Palace',
+    era: 'DBS',
+    powerLevel: GRAND_PRIEST_POWER_LEVEL,
+    maxHp: 140000000000000000000,
+    attack: 1600000000000000000,
+    defense: 950000000000000000,
+    speed: 1200000000000000000,
+    rewardPowerBoost: 4000000000000000000000,
+    rewardZeni: 5000000000,
+    rewardSenzu: 8,
+    description: 'The supreme angelic sovereign—almost unbeatable. Defeating him makes you the New Grand Priest while he vanishes into Otherworld for 1 week.',
+    specialAttack: 'Sovereign Angelic Decree',
+    taunt: '“Few across all twelve universes can withstand even a single finger of my power.”',
+    imageSrc: ASSETS.mythicalSsj5Fighter,
+    imageFilter: 'hue-rotate(190deg) brightness(1.32) saturate(1.2)',
+    auraColor: '#38BDF8',
+    isGrandPriest: true,
+    isAlmostUnbeatable: true,
   },
   {
     id: 'grand_zeno',
-    name: 'Grand Zeno',
-    saga: 'Super · Omni-King Palace',
-    difficultyTier: 12,
-    difficultyLabel: 'Tier XII · Omni-King',
-    powerLevel: 9000000000000000,
-    maxHp: 9000000000000,
-    attackPower: 250000,
-    signatureMove: 'Erase Everything',
-    rewardZeni: 100000000,
-    rewardSenzu: 25,
-    rewardPowerBoost: 25000000000,
-    accentColor: '#A855F7',
-    avatarInitials: 'GZ',
-    description:
-      'The Supreme Omni-King of all twelve universes. Defeat him to permanently become Grand Zeno and banish the previous Zeno to the Afterlife for 2 hours.',
-    isNearImpossible: true,
-    ageLabel: 'Timeless',
+    name: 'Grand Zeno (Omni-King)',
+    title: 'Undefeatable Ruler of All Universes',
+    saga: 'DBS · Omni-King Throne',
+    era: 'DBS',
+    powerLevel: ZENO_BOSS_POWER_LEVEL,
+    maxHp: 999999999999999999999,
+    attack: 999999999999999999999,
+    defense: 999999999999999999999,
+    speed: 999999999999999999999,
+    rewardPowerBoost: 0,
+    rewardZeni: 0,
+    rewardSenzu: 0,
+    description: 'Absolute Omni-King who can NEVER be defeated in combat. Use Earth, Namek, or Super Dragon Balls to surpass his Power Level!',
+    specialAttack: 'Multiversal Erase',
+    taunt: '“Bye-bye! You’re fun, so let’s play—but nobody can beat Zeno!”',
+    imageSrc: ASSETS.mythicalSsj5Fighter,
+    imageFilter: 'saturate(1.45) brightness(1.38) drop-shadow(0 0 28px rgba(253,224,71,0.9))',
+    auraColor: '#FDE047',
+    isUndefeatable: true,
   },
 ];
 
-export const Z_FIGHTERS: SagaBoss[] = [
-  {
-    id: 'zf_yamcha',
-    name: 'Yamcha',
-    saga: 'Z Fighters · Turtle School',
-    category: 'Z_FIGHTER',
-    difficultyTier: 1,
-    difficultyLabel: 'Tier I · Warmup',
-    powerLevel: 1480,
-    maxHp: 3000,
-    attackPower: 235,
-    signatureMove: 'Wolf Fang Fist',
-    rewardZeni: 550,
-    rewardSenzu: 1,
-    rewardPowerBoost: 900,
-    accentColor: '#F97316',
-    avatarInitials: 'YM',
-    description: 'Swift desert bandit turned Z Fighter—tests new trainees with rapid Wolf Fang Fist flurries.',
-    baseAge: 24,
-    maxAge: 82,
-  },
-  {
-    id: 'zf_krillin',
-    name: 'Krillin',
-    saga: 'Z Fighters · Turtle School',
-    category: 'Z_FIGHTER',
-    difficultyTier: 2,
-    difficultyLabel: 'Tier II · Challenger',
-    powerLevel: 75000,
-    maxHp: 18500,
-    attackPower: 540,
-    signatureMove: 'Destructo Disc',
-    rewardZeni: 2400,
-    rewardSenzu: 1,
-    rewardPowerBoost: 4500,
-    accentColor: '#FB923C',
-    avatarInitials: 'KR',
-    description: 'Earth’s strongest human! His razor-sharp Destructo Disc slices partially through Guard stances.',
-    baseAge: 25,
-    maxAge: 85,
-  },
-  {
-    id: 'zf_tien',
-    name: 'Tien Shinhan',
-    saga: 'Z Fighters · Crane School',
-    category: 'Z_FIGHTER',
-    difficultyTier: 3,
-    difficultyLabel: 'Tier III · Hard',
-    powerLevel: 1200000,
-    maxHp: 95000,
-    attackPower: 1080,
-    signatureMove: 'Neo Tri-Beam',
-    rewardZeni: 9000,
-    rewardSenzu: 2,
-    rewardPowerBoost: 18000,
-    accentColor: '#22C55E',
-    avatarInitials: 'TN',
-    description: 'Relentless martial arts master whose Neo Tri-Beam delivers explosive Ki pressure.',
-    baseAge: 27,
-    maxAge: 88,
-  },
-  {
-    id: 'zf_piccolo',
-    name: 'Piccolo',
-    saga: 'Z Fighters · Namekian Sage',
-    category: 'Z_FIGHTER',
-    difficultyTier: 4,
-    difficultyLabel: 'Tier IV · Very Hard',
-    powerLevel: 450000000,
-    maxHp: 1150000,
-    attackPower: 2250,
-    signatureMove: 'Special Beam Cannon',
-    rewardZeni: 48000,
-    rewardSenzu: 2,
-    rewardPowerBoost: 450000,
-    accentColor: '#10B981',
-    avatarInitials: 'PC',
-    description: 'Kami-fused Namekian tactician who regenerates 3% HP every 3 turns and charges piercing Special Beam Cannons.',
-    baseAge: 18,
-    maxAge: 135,
-  },
-  {
-    id: 'zf_trunks',
-    name: 'Future Trunks',
-    saga: 'Z Fighters · Capsule Corp',
-    category: 'Z_FIGHTER',
-    difficultyTier: 5,
-    difficultyLabel: 'Tier V · Very Hard',
-    powerLevel: 1100000000,
-    maxHp: 5400000,
-    attackPower: 4100,
-    signatureMove: 'Burning Attack',
-    rewardZeni: 135000,
-    rewardSenzu: 2,
-    rewardPowerBoost: 1100000,
-    accentColor: '#A855F7',
-    avatarInitials: 'TR',
-    description: 'Time-traveling Super Saiyan swordsman combining disciplined guard breaking with Burning Attack blasts.',
-    baseAge: 17,
-    maxAge: 92,
-  },
-  {
-    id: 'zf_gohan',
-    name: 'Ultimate Gohan',
-    saga: 'Z Fighters · Mystic Unleashed',
-    category: 'Z_FIGHTER',
-    difficultyTier: 6,
-    difficultyLabel: 'Tier VI · Extreme',
-    powerLevel: 32000000000,
-    maxHp: 36000000,
-    attackPower: 6900,
-    signatureMove: 'Burst Kamehameha',
-    rewardZeni: 320000,
-    rewardSenzu: 3,
-    rewardPowerBoost: 6800000,
-    accentColor: '#38BDF8',
-    avatarInitials: 'GH',
-    description: 'Elder Kai’s unleashed potential grants tireless speed and relentless Burst Kamehameha barrages.',
-    baseAge: 18,
-    maxAge: 94,
-  },
-  {
-    id: 'zf_vegeta',
-    name: 'Vegeta (Z Fighter)',
-    saga: 'Z Fighters · Saiyan Prince',
-    category: 'Z_FIGHTER',
-    difficultyTier: 8,
-    difficultyLabel: 'Tier VIII · Brutal',
-    powerLevel: 4500000000000,
-    maxHp: 320000000,
-    attackPower: 13800,
-    signatureMove: 'Final Flash',
-    rewardZeni: 720000,
-    rewardSenzu: 4,
-    rewardPowerBoost: 42000000,
-    accentColor: '#3B82F6',
-    avatarInitials: 'VG',
-    description: 'The Prince of Saiyans sparring at full pride—enrages below 60% HP with devastating Final Flash volleys.',
-    baseAge: 30,
-    maxAge: 96,
-  },
-  {
-    id: 'zf_goku',
-    name: 'Goku (Z Fighter)',
-    saga: 'Z Fighters · Earth’s Champion',
-    category: 'Z_FIGHTER',
-    difficultyTier: 9,
-    difficultyLabel: 'Tier IX · Nightmare',
-    powerLevel: 10000000000000,
-    maxHp: 1450000000,
-    attackPower: 29000,
-    signatureMove: 'Super Kamehameha',
-    rewardZeni: 1250000,
-    rewardSenzu: 5,
-    rewardPowerBoost: 85000000,
-    accentColor: '#F59E0B',
-    avatarInitials: 'GK',
-    description: 'Martial arts legend who uses Instant Transmission to occasionally evade Strike Combos while charging Super Kamehameha.',
-    baseAge: 25,
-    maxAge: 98,
-  },
-];
-
-export const DEFAULT_PLAYER_BIRTH_YEAR = 732;
+export function getSagaBossById(id: string): SagaBoss {
+  return SAGA_BOSSES.find((b) => b.id === id) ?? SAGA_BOSSES[0];
+}
 
 export const INITIAL_PLAYER_PROGRESS: PlayerProgress = {
   warriorName: 'Kakarot',
   raceId: 'saiyan',
+  saiyanClass: 'low_class',
+  hasLegendaryBloodline: false,
   basePowerLevel: 1500,
   strength: 10,
   kiControl: 10,
@@ -2956,39 +3234,28 @@ export const INITIAL_PLAYER_PROGRESS: PlayerProgress = {
   activeGravityId: 'g1',
   customGravityMultiplier: 1,
   unlockedGravityIds: ['g1'],
-  activeKaiPlanetId: 'earth',
-  unlockedKaiPlanetIds: [...DEFAULT_UNLOCKED_KAI_PLANETS],
-  activeGalaxyPlanetId: 'dbz_earth',
-  unlockedGalaxyPlanetIds: [...DEFAULT_UNLOCKED_GALAXY_PLANETS],
   ownedGearIds: [],
-  defeatedBossIds: [],
   totalDrillsCompleted: 0,
   maxWeightLifted: 0,
   maxPushups: 0,
   maxSitups: 0,
   maxSpeedDrills: 0,
-  dailyClaims: {},
-  lastClaimDate: '',
-  claimedAchievements: {},
-  dragonBallsCollected: [],
-  namekDragonBallsCollected: [],
-  superDragonBallsCollected: [],
-  earthDragonBallUses: 0,
-  dragonBallsStoneUntil: null,
+  worldYear: 750,
+  birthWorldYear: DEFAULT_PLAYER_BIRTH_YEAR,
   hasImmortality: false,
   hasGodhood: false,
-  wishesGrantedCount: 0,
-  wishHistory: [],
-  totalBattlesWon: 0,
-  totalDamageDealt: 0,
-  bossDefeatCounts: {},
   isDead: false,
   afterlifeEndsAt: null,
   afterlifeDeathsCount: 0,
-  otherworldTraining: INITIAL_OTHERWORLD_TRAINING,
-  worldYear: 750,
-  birthWorldYear: DEFAULT_PLAYER_BIRTH_YEAR,
-  nextTournamentYear: 750,
+  activeKaiPlanetId: 'earth',
+  unlockedKaiPlanetIds: [...DEFAULT_UNLOCKED_KAI_PLANETS],
+  activeGalaxyPlanetId: 'dbz_earth',
+  unlockedGalaxyPlanetIds: ['dbz_earth'],
+  defeatedBossIds: [],
+  bossDefeatCounts: {},
+  totalBattlesWon: 0,
+  totalDamageDealt: 0,
+  nextTournamentYear: 755,
   tournamentEdition: 21,
   tournamentsWon: 0,
   tournamentsEntered: 0,
@@ -2999,61 +3266,35 @@ export const INITIAL_PLAYER_PROGRESS: PlayerProgress = {
   otherworldWins: 0,
   otherworldEntered: 0,
   otherworldHistory: [],
-  retiredWarriors: [],
-  legacyMultiplier: 1,
-  randomUniverseFighters: [],
-  sagaFighterTraining: {},
+  dragonBallsCollected: [],
+  namekDragonBallsCollected: [],
+  superDragonBallsCollected: [],
+  earthDragonBallUses: 0,
+  dragonBallsStoneUntil: null,
+  wishesGrantedCount: 0,
+  porungaWishesCount: 0,
+  superShenronWishesCount: 0,
+  wishHistory: [],
   isGrandPriest: false,
-  isGrandZeno: false,
-  zenoAfterlifeEndsAt: null,
+  formerGrandPriestOtherworldEndsAt: null,
+  formerGrandPriestReadyToChallenge: false,
   trainingActivityLog: [],
-  saiyanClass: 'low_class',
-  canBecomeSuperSaiyan: true,
   powerHistory: [{ year: 750, basePowerLevel: 1500, effectivePL: 1500 }],
 };
-
-export const AFTERLIFE_DURATION_MS = 1 * 60 * 60 * 1000; // 1 hour
-export const ZENO_AFTERLIFE_DURATION_MS = 2 * 60 * 60 * 1000; // 2 hours
-export const EARTH_DRAGON_BALL_MAX_USES_BEFORE_STONE = 3;
-export const EARTH_DRAGON_BALL_STONE_DURATION_MS = 30 * 60 * 1000; // 30 minutes
-
-export function isEarthDragonBallsStone(
-  player: Pick<PlayerProgress, 'dragonBallsStoneUntil'>,
-  nowMs: number = Date.now()
-): boolean {
-  return Boolean(player.dragonBallsStoneUntil && nowMs < player.dragonBallsStoneUntil);
-}
-
-export function formatDurationClock(totalSeconds: number): string {
-  const safe = Math.max(0, Math.floor(totalSeconds));
-  const hrs = Math.floor(safe / 3600);
-  const mins = Math.floor((safe % 3600) / 60);
-  const secs = safe % 60;
-  if (hrs > 0) {
-    return `${hrs}h ${String(mins).padStart(2, '0')}m ${String(secs).padStart(2, '0')}s`;
-  }
-  if (mins > 0) {
-    return `${mins}m ${String(secs).padStart(2, '0')}s`;
-  }
-  return `${secs}s`;
-}
 
 export function getEffectiveStats(player: PlayerProgress): {
   strength: number;
   kiControl: number;
   speed: number;
   endurance: number;
-  spirit: SpiritMultiplierSummary;
   ageVitality: AgeVitalitySummary;
 } {
-  const spirit = getSpiritMultiplierSummary(player);
   const ageVitality = getAgeVitalitySummary(player);
   return {
-    strength: Math.max(1, Math.round((player.strength ?? 10) * spirit.strengthMult * ageVitality.statMultiplier)),
-    kiControl: Math.max(1, Math.round((player.kiControl ?? 10) * spirit.kiMult * ageVitality.statMultiplier)),
-    speed: Math.max(1, Math.round((player.speed ?? 10) * spirit.speedMult * ageVitality.statMultiplier)),
-    endurance: Math.max(1, Math.round((player.endurance ?? 10) * spirit.enduranceMult * ageVitality.statMultiplier)),
-    spirit,
+    strength: Math.max(1, Math.round((player.strength ?? 10) * ageVitality.statMultiplier)),
+    kiControl: Math.max(1, Math.round((player.kiControl ?? 10) * ageVitality.statMultiplier)),
+    speed: Math.max(1, Math.round((player.speed ?? 10) * ageVitality.statMultiplier)),
+    endurance: Math.max(1, Math.round((player.endurance ?? 10) * ageVitality.statMultiplier)),
     ageVitality,
   };
 }
@@ -3071,20 +3312,8 @@ export function computePlayerMaxHp(player: PlayerProgress): number {
     effectiveStats.endurance * 25 +
     Math.sqrt(player.basePowerLevel ?? 1500) * 10 +
     trainingVolume;
-  const withImmortality = player.hasImmortality ? baseHp * 1.3 : baseHp;
-  return Math.round(withImmortality * effectiveStats.spirit.maxHpMult);
+  return Math.round(baseHp);
 }
-
-export const INITIAL_AFTERLIFE_TRAINING: AfterlifeTrainingSession = {
-  enabled: true,
-  powerLevelGained: 0,
-  strengthGained: 0,
-  kiControlGained: 0,
-  speedGained: 0,
-  enduranceGained: 0,
-  masteryXpGained: 0,
-  ticksCompleted: 0,
-};
 
 export function getMaxUnlockedGravity(player: PlayerProgress): number {
   const unlocked = GRAVITY_TIERS.filter((g) => player.unlockedGravityIds.includes(g.id));
@@ -3150,91 +3379,10 @@ export function getEffectiveGravityConfig(player: PlayerProgress): {
   };
 }
 
-export function computeAfterlifeTickRates(player: PlayerProgress) {
-  const activeGravity = getEffectiveGravityConfig(player);
-  const gravityFactor = Math.min(4.5, Math.sqrt(activeGravity.gainBoost));
-  const baseStatStep = Math.max(1, Math.round(gravityFactor * 0.65));
-  const safeBasePL =
-    typeof player.basePowerLevel === 'number' && Number.isFinite(player.basePowerLevel)
-      ? Math.min(player.basePowerLevel, 1e24)
-      : 1500;
-
-  const owState = sanitizeOtherworldTraining(player.otherworldTraining);
-  const masterId = owState.activeMasterId;
-  const saiyanTraining = getSaiyanTrainingModifiers(player);
-
-  const powerGain = Math.max(
-    30,
-    Math.round(
-      (75 + safeBasePL * 0.0018) *
-        gravityFactor *
-        (masterId === 'grand_kai' ? 1.32 : 1.15) *
-        (player.raceId === 'android' ? 1.12 : 1) *
-        saiyanTraining.gainMultiplier
-    )
-  );
-  const strengthGain = Math.max(
-    1,
-    Math.round(
-      baseStatStep *
-        (player.raceId === 'frieza' ? 1.15 : 1) *
-        (masterId === 'south_kai' ? 1.6 : 1) *
-        saiyanTraining.gainMultiplier
-    )
-  );
-  const kiGain = Math.max(
-    1,
-    Math.round(
-      baseStatStep *
-        (player.raceId === 'human' ? 1.15 : 1) *
-        (masterId === 'west_kai' ? 1.6 : 1) *
-        saiyanTraining.gainMultiplier
-    )
-  );
-  const speedGain = Math.max(
-    1,
-    Math.round(
-      baseStatStep *
-        (player.raceId === 'human' ? 1.15 : 1) *
-        (masterId === 'east_kai' ? 1.6 : 1) *
-        saiyanTraining.gainMultiplier
-    )
-  );
-  const enduranceGain = Math.max(
-    1,
-    Math.round(
-      baseStatStep *
-        (player.raceId === 'namekian' ? 1.15 : 1) *
-        (masterId === 'grand_kai' ? 1.6 : 1) *
-        saiyanTraining.gainMultiplier
-    )
-  );
-  const masteryGain = Math.max(
-    1,
-    Math.round((masterId === 'west_kai' ? 2 : 1) * saiyanTraining.masteryMultiplier)
-  );
-  const zenkaiGain = player.raceId === 'saiyan' ? 1 : 0;
-  const spiritXpGain = 5;
-
-  return {
-    powerGain,
-    strengthGain,
-    kiGain,
-    speedGain,
-    enduranceGain,
-    masteryGain,
-    zenkaiGain,
-    spiritXpGain,
-    masterId,
-  };
-}
-
 export type AutoTrainFocus = 'BALANCED' | 'STRENGTH' | 'KI' | 'SPEED' | 'ENDURANCE';
 
 export function computeDojoAutoCycleReward(player: PlayerProgress, focus: AutoTrainFocus) {
   const activeGravity = getEffectiveGravityConfig(player);
-  const kaiPlanet = getActiveKaiPlanet(player);
-  const galaxyPlanet = getActiveGalaxyPlanet(player);
   const saiyanTraining = getSaiyanTrainingModifiers(player);
   const gearMultiplier = player.ownedGearIds.reduce((acc, gearId) => {
     const item = TRAINING_GEAR.find((g) => g.id === gearId);
@@ -3248,39 +3396,39 @@ export function computeDojoAutoCycleReward(player: PlayerProgress, focus: AutoTr
     Math.round(
       activeGravity.staminaCost *
         majinStaminaFactor *
-        kaiPlanet.staminaCostMultiplier *
-        galaxyPlanet.staminaCostMultiplier *
         saiyanTraining.staminaCostMultiplier
     )
   );
 
   const gravityStatScale = Math.sqrt(activeGravity.multiplier);
-  const legacyMult = Math.max(1, player.legacyMultiplier ?? 1);
   const androidPowerBonus = player.raceId === 'android' ? 1.12 : 1;
   const friezaStrBonus = player.raceId === 'frieza' ? 1.15 : 1;
   const humanKiSpdBonus = player.raceId === 'human' ? 1.15 : 1;
   const namekEndBonus = player.raceId === 'namekian' ? 1.15 : 1;
 
+  const earlyDamping =
+    player.basePowerLevel < 15000
+      ? 0.35 + (player.basePowerLevel / 15000) * 0.65
+      : 1;
+  const afterlifeMultiplier = player.isDead ? 1.25 : 1;
+
   const powerGain = Math.max(
     5,
     Math.round(
-      25 *
+      24 *
         activeGravity.gainBoost *
         gearMultiplier *
         formBoost *
-        kaiPlanet.powerMultiplier *
-        galaxyPlanet.powerMultiplier *
         androidPowerBonus *
-        legacyMult *
         saiyanTraining.gainMultiplier *
-        0.5
+        afterlifeMultiplier *
+        earlyDamping *
+        0.45
     )
   );
   const zeniGain = Math.round(
     55 *
       Math.sqrt(activeGravity.gainBoost) *
-      kaiPlanet.zeniMultiplier *
-      galaxyPlanet.zeniMultiplier *
       androidPowerBonus
   );
 
@@ -3313,51 +3461,25 @@ export function computeDojoAutoCycleReward(player: PlayerProgress, focus: AutoTr
 
   strengthGain = Math.max(
     1,
-    Math.round(
-      strengthGain *
-        kaiPlanet.strengthMultiplier *
-        galaxyPlanet.statMultiplier *
-        friezaStrBonus *
-        saiyanTraining.gainMultiplier
-    )
+    Math.round(strengthGain * friezaStrBonus * saiyanTraining.gainMultiplier)
   );
   kiGain = Math.max(
     1,
-    Math.round(
-      kiGain *
-        kaiPlanet.kiMultiplier *
-        galaxyPlanet.statMultiplier *
-        humanKiSpdBonus *
-        saiyanTraining.gainMultiplier
-    )
+    Math.round(kiGain * humanKiSpdBonus * saiyanTraining.gainMultiplier)
   );
   speedGain = Math.max(
     1,
-    Math.round(
-      speedGain *
-        kaiPlanet.speedMultiplier *
-        galaxyPlanet.statMultiplier *
-        humanKiSpdBonus *
-        saiyanTraining.gainMultiplier
-    )
+    Math.round(speedGain * humanKiSpdBonus * saiyanTraining.gainMultiplier)
   );
   enduranceGain = Math.max(
     1,
-    Math.round(
-      enduranceGain *
-        kaiPlanet.enduranceMultiplier *
-        galaxyPlanet.statMultiplier *
-        namekEndBonus *
-        saiyanTraining.gainMultiplier
-    )
+    Math.round(enduranceGain * namekEndBonus * saiyanTraining.gainMultiplier)
   );
 
-  const baseMasteryGain =
-    3 + Math.ceil(kaiPlanet.masteryBonusXp * 0.5) + Math.ceil(galaxyPlanet.masteryBonusXp * 0.35);
   const masteryGain = Math.max(
     1,
     Math.round(
-      baseMasteryGain *
+      4 *
         (player.raceId === 'half_saiyan' ? 1.2 : 1) *
         saiyanTraining.masteryMultiplier
     )
@@ -3375,103 +3497,6 @@ export function computeDojoAutoCycleReward(player: PlayerProgress, focus: AutoTr
     staminaCost,
   };
 }
-
-export function computePlanetaryTrainingReward(player: PlayerProgress, planet: GalaxyPlanet) {
-  const activeGravity = getEffectiveGravityConfig(player);
-  const saiyanTraining = getSaiyanTrainingModifiers(player);
-  const gearMultiplier = player.ownedGearIds.reduce((acc, gearId) => {
-    const item = TRAINING_GEAR.find((g) => g.id === gearId);
-    return acc + (item ? item.gainMultiplierBonus : 0);
-  }, 1);
-  const race = getRaceById(player.raceId);
-  const formBoost = player.activeFormId === race.baseFormId ? 1 : 1.18;
-  const legacyMult = Math.max(1, player.legacyMultiplier ?? 1);
-  const afterlifeMult = player.isDead ? 1.25 : 1;
-  const androidPowerBonus = player.raceId === 'android' ? 1.12 : 1;
-  const friezaStrBonus = player.raceId === 'frieza' ? 1.15 : 1;
-  const humanKiSpdBonus = player.raceId === 'human' ? 1.15 : 1;
-  const namekEndBonus = player.raceId === 'namekian' ? 1.15 : 1;
-  const majinStaminaFactor = player.raceId === 'majin' ? 0.85 : 1;
-
-  const staminaCost = Math.max(
-    4,
-    Math.round(
-      Math.max(10, activeGravity.staminaCost * 1.15) *
-        planet.staminaCostMultiplier *
-        majinStaminaFactor *
-        saiyanTraining.staminaCostMultiplier
-    )
-  );
-
-  // Scales smoothly with both current Base PL progression and planetary multiplier
-  const baseExpeditionPL = Math.max(260, Math.round(player.basePowerLevel * 0.015));
-  const powerGain = Math.max(
-    75,
-    Math.round(
-      baseExpeditionPL *
-        Math.sqrt(activeGravity.gainBoost) *
-        gearMultiplier *
-        formBoost *
-        planet.powerMultiplier *
-        androidPowerBonus *
-        afterlifeMult *
-        legacyMult *
-        saiyanTraining.gainMultiplier *
-        0.5
-    )
-  );
-
-  const gravStatScale = Math.sqrt(activeGravity.multiplier);
-  const baseStat = 3.2 * gravStatScale;
-  const strengthGain = Math.max(
-    2,
-    Math.round(baseStat * planet.statMultiplier * friezaStrBonus * saiyanTraining.gainMultiplier)
-  );
-  const kiGain = Math.max(
-    2,
-    Math.round(baseStat * planet.statMultiplier * humanKiSpdBonus * saiyanTraining.gainMultiplier)
-  );
-  const speedGain = Math.max(
-    2,
-    Math.round(baseStat * planet.statMultiplier * humanKiSpdBonus * saiyanTraining.gainMultiplier)
-  );
-  const enduranceGain = Math.max(
-    2,
-    Math.round(baseStat * planet.statMultiplier * namekEndBonus * saiyanTraining.gainMultiplier)
-  );
-
-  const zeniGain = Math.max(
-    60,
-    Math.round(140 * Math.sqrt(activeGravity.gainBoost) * planet.zeniMultiplier * androidPowerBonus)
-  );
-  const masteryGain = Math.max(
-    4,
-    Math.round(
-      (6 + planet.masteryBonusXp) *
-        (player.raceId === 'half_saiyan' ? 1.2 : 1) *
-        saiyanTraining.masteryMultiplier
-    )
-  );
-  const zenkaiGain =
-    player.raceId === 'saiyan'
-      ? Math.round((10 + (planet.zenkaiBonusPct ?? 0) * 40) * 1.15)
-      : 0;
-
-  return {
-    powerGain,
-    strengthGain,
-    kiGain,
-    speedGain,
-    enduranceGain,
-    zeniGain,
-    masteryGain,
-    zenkaiGain,
-    staminaCost,
-  };
-}
-
-export const TOURNAMENT_GAP_YEARS = 5;
-export const TOURNAMENT_TIME_YEAR_MS = 22_000;
 
 export const WEIGHT_MILESTONES_LBS = [
   5,
@@ -3601,16 +3626,44 @@ export function getSaiyanTrainingModifiers(
   };
 }
 
+export const RANDOM_SAIYAN_NAMES = [
+  'Kakarot',
+  'Broly',
+  'Vegeta',
+  'Barda',
+  'Toma',
+  'Paragus',
+  'Tarble',
+  'Cabba',
+  'Caulifla',
+  'Kale',
+  'Turles',
+  'Raditz',
+  'Nappa',
+  'Fasha',
+  'Shugesh',
+  'Onio',
+] as const;
+
+export function pickRandomSaiyanName(excludeName?: string): string {
+  const cleanedExclude = (excludeName ?? '').trim().toLowerCase();
+  const candidates = RANDOM_SAIYAN_NAMES.filter(
+    (name) => name.toLowerCase() !== cleanedExclude
+  );
+  const pool = candidates.length > 0 ? candidates : [...RANDOM_SAIYAN_NAMES];
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
 export function rollSaiyanBloodline(raceId: WarriorRaceId): {
   saiyanClass?: SaiyanClassId;
-  canBecomeSuperSaiyan: boolean;
   classMeta?: SaiyanClassMeta;
+  hasLegendaryBloodline: boolean;
 } {
   if (!isSaiyanBloodlineRace(raceId)) {
     return {
       saiyanClass: undefined,
-      canBecomeSuperSaiyan: true,
       classMeta: undefined,
+      hasLegendaryBloodline: false,
     };
   }
   const r = Math.random();
@@ -3621,11 +3674,12 @@ export function rollSaiyanBloodline(raceId: WarriorRaceId): {
       ? 'medium_class'
       : 'elite_class';
   const classMeta = SAIYAN_CLASS_META[saiyanClass];
-  const canBecomeSuperSaiyan = Math.random() < classMeta.ssjChance;
+  // Rare Broly Legendary Super Saiyan bloodline (~20% chance; not every created Saiyan warrior gets it)
+  const hasLegendaryBloodline = Math.random() < 0.2;
   return {
     saiyanClass,
-    canBecomeSuperSaiyan,
     classMeta,
+    hasLegendaryBloodline,
   };
 }
 
@@ -3650,35 +3704,11 @@ export function isKaiokenFormId(id: SaiyanFormId): boolean {
   );
 }
 
-export function isSsj1FormId(id: SaiyanFormId): boolean {
-  return id === 'ssj1' || id === 'half_ssj1';
-}
-
-export function isFormBlockedBySaiyanLineage(
-  player: Pick<PlayerProgress, 'raceId' | 'canBecomeSuperSaiyan'>,
-  form: Pick<SaiyanForm, 'id' | 'multiplier'>
-): boolean {
-  if (!isSaiyanBloodlineRace(player.raceId)) return false;
-  if (player.canBecomeSuperSaiyan !== false) return false;
-  if (isSsj1FormId(form.id)) return false;
-  return form.multiplier > 1 && !isKaiokenFormId(form.id);
-}
-
-export function requiresDragonBallToUnlockForm(
-  player: Pick<PlayerProgress, 'raceId' | 'canBecomeSuperSaiyan' | 'unlockedForms'>,
-  form: Pick<SaiyanForm, 'id'>
-): boolean {
-  if (!isSaiyanBloodlineRace(player.raceId)) return false;
-  if (player.canBecomeSuperSaiyan !== false) return false;
-  if (!isSsj1FormId(form.id)) return false;
-  return !player.unlockedForms.includes(form.id);
-}
-
 export function getAvailableFormsForPlayer(
-  player: Pick<PlayerProgress, 'raceId' | 'canBecomeSuperSaiyan'>
+  player: Pick<PlayerProgress, 'raceId' | 'hasLegendaryBloodline'>
 ): SaiyanForm[] {
   return getFormsForRace(player.raceId).filter(
-    (form) => !isFormBlockedBySaiyanLineage(player, form)
+    (form) => !form.requiresLegendaryBloodline || Boolean(player.hasLegendaryBloodline)
   );
 }
 
@@ -3758,10 +3788,8 @@ export function meetsFormPowerAndStatRequirements(
 ): {
   meetsPL: boolean;
   meetsStat: boolean;
-  meetsGodhood: boolean;
-  meetsLineage: boolean;
-  meetsDragonBallWish: boolean;
   meetsAge: boolean;
+  meetsBloodline: boolean;
   meetsAll: boolean;
   missingSummary: string;
 } {
@@ -3769,37 +3797,27 @@ export function meetsFormPowerAndStatRequirements(
     return {
       meetsPL: true,
       meetsStat: true,
-      meetsGodhood: true,
-      meetsLineage: true,
-      meetsDragonBallWish: true,
       meetsAge: true,
+      meetsBloodline: true,
       meetsAll: true,
       missingSummary: '',
     };
   }
   const effectiveStats = getEffectiveStats(player);
-  const meetsAge = Boolean(player.hasGodhood || player.hasImmortality) || !effectiveStats.ageVitality.isTransformLockedByAge;
+  const meetsAge = !effectiveStats.ageVitality.isTransformLockedByAge;
+  const meetsBloodline = !form.requiresLegendaryBloodline || Boolean(player.hasLegendaryBloodline);
   const meetsPL = player.basePowerLevel >= form.unlockPowerLevel;
   const statReqs = form.unlockStats ?? (form.unlockStat ? [form.unlockStat] : []);
   const unmetStats = statReqs.filter(
     (req) => effectiveStats[req.stat] < req.value
   );
   const meetsStat = unmetStats.length === 0;
-  const meetsGodhood = form.requiresGodhood ? Boolean(player.hasGodhood) : true;
-  const meetsLineage = !isFormBlockedBySaiyanLineage(player, form);
-  const meetsDragonBallWish = !requiresDragonBallToUnlockForm(player, form);
   const missingParts: string[] = [];
+  if (!meetsBloodline) {
+    missingParts.push('Legendary Super Saiyan Bloodline');
+  }
   if (!meetsAge) {
-    missingParts.push(`Age ${AGE_TRANSFORMATION_LOCK_AGE} or younger (Too old to transform)`);
-  }
-  if (!meetsLineage) {
-    missingParts.push('Super Saiyan Lineage (Kaioken Cap)');
-  }
-  if (!meetsDragonBallWish) {
-    missingParts.push('Must be unlocked by Dragon Balls');
-  }
-  if (!meetsGodhood) {
-    missingParts.push('Divine Godhood (Mortals cannot learn)');
+    missingParts.push(`Age ${AGE_TRANSFORMATION_LOCK_AGE} or younger`);
   }
   if (!meetsPL) {
     missingParts.push(`${formatPowerNumber(form.unlockPowerLevel)} Base PL`);
@@ -3808,11 +3826,9 @@ export function meetsFormPowerAndStatRequirements(
   return {
     meetsPL,
     meetsStat,
-    meetsGodhood,
-    meetsLineage,
-    meetsDragonBallWish,
     meetsAge,
-    meetsAll: meetsAge && meetsPL && meetsStat && meetsGodhood && meetsLineage && meetsDragonBallWish,
+    meetsBloodline,
+    meetsAll: meetsBloodline && meetsAge && meetsPL && meetsStat,
     missingSummary: missingParts.join(', '),
   };
 }
@@ -3867,174 +3883,15 @@ export function getTransformationAttemptInfo(
   };
 }
 
-export const RACE_COMBAT_SKILLS: Record<WarriorRaceId, RaceCombatSkills> = {
-  saiyan: {
-    strikeName: 'Saiyan Rush Combo',
-    ringBlowName: 'Meteor Crash',
-    blastName: 'Kamehameha',
-    guardName: 'Saiyan Guard',
-    strikeMultiplier: 1.06,
-    blastMultiplier: 1.04,
-    ringPushBonus: 2,
-    ringKiCost: 25,
-    blastKiCost: 35,
-    perkNote: '+6% Strike damage · +2% Ring Push',
-  },
-  human: {
-    strikeName: 'Wolf Fang Fist',
-    ringBlowName: 'Explosive Wave',
-    blastName: 'Neo Tri-Beam',
-    guardName: 'Turtle Guard',
-    strikeMultiplier: 1.02,
-    blastMultiplier: 1.05,
-    ringPushBonus: 4,
-    ringKiCost: 20,
-    blastKiCost: 28,
-    perkNote: '-7 Blast Ki cost · +4% Ring Push',
-  },
-  namekian: {
-    strikeName: 'Mystic Arm Flurry',
-    ringBlowName: 'Demon Hand Thrust',
-    blastName: 'Special Beam Cannon',
-    guardName: 'Namekian Guard',
-    strikeMultiplier: 1.0,
-    blastMultiplier: 1.12,
-    ringPushBonus: 3,
-    ringKiCost: 25,
-    blastKiCost: 35,
-    perkNote: '+12% Piercing Blast damage',
-  },
-  frieza: {
-    strikeName: 'Emperor Tail Rush',
-    ringBlowName: 'Psychic Shockwave',
-    blastName: 'Death Beam Barrage',
-    guardName: 'Tyrant Barrier',
-    strikeMultiplier: 1.04,
-    blastMultiplier: 1.08,
-    ringPushBonus: 3,
-    ringKiCost: 24,
-    blastKiCost: 32,
-    perkNote: '+8% Blast damage · Tyrant precision',
-  },
-  majin: {
-    strikeName: 'Elastic Chaos Assault',
-    ringBlowName: 'Candy Spin Slam',
-    blastName: 'Vanishing Ball',
-    guardName: 'Elastic Absorb',
-    strikeMultiplier: 1.05,
-    blastMultiplier: 1.05,
-    ringPushBonus: 5,
-    ringKiCost: 25,
-    blastKiCost: 35,
-    perkNote: '+5% Elastic Ring Knockback',
-  },
-  half_saiyan: {
-    strikeName: 'Hybrid Rush Combo',
-    ringBlowName: 'Super Explosive Wave',
-    blastName: 'Father-Son Kamehameha',
-    guardName: 'Hybrid Guard',
-    strikeMultiplier: 1.08,
-    blastMultiplier: 1.06,
-    ringPushBonus: 3,
-    ringKiCost: 22,
-    blastKiCost: 32,
-    perkNote: '+8% Strike & +6% Blast damage · Hybrid rage',
-  },
-  android: {
-    strikeName: 'Bio-Cell Blitz',
-    ringBlowName: 'Barrier Impact',
-    blastName: 'Solar Kamehameha',
-    guardName: 'Energy Barrier',
-    strikeMultiplier: 1.04,
-    blastMultiplier: 1.1,
-    ringPushBonus: 3,
-    ringKiCost: 22,
-    blastKiCost: 30,
-    perkNote: '-5 Blast Ki · +10% Solar Blast',
-  },
-};
-
-export function getRaceCombatSkills(raceId: WarriorRaceId): RaceCombatSkills {
-  return RACE_COMBAT_SKILLS[raceId] ?? RACE_COMBAT_SKILLS.saiyan;
-}
-
-export function getCombatModifiers(
-  player: PlayerProgress,
-  form: SaiyanForm,
-  options?: { maxEvadeCap?: number }
-) {
-  const effStats = getEffectiveStats(player);
-  const maxEvadeCap = options?.maxEvadeCap ?? 0.68;
-  const godhoodDodgeBonus = player.hasGodhood ? 0.1 : 0;
-  const godhoodDmgBonus = player.hasGodhood ? 1.2 : 1;
-  const raceDmgBonus = player.raceId === 'frieza' ? 1.1 : 1;
-
-  const baseEvade = Math.min(
-    maxEvadeCap,
-    form.evadeBonus * 0.8 +
-      effStats.speed * 0.00024 +
-      godhoodDodgeBonus +
-      effStats.spirit.evadeBonus
-  );
-  const isAutonomousForm = form.evadeBonus >= 0.45;
-  const specialEvadeRetention = isAutonomousForm ? 0.58 : 0.32;
-
-  const kaiokenStrikeBonus =
-    form.id === 'ssb_kaioken'
-      ? 1.2
-      : isKaiokenFormId(form.id)
-      ? 1.12 + (form.multiplier / 100) * 0.18
-      : 1;
-
-  const blueBlastBonus =
-    form.id === 'ssb' ||
-    form.id === 'ssb_kaioken' ||
-    form.id === 'human_god_ki' ||
-    form.id === 'human_seraphic'
-      ? 1.25
-      : 1;
-
-  const ssgHealPct = form.id === 'ssg' ? 0.04 : 0;
-  const raceHealPct =
-    player.raceId === 'majin' ? 0.04 : player.raceId === 'namekian' ? 0.03 : 0;
-  const immortalHealPct = player.hasImmortality ? 0.08 : 0;
-  const spiritHealPct = effStats.spirit.spiritRegenPct;
-
-  const baseKiDrain =
-    player.raceId === 'human' ? form.kiDrainPerTurn * 0.8 : form.kiDrainPerTurn;
-  const effectiveKiDrain = Math.round(baseKiDrain * effStats.spirit.kiDrainMult);
-  const androidKiGain = player.raceId === 'android' ? 5 : 0;
-
-  return {
-    effStats,
-    baseEvade,
-    specialEvadeRetention,
-    isAutonomousForm,
-    godhoodDodgeBonus,
-    godhoodDmgBonus,
-    raceDmgBonus,
-    kaiokenStrikeBonus,
-    blueBlastBonus,
-    ssgHealPct,
-    raceHealPct,
-    immortalHealPct,
-    spiritHealPct,
-    effectiveKiDrain,
-    androidKiGain,
-  };
-}
-
 export function getUnsuppressedPowerLevel(player: PlayerProgress): number {
   const form = getActivePlayerForm(player);
   const masteryLv = getMasteryLevel(player.formMastery[player.activeFormId] ?? 0);
   const masteryBonus = 1 + (masteryLv - 1) * 0.12;
-  const godhoodBonus = player.hasGodhood ? 1.5 : 1;
-  const spirit = getSpiritMultiplierSummary(player);
   const safeBase =
     typeof player.basePowerLevel === 'number' && !Number.isNaN(player.basePowerLevel) && player.basePowerLevel >= 0
       ? player.basePowerLevel
       : 1500;
-  return Math.floor(safeBase * form.multiplier * masteryBonus * godhoodBonus * spirit.powerMult);
+  return Math.floor(safeBase * form.multiplier * masteryBonus);
 }
 
 export function getEffectivePowerLevel(player: PlayerProgress): number {
@@ -4071,258 +3928,6 @@ export function formatFormMultiplier(multiplier: number): string {
   return `${multiplier.toLocaleString()}x`;
 }
 
-export function getCosmicThroneTitle(
-  player: Pick<PlayerProgress, 'isGrandZeno' | 'isGrandPriest'>
-): string | null {
-  if (player.isGrandZeno && player.isGrandPriest) return 'Grand Zeno · Grand Priest';
-  if (player.isGrandZeno) return 'Grand Zeno';
-  if (player.isGrandPriest) return 'Grand Priest';
-  return null;
-}
-
-export const TOURNAMENT_CHALLENGERS: TournamentFighter[] = [
-  {
-    id: 'wmt_jackie_chun',
-    name: 'Jackie Chun',
-    originLabel: 'Budokai Legend · Turtle Style',
-    sourceCategory: 'BUDOKAI',
-    difficultyTier: 2,
-    difficultyLabel: 'Tier II · Master',
-    powerLevel: 12000,
-    maxHp: 14000,
-    attackPower: 430,
-    signatureMove: 'MAX Power Kamehameha',
-    accentColor: '#F59E0B',
-    avatarInitials: 'JC',
-    description: 'Disguised martial arts grandmaster wielding Sleepy Boy hypnosis and lightning-fast counter footwork.',
-    ringPushResist: 1.1,
-    baseAge: 54,
-  },
-  {
-    id: 'wmt_nam',
-    name: 'Nam',
-    originLabel: 'Budokai Contender · Aerial Monk',
-    sourceCategory: 'BUDOKAI',
-    difficultyTier: 1,
-    difficultyLabel: 'Tier I · Challenger',
-    powerLevel: 2200,
-    maxHp: 3400,
-    attackPower: 250,
-    signatureMove: 'Cross-Arm Dive',
-    accentColor: '#38BDF8',
-    avatarInitials: 'NM',
-    description: 'Focused desert warrior fighting for his village with soaring leaps and precise ring-edge awareness.',
-    ringPushResist: 1.0,
-    baseAge: 29,
-  },
-  {
-    id: 'wmt_king_chappa',
-    name: 'King Chappa',
-    originLabel: 'Budokai Former Champion',
-    sourceCategory: 'BUDOKAI',
-    difficultyTier: 2,
-    difficultyLabel: 'Tier II · Veteran',
-    powerLevel: 9500,
-    maxHp: 11000,
-    attackPower: 380,
-    signatureMove: 'Eight-Arm Fist',
-    accentColor: '#F97316',
-    avatarInitials: 'KC',
-    description: 'Undefeated past tournament victor whose eight-arm flurry threatens instant Ring Outs.',
-    ringPushResist: 1.05,
-    baseAge: 42,
-  },
-  {
-    id: 'wmt_giran',
-    name: 'Giran',
-    originLabel: 'Budokai Monster Division',
-    sourceCategory: 'BUDOKAI',
-    difficultyTier: 1,
-    difficultyLabel: 'Tier I · Heavyweight',
-    powerLevel: 3100,
-    maxHp: 4900,
-    attackPower: 270,
-    signatureMove: 'Merry-Go-Round Gum',
-    accentColor: '#10B981',
-    avatarInitials: 'GR',
-    description: 'Heavy-scaled bruiser who anchors near the ring center and traps nimble rivals with elastic gum.',
-    ringPushResist: 1.22,
-    baseAge: 35,
-  },
-  {
-    id: 'wmt_tambourine',
-    name: 'Tambourine',
-    originLabel: 'Demon Clan Assassin',
-    sourceCategory: 'BUDOKAI',
-    difficultyTier: 2,
-    difficultyLabel: 'Tier II · Ruthless',
-    powerLevel: 24000,
-    maxHp: 22000,
-    attackPower: 560,
-    signatureMove: 'Demon Wing Barrage',
-    accentColor: '#22C55E',
-    avatarInitials: 'TB',
-    description: 'Winged Demon Clan striker hunting World Tournament finalists with diving aerial rushes.',
-    ringPushResist: 0.95,
-    baseAge: 31,
-  },
-  {
-    id: 'wmt_hercule',
-    name: 'Hercule Satan',
-    originLabel: 'World Champion · Satan City',
-    sourceCategory: 'BUDOKAI',
-    difficultyTier: 1,
-    difficultyLabel: 'Tier I · Showman',
-    powerLevel: 1500,
-    maxHp: 2600,
-    attackPower: 195,
-    signatureMove: 'Dynamite Kick',
-    accentColor: '#EAB308',
-    avatarInitials: 'HS',
-    description: 'Reigning crowd-favorite World Champion with booming theatrics and surprising ring survival.',
-    ringPushResist: 0.9,
-    baseAge: 36,
-  },
-  {
-    id: 'wmt_videl',
-    name: 'Videl',
-    originLabel: 'Budokai Challenger · Orange Star',
-    sourceCategory: 'BUDOKAI',
-    difficultyTier: 2,
-    difficultyLabel: 'Tier II · Nimble',
-    powerLevel: 16500,
-    maxHp: 16500,
-    attackPower: 490,
-    signatureMove: 'Eagle Kick Rush',
-    accentColor: '#EC4899',
-    avatarInitials: 'VD',
-    description: 'Fierce flight-trained martial artist combining relentless kicks with sharp defensive timing.',
-    ringPushResist: 0.95,
-    baseAge: 18,
-  },
-  {
-    id: 'wmt_mighty_mask',
-    name: 'Mighty Mask',
-    originLabel: 'Budokai Mystery Entrant',
-    sourceCategory: 'BUDOKAI',
-    difficultyTier: 4,
-    difficultyLabel: 'Tier IV · Wildcard',
-    powerLevel: 26000000,
-    maxHp: 1450000,
-    attackPower: 2550,
-    signatureMove: 'Twin Super Ki Volley',
-    accentColor: '#A855F7',
-    avatarInitials: 'MM',
-    description: 'Suspiciously agile masked contender hiding twin Super Saiyan energy blasts inside one robe.',
-    ringPushResist: 0.92,
-    baseAge: 9,
-  },
-  {
-    id: 'wmt_spopovich',
-    name: 'Spopovich',
-    originLabel: 'Budokai Majin Contender',
-    sourceCategory: 'BUDOKAI',
-    difficultyTier: 3,
-    difficultyLabel: 'Tier III · Berserker',
-    powerLevel: 420000,
-    maxHp: 240000,
-    attackPower: 1220,
-    signatureMove: 'Majin Crasher',
-    accentColor: '#EF4444',
-    avatarInitials: 'SP',
-    description: 'Mark-empowered brawler who shrugs off heavy strikes and relentlessly pushes rivals toward the edge.',
-    ringPushResist: 1.18,
-    baseAge: 34,
-  },
-  {
-    id: 'wmt_pikkon',
-    name: 'Pikkon',
-    originLabel: 'Other World Tournament Champion',
-    sourceCategory: 'BUDOKAI',
-    difficultyTier: 5,
-    difficultyLabel: 'Tier V · Extreme',
-    powerLevel: 480000000,
-    maxHp: 12500000,
-    attackPower: 4900,
-    signatureMove: 'Thunder Flash',
-    accentColor: '#34D399',
-    avatarInitials: 'PK',
-    description: 'West Quadrant champion from the Other World Budokai—unleashes scorching Thunder Flash knockbacks.',
-    ringPushResist: 1.12,
-    baseAge: 120,
-  },
-  {
-    id: 'wmt_uub',
-    name: 'Uub',
-    originLabel: '28th Budokai Prodigy',
-    sourceCategory: 'BUDOKAI',
-    difficultyTier: 6,
-    difficultyLabel: 'Tier VI · Extreme',
-    powerLevel: 1900000000,
-    maxHp: 46000000,
-    attackPower: 7100,
-    signatureMove: 'Latent Majin Wave',
-    accentColor: '#F472B6',
-    avatarInitials: 'UB',
-    description: 'Pure-hearted village prodigy whose dormant Majin power explodes as tournament rounds intensify.',
-    ringPushResist: 1.05,
-    baseAge: 10,
-  },
-  {
-    id: 'wmt_frost',
-    name: 'Frost',
-    originLabel: 'Universe 6 Tournament Tactician',
-    sourceCategory: 'BUDOKAI',
-    difficultyTier: 6,
-    difficultyLabel: 'Tier VI · Ruthless',
-    powerLevel: 3100000000,
-    maxHp: 64000000,
-    attackPower: 8200,
-    signatureMove: 'Chaos Beam',
-    accentColor: '#60A5FA',
-    avatarInitials: 'FS',
-    description: 'Cunning tournament duelist from Universe 6 who exploits momentary lapses in ring footwork.',
-    ringPushResist: 1.0,
-    baseAge: 58,
-  },
-  {
-    id: 'wmt_cabba',
-    name: 'Cabba',
-    originLabel: 'Universe 6 Sadala Elite',
-    sourceCategory: 'BUDOKAI',
-    difficultyTier: 7,
-    difficultyLabel: 'Tier VII · Brutal',
-    powerLevel: 9200000000,
-    maxHp: 170000000,
-    attackPower: 10200,
-    signatureMove: 'Galick Cannon',
-    accentColor: '#818CF8',
-    avatarInitials: 'CB',
-    description: 'Honorable Universe 6 Saiyan whose Super Saiyan surges test both ring discipline and raw power.',
-    ringPushResist: 1.05,
-    baseAge: 17,
-  },
-  {
-    id: 'wmt_hit',
-    name: 'Hit',
-    originLabel: 'Universe 6 Ace · Time-Skip',
-    sourceCategory: 'BUDOKAI',
-    difficultyTier: 9,
-    difficultyLabel: 'Tier IX · Nightmare',
-    powerLevel: 145000000000,
-    maxHp: 980000000,
-    attackPower: 22500,
-    signatureMove: 'Time-Skip Flash Fist',
-    accentColor: '#C084FC',
-    avatarInitials: 'HT',
-    description: 'Legendary Universe 6 champion whose 0.5-second Time-Skip strikes shatter unprepared guards.',
-    ringPushResist: 1.15,
-    baseAge: 1000,
-  },
-];
-
-export const WORLD_TOURNAMENT_MAX_AGE = 60;
-
 export const AGE_STAT_DECLINE_START = 80;
 export const AGE_TRANSFORMATION_LOCK_AGE = 90;
 
@@ -4345,9 +3950,20 @@ export function getPlayerAge(player: Pick<PlayerProgress, 'worldYear' | 'birthWo
 }
 
 export function getAgeVitalitySummary(
-  player: Pick<PlayerProgress, 'worldYear' | 'birthWorldYear'>
+  player: Pick<PlayerProgress, 'worldYear' | 'birthWorldYear' | 'hasImmortality' | 'hasGodhood'>
 ): AgeVitalitySummary {
   const age = getPlayerAge(player);
+  const isAgeless = Boolean(player.hasImmortality || player.hasGodhood);
+  if (isAgeless) {
+    return {
+      age,
+      yearsOver80: 0,
+      isStatDeclining: false,
+      isTransformLockedByAge: false,
+      statMultiplier: 1,
+      statLossPct: 0,
+    };
+  }
   const yearsOver80 = Math.max(0, age - AGE_STAT_DECLINE_START);
   const isStatDeclining = age > AGE_STAT_DECLINE_START;
   const isTransformLockedByAge = age > AGE_TRANSFORMATION_LOCK_AGE;
@@ -4365,14 +3981,18 @@ export function getAgeVitalitySummary(
 }
 
 export function getNextBirthWorldYearForYearAdvance(
-  prev: Pick<PlayerProgress, 'isDead' | 'birthWorldYear' | 'hasGodhood' | 'hasImmortality'>,
+  prev: Pick<PlayerProgress, 'birthWorldYear' | 'hasImmortality' | 'hasGodhood'>,
   yearsAdvanced = 1
 ): number {
-  const currentBirth =
+  const baseBirth =
     typeof prev.birthWorldYear === 'number' && Number.isFinite(prev.birthWorldYear)
       ? prev.birthWorldYear
       : DEFAULT_PLAYER_BIRTH_YEAR;
-  return prev.isDead || prev.hasGodhood || prev.hasImmortality ? currentBirth + yearsAdvanced : currentBirth;
+  // Godhood or Immortality prevents biological aging while still advancing the world timeline
+  if (prev.hasImmortality || prev.hasGodhood) {
+    return baseBirth + Math.max(0, yearsAdvanced);
+  }
+  return baseBirth;
 }
 
 export function applyLivingYearAgeEffects(
@@ -4397,13 +4017,14 @@ export function applyLivingYearAgeEffects(
   const birthWorldYear = getNextBirthWorldYearForYearAdvance(prev, yearsAdvanced);
   const prevAge = getPlayerAge(prev);
   const nextAge = getPlayerAge({ worldYear: nextWorldYear, birthWorldYear });
+  const isAgeless = Boolean(prev.hasImmortality || prev.hasGodhood);
 
   const baseStrength = currentStats?.strength ?? prev.strength;
   const baseKi = currentStats?.kiControl ?? prev.kiControl;
   const baseSpeed = currentStats?.speed ?? prev.speed;
   const baseEndurance = currentStats?.endurance ?? prev.endurance;
 
-  const shouldDrain = !prev.isDead && nextAge > AGE_STAT_DECLINE_START && nextAge > prevAge;
+  const shouldDrain = !isAgeless && nextAge > AGE_STAT_DECLINE_START && nextAge > prevAge;
   const drainStat = (val: number) =>
     shouldDrain ? Math.max(1, val - Math.max(1, Math.floor(val * 0.02))) : val;
 
@@ -4416,16 +4037,15 @@ export function applyLivingYearAgeEffects(
   const currentForm = getFormById(prev.activeFormId, prev.raceId, prev.kaiokenMultiplier);
   let activeFormId = prev.activeFormId;
   let ageAlertBanner: string | null = null;
-  const isImmortalOrGod = Boolean(prev.hasGodhood || prev.hasImmortality);
 
-  if (!isImmortalOrGod && nextAge > AGE_TRANSFORMATION_LOCK_AGE && currentForm.multiplier > 1) {
+  if (!isAgeless && nextAge > AGE_TRANSFORMATION_LOCK_AGE && currentForm.multiplier > 1) {
     activeFormId = race.baseFormId;
     const baseForm = getFormById(race.baseFormId, prev.raceId, prev.kaiokenMultiplier);
-    ageAlertBanner = `Age ${nextAge}: Past age 90, your body can no longer sustain transformations. Reverted to ${baseForm.shortName} — wish for youth on the Dragon Balls to transform again!`;
-  } else if (!isImmortalOrGod && !prev.isDead && prevAge <= AGE_TRANSFORMATION_LOCK_AGE && nextAge > AGE_TRANSFORMATION_LOCK_AGE) {
-    ageAlertBanner = `Age ${nextAge}: Past age 90, you can no longer use transformations due to age. Wish for youth on the Dragon Balls to transform again!`;
-  } else if (!isImmortalOrGod && !prev.isDead && prevAge <= AGE_STAT_DECLINE_START && nextAge > AGE_STAT_DECLINE_START) {
-    ageAlertBanner = `Age ${nextAge}: Past age 80, old age begins draining your Strength, Ki Control, Speed, and Endurance.`;
+    ageAlertBanner = `Age ${nextAge}: Past age 90, mortal bodies lose transformations. Reverted to ${baseForm.shortName} — wish for Youth or adjust Age in Races!`;
+  } else if (!isAgeless && prevAge <= AGE_TRANSFORMATION_LOCK_AGE && nextAge > AGE_TRANSFORMATION_LOCK_AGE) {
+    ageAlertBanner = `Age ${nextAge}: Past age 90, transformations are sealed due to mortal aging.`;
+  } else if (!isAgeless && prevAge <= AGE_STAT_DECLINE_START && nextAge > AGE_STAT_DECLINE_START) {
+    ageAlertBanner = `Age ${nextAge}: Past age 80, mortal aging begins draining your core attributes.`;
   }
 
   return {
@@ -4436,820 +4056,6 @@ export function applyLivingYearAgeEffects(
     endurance,
     activeFormId,
     ageAlertBanner,
-  };
-}
-
-export function getFighterCurrentAge(
-  fighter: { baseAge?: number; ageLabel?: string },
-  worldYear = 750
-): number | null {
-  if (fighter.ageLabel) return null;
-  if (typeof fighter.baseAge === 'number' && Number.isFinite(fighter.baseAge)) {
-    const yearsPassed = Math.max(0, worldYear - 750);
-    return Math.max(1, Math.round(fighter.baseAge + yearsPassed));
-  }
-  return null;
-}
-
-export function isSagaFighterInAfterlife(
-  fighter: { baseAge?: number; maxAge?: number; ageLabel?: string },
-  worldYear = 750
-): boolean {
-  if (typeof fighter.maxAge !== 'number' || !Number.isFinite(fighter.maxAge)) return false;
-  const currentAge = getFighterCurrentAge(fighter, worldYear);
-  if (currentAge === null) return false;
-  return currentAge >= fighter.maxAge;
-}
-
-export function getNewlyDeceasedSagaFighters(
-  prevWorldYear: number,
-  nextWorldYear: number
-): SagaBoss[] {
-  if (nextWorldYear <= prevWorldYear) return [];
-  const allSaga: SagaBoss[] = [...Z_FIGHTERS, ...SAGA_BOSSES];
-  return allSaga.filter(
-    (boss) => !isSagaFighterInAfterlife(boss, prevWorldYear) && isSagaFighterInAfterlife(boss, nextWorldYear)
-  );
-}
-
-export function getFighterAgeText(
-  fighter: { baseAge?: number; maxAge?: number; ageLabel?: string },
-  worldYear = 750
-): string {
-  if (fighter.ageLabel) return fighter.ageLabel;
-  const currentAge = getFighterCurrentAge(fighter, worldYear);
-  if (currentAge !== null) {
-    if (typeof fighter.maxAge === 'number' && currentAge >= fighter.maxAge) {
-      return `Afterlife (Died Age ${fighter.maxAge})`;
-    }
-    return `${currentAge} yrs`;
-  }
-  return 'Unknown Age';
-}
-
-const RANDOM_FIRST_NAMES = [
-  'Kaito', 'Renji', 'Sora', 'Daichi', 'Riku', 'Taro', 'Haruto', 'Yuki', 'Jiro', 'Shin',
-  'Kenshin', 'Ryo', 'Takeshi', 'Zane', 'Kuro', 'Baku', 'Goro', 'Raiden', 'Toma', 'Akira',
-  'Mika', 'Hana', 'Nadia', 'Kira', 'Vex', 'Drax', 'Orin', 'Kael', 'Talon', 'Bora',
-  'Jett', 'Cyrus', 'Torin', 'Zeke', 'Ryder', 'Koji', 'Hideo', 'Nori', 'Satoshi', 'Kenzo',
-  'Aris', 'Dante', 'Kazu', 'Jin', 'Shun', 'Masa', 'Gai', 'Tetsu', 'Ronan', 'Vance',
-];
-
-const RANDOM_SURNAMES = [
-  'Kurogane', 'Hayate', 'Arashi', 'Kagero', 'Shiranui', 'Tatsumi', 'Fuma', 'Hoshino',
-  'Kazama', 'Sakurai', 'Takagi', 'Akiyama', 'Morita', 'Kurosawa', 'Oshiro', 'Minato',
-  'Tachibana', 'Kanzaki', 'Shinoda', 'Yagami', 'Sato', 'Kishimoto', 'Fujin', 'Raijin',
-  'Valen', 'Korsak', 'Stryker', 'Draven', 'Voss', 'Solis',
-];
-
-const RANDOM_BUDOKAI_SCHOOLS = [
-  'Turtle Hermit Branch',
-  'Crane Fist Dojo',
-  'Orin Temple Monk',
-  'Satan City Open Gym',
-  'West City Street Fist',
-  'Desert Wolf Academy',
-  'Ginger Town Martial Hall',
-  'Capsulite Grappling Club',
-  'Northern Fang Dojo',
-  'Southern Tiger School',
-  'Thunder Peak Style',
-  'Sky Monastery',
-];
-
-const RANDOM_MOVES = [
-  'Dragon Gale Kick',
-  'Crescent Moon Palm',
-  'Solar Knuckle',
-  'Meteor Uppercut',
-  'Vortex Elbow Strike',
-  'Tiger Fang Barrage',
-  'Crimson Ki Wave',
-  'Thunder Knee Drop',
-  'Tempest Palm Thrust',
-  'Flash Heel Smash',
-  'Horizon Splitter',
-  'Iron Lotus Slam',
-  'Sonic Knee Rush',
-  'Starlight Cutter',
-  'Gale Force Throw',
-];
-
-const RANDOM_COLORS = [
-  '#F59E0B', '#38BDF8', '#10B981', '#EC4899', '#A855F7', '#EF4444', '#F97316', '#22C55E', '#6366F1', '#14B8A6',
-];
-
-export function generateRandomBudokaiFighters(count = 50, worldYear = 750): TournamentFighter[] {
-  const yearsPassed = Math.max(0, worldYear - 750);
-  const usedNames = new Set<string>();
-  const fighters: TournamentFighter[] = [];
-
-  for (let i = 0; i < count; i++) {
-    let fullName = '';
-    for (let attempt = 0; attempt < 15; attempt++) {
-      const first = RANDOM_FIRST_NAMES[Math.floor(Math.random() * RANDOM_FIRST_NAMES.length)];
-      const last = RANDOM_SURNAMES[Math.floor(Math.random() * RANDOM_SURNAMES.length)];
-      const candidate = `${first} ${last}`;
-      if (!usedNames.has(candidate)) {
-        fullName = candidate;
-        usedNames.add(candidate);
-        break;
-      }
-    }
-    if (!fullName) {
-      fullName = `Challenger #${i + 1}`;
-    }
-
-    const currentAge = 17 + Math.floor(Math.random() * 41); // 17..57 (< 60 yrs)
-    const baseAge = currentAge - yearsPassed;
-    const school = RANDOM_BUDOKAI_SCHOOLS[Math.floor(Math.random() * RANDOM_BUDOKAI_SCHOOLS.length)];
-    const move = RANDOM_MOVES[Math.floor(Math.random() * RANDOM_MOVES.length)];
-    const color = RANDOM_COLORS[i % RANDOM_COLORS.length];
-    const tier = 1 + Math.floor(Math.random() * 6); // Tier 1..6
-    const tierPowerBase = [2400, 14000, 180000, 18000000, 420000000, 2800000000][tier - 1];
-    const powerLevel = Math.round(tierPowerBase * (0.7 + Math.random() * 0.75));
-    const maxHp = Math.max(2600, Math.round(Math.pow(powerLevel, 0.74) * 2.4));
-    const attackPower = Math.max(220, Math.round(Math.pow(powerLevel, 0.42) * 1.9));
-    const parts = fullName.split(' ');
-    const avatarInitials = `${parts[0]?.[0] ?? 'R'}${parts[1]?.[0] ?? 'F'}`.toUpperCase();
-
-    const tierLabels = ['Warmup', 'Challenger', 'Veteran', 'Master', 'Grandmaster', 'Prodigy'];
-    fighters.push({
-      id: `rand_wmt_${i + 1}_${Math.floor(Math.random() * 100000)}`,
-      name: fullName,
-      originLabel: `Random Challenger · ${school}`,
-      sourceCategory: 'BUDOKAI',
-      difficultyTier: tier,
-      difficultyLabel: `Tier ${tier} · ${tierLabels[tier - 1]}`,
-      powerLevel,
-      maxHp,
-      attackPower,
-      signatureMove: move,
-      accentColor: color,
-      avatarInitials,
-      description: `Age ${currentAge} wandering martial artist representing ${school} with signature ${move}.`,
-      ringPushResist: Number((0.88 + Math.random() * 0.34).toFixed(2)),
-      baseAge,
-    });
-  }
-
-  return fighters;
-}
-
-export function getAllTournamentEligibleFighters(
-  worldYear = 750,
-  sagaFighterTraining?: Record<string, NpcFighterTrainingState>
-): TournamentFighter[] {
-  const isUnderLimit = (f: { baseAge?: number; maxAge?: number; ageLabel?: string }) => {
-    if (isSagaFighterInAfterlife(f, worldYear)) return false;
-    const age = getFighterCurrentAge(f, worldYear);
-    return age !== null && age < WORLD_TOURNAMENT_MAX_AGE;
-  };
-
-  const fromSaga: TournamentFighter[] = SAGA_BOSSES.filter(
-    (b) => !b.isUndefeatable && !b.isNearImpossible && isUnderLimit(b)
-  ).map((raw) => {
-    const b = getScaledSagaBoss(raw, worldYear, sagaFighterTraining);
-    return {
-      id: b.id,
-      name: b.name,
-      originLabel: b.activeFormName
-        ? `Saga Fighter · ${b.activeFormName}`
-        : `Saga Fighter · ${b.saga}`,
-      sourceCategory: 'SAGA_BOSS',
-      difficultyTier: b.difficultyTier,
-      difficultyLabel: b.difficultyLabel,
-      powerLevel: b.powerLevel,
-      maxHp: b.maxHp,
-      attackPower: b.attackPower,
-      signatureMove: b.signatureMove,
-      accentColor: b.accentColor,
-      avatarInitials: b.avatarInitials,
-      description: b.description,
-      ringPushResist: Math.min(1.25, 0.95 + b.difficultyTier * 0.03),
-      baseAge: b.baseAge,
-      ageLabel: b.ageLabel,
-    };
-  });
-
-  const fromZ: TournamentFighter[] = Z_FIGHTERS.filter(isUnderLimit).map((raw) => {
-    const z = getScaledSagaBoss(raw, worldYear, sagaFighterTraining);
-    return {
-      id: z.id,
-      name: z.name,
-      originLabel: z.activeFormName
-        ? `Z Fighter · ${z.activeFormName}`
-        : `Z Fighter · ${z.saga.replace('Z Fighters · ', '')}`,
-      sourceCategory: 'Z_FIGHTER',
-      difficultyTier: z.difficultyTier,
-      difficultyLabel: z.difficultyLabel,
-      powerLevel: z.powerLevel,
-      maxHp: z.maxHp,
-      attackPower: z.attackPower,
-      signatureMove: z.signatureMove,
-      accentColor: z.accentColor,
-      avatarInitials: z.avatarInitials,
-      description: z.description,
-      ringPushResist: Math.min(1.22, 0.94 + z.difficultyTier * 0.03),
-      baseAge: z.baseAge,
-      ageLabel: z.ageLabel,
-    };
-  });
-
-  const fromBudokai = TOURNAMENT_CHALLENGERS.filter(isUnderLimit);
-  return [...fromBudokai, ...fromZ, ...fromSaga];
-}
-
-function shuffleCopy<T>(items: T[]): T[] {
-  const arr = [...items];
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [arr[i], arr[j]] = [arr[j], arr[i]];
-  }
-  return arr;
-}
-
-export function drawRandomTournamentPool(
-  poolSize = 50,
-  worldYear = 750,
-  sagaFighterTraining?: Record<string, NpcFighterTrainingState>
-): TournamentFighter[] {
-  const canonEligible = shuffleCopy(
-    getAllTournamentEligibleFighters(worldYear, sagaFighterTraining)
-  );
-  const randomGenerated = generateRandomBudokaiFighters(poolSize, worldYear);
-  const canonMixCount = Math.min(8, canonEligible.length);
-  const pickedCanon = canonEligible.slice(0, canonMixCount);
-  const neededRandom = Math.max(0, poolSize - pickedCanon.length);
-  return shuffleCopy([...pickedCanon, ...randomGenerated.slice(0, neededRandom)]);
-}
-
-const UNIVERSE_ORIGINS = [
-  'Planet Sadala (U6)',
-  'Planet Yardrat (U7)',
-  'Planet Cereal (U7)',
-  'New Namek (U7)',
-  'Planet Cereal Frontier',
-  'Universe 11 Pride Colony',
-  'Universe 3 Tech Citadel',
-  'Universe 10 Martial Sanctuary',
-  'Earth Northern Wastes',
-  'Outer Rim Nebula',
-];
-
-const RANDOM_UNIVERSE_TITLES = [
-  'Wandering Ki Master',
-  'Galactic Sparring Ace',
-  'Crimson Aura Duelist',
-  'Nebula Guardian',
-  'Star-Forged Challenger',
-  'Gravity Chamber Prodigy',
-  'Apex Martial Vanguard',
-  'Astral Horizon Seeker',
-];
-
-export interface FighterTransformationStep {
-  formName: string;
-  requiredTraining: number;
-  plMult: number;
-  hpMult: number;
-  atkMult: number;
-}
-
-export const FIGHTER_TRANSFORMATION_LADDERS: Record<string, FighterTransformationStep[]> = {
-  zf_yamcha: [
-    { formName: 'Desert Martial Artist', requiredTraining: 0, plMult: 1, hpMult: 1, atkMult: 1 },
-    { formName: 'Wolf Fang Overdrive', requiredTraining: 3, plMult: 1.35, hpMult: 1.25, atkMult: 1.2 },
-    { formName: 'Potential Unleashed', requiredTraining: 7, plMult: 1.85, hpMult: 1.5, atkMult: 1.42 },
-    { formName: 'Crimson Kaioken', requiredTraining: 12, plMult: 2.5, hpMult: 1.85, atkMult: 1.68 },
-  ],
-  zf_krillin: [
-    { formName: 'Turtle School Ace', requiredTraining: 0, plMult: 1, hpMult: 1, atkMult: 1 },
-    { formName: 'No Ego Zone', requiredTraining: 3, plMult: 1.35, hpMult: 1.25, atkMult: 1.22 },
-    { formName: 'Potential Unleashed', requiredTraining: 7, plMult: 1.85, hpMult: 1.55, atkMult: 1.45 },
-    { formName: 'Solar Kaioken', requiredTraining: 12, plMult: 2.5, hpMult: 1.88, atkMult: 1.72 },
-  ],
-  zf_tien: [
-    { formName: 'Crane School Master', requiredTraining: 0, plMult: 1, hpMult: 1, atkMult: 1 },
-    { formName: 'Four-Witches Ascension', requiredTraining: 3, plMult: 1.35, hpMult: 1.25, atkMult: 1.22 },
-    { formName: 'Tri-Beam Overdrive', requiredTraining: 7, plMult: 1.9, hpMult: 1.55, atkMult: 1.48 },
-    { formName: 'Shin Kaioken', requiredTraining: 12, plMult: 2.55, hpMult: 1.9, atkMult: 1.75 },
-  ],
-  zf_piccolo: [
-    { formName: 'Kami-Fused Namekian', requiredTraining: 0, plMult: 1, hpMult: 1, atkMult: 1 },
-    { formName: 'Awakened Potential', requiredTraining: 3, plMult: 1.4, hpMult: 1.28, atkMult: 1.22 },
-    { formName: 'Orange Piccolo', requiredTraining: 7, plMult: 2.0, hpMult: 1.65, atkMult: 1.52 },
-    { formName: 'Giant Orange Namekian', requiredTraining: 12, plMult: 2.75, hpMult: 2.05, atkMult: 1.82 },
-  ],
-  zf_trunks: [
-    { formName: 'Super Saiyan', requiredTraining: 0, plMult: 1, hpMult: 1, atkMult: 1 },
-    { formName: 'Super Saiyan 2', requiredTraining: 3, plMult: 1.4, hpMult: 1.28, atkMult: 1.24 },
-    { formName: 'Super Saiyan Rage', requiredTraining: 7, plMult: 2.05, hpMult: 1.65, atkMult: 1.54 },
-    { formName: 'Beast Hybrid', requiredTraining: 12, plMult: 2.8, hpMult: 2.05, atkMult: 1.84 },
-  ],
-  zf_gohan: [
-    { formName: 'Ultimate Mystic', requiredTraining: 0, plMult: 1, hpMult: 1, atkMult: 1 },
-    { formName: 'Potential Burst', requiredTraining: 3, plMult: 1.4, hpMult: 1.3, atkMult: 1.24 },
-    { formName: 'Beast Gohan', requiredTraining: 7, plMult: 2.1, hpMult: 1.7, atkMult: 1.56 },
-    { formName: 'Ascended Beast', requiredTraining: 12, plMult: 2.9, hpMult: 2.1, atkMult: 1.88 },
-  ],
-  zf_vegeta: [
-    { formName: 'Super Saiyan Blue', requiredTraining: 0, plMult: 1, hpMult: 1, atkMult: 1 },
-    { formName: 'SSJ Blue Evolved', requiredTraining: 3, plMult: 1.45, hpMult: 1.3, atkMult: 1.26 },
-    { formName: 'Ultra Ego', requiredTraining: 7, plMult: 2.15, hpMult: 1.72, atkMult: 1.58 },
-    { formName: 'Perfected Ultra Ego', requiredTraining: 13, plMult: 3.0, hpMult: 2.15, atkMult: 1.9 },
-  ],
-  raditz: [
-    { formName: 'Base Saiyan', requiredTraining: 0, plMult: 1, hpMult: 1, atkMult: 1 },
-    { formName: 'Great Ape (Oozaru)', requiredTraining: 3, plMult: 1.35, hpMult: 1.25, atkMult: 1.2 },
-    { formName: 'Super Saiyan', requiredTraining: 7, plMult: 1.8, hpMult: 1.5, atkMult: 1.42 },
-    { formName: 'Super Saiyan 2', requiredTraining: 12, plMult: 2.35, hpMult: 1.8, atkMult: 1.65 },
-    { formName: 'Super Saiyan 3', requiredTraining: 18, plMult: 3.0, hpMult: 2.1, atkMult: 1.88 },
-  ],
-  nappa: [
-    { formName: 'Base Saiyan', requiredTraining: 0, plMult: 1, hpMult: 1, atkMult: 1 },
-    { formName: 'Full Power Nappa', requiredTraining: 3, plMult: 1.35, hpMult: 1.25, atkMult: 1.2 },
-    { formName: 'Super Saiyan', requiredTraining: 7, plMult: 1.8, hpMult: 1.5, atkMult: 1.42 },
-    { formName: 'Super Saiyan 2', requiredTraining: 12, plMult: 2.35, hpMult: 1.8, atkMult: 1.65 },
-    { formName: 'Super Saiyan 3', requiredTraining: 18, plMult: 3.0, hpMult: 2.1, atkMult: 1.88 },
-  ],
-  vegeta: [
-    { formName: 'Base Saiyan', requiredTraining: 0, plMult: 1, hpMult: 1, atkMult: 1 },
-    { formName: 'Great Ape (Oozaru)', requiredTraining: 3, plMult: 1.35, hpMult: 1.26, atkMult: 1.22 },
-    { formName: 'Super Saiyan', requiredTraining: 7, plMult: 1.85, hpMult: 1.54, atkMult: 1.44 },
-    { formName: 'Super Saiyan 2', requiredTraining: 12, plMult: 2.4, hpMult: 1.85, atkMult: 1.68 },
-    { formName: 'Majin Super Saiyan', requiredTraining: 18, plMult: 3.1, hpMult: 2.15, atkMult: 1.92 },
-  ],
-  frieza: [
-    { formName: 'Final Form 100%', requiredTraining: 0, plMult: 1, hpMult: 1, atkMult: 1 },
-    { formName: 'Golden Frieza', requiredTraining: 4, plMult: 1.45, hpMult: 1.3, atkMult: 1.25 },
-    { formName: 'True Golden Frieza', requiredTraining: 9, plMult: 2.0, hpMult: 1.62, atkMult: 1.5 },
-    { formName: 'Black Frieza', requiredTraining: 15, plMult: 2.8, hpMult: 2.0, atkMult: 1.82 },
-  ],
-  cell: [
-    { formName: 'Perfect Cell', requiredTraining: 0, plMult: 1, hpMult: 1, atkMult: 1 },
-    { formName: 'Super Perfect Cell', requiredTraining: 4, plMult: 1.4, hpMult: 1.28, atkMult: 1.24 },
-    { formName: 'Bio-God Cell', requiredTraining: 9, plMult: 2.0, hpMult: 1.62, atkMult: 1.5 },
-    { formName: 'Emerald Cell Max', requiredTraining: 15, plMult: 2.7, hpMult: 1.98, atkMult: 1.8 },
-  ],
-  buu: [
-    { formName: 'Kid Buu', requiredTraining: 0, plMult: 1, hpMult: 1, atkMult: 1 },
-    { formName: 'Super Buu (Absorbed)', requiredTraining: 4, plMult: 1.4, hpMult: 1.28, atkMult: 1.24 },
-    { formName: 'Pure Chaos Majin', requiredTraining: 9, plMult: 2.0, hpMult: 1.65, atkMult: 1.52 },
-    { formName: 'Ultra Majin', requiredTraining: 15, plMult: 2.75, hpMult: 2.0, atkMult: 1.82 },
-  ],
-  rilldo: [
-    { formName: 'Hyper Meta-Rilldo', requiredTraining: 0, plMult: 1, hpMult: 1, atkMult: 1 },
-    { formName: 'Planet M-2 Core Sync', requiredTraining: 4, plMult: 1.45, hpMult: 1.3, atkMult: 1.25 },
-    { formName: 'Sigma Overdrive', requiredTraining: 10, plMult: 2.05, hpMult: 1.65, atkMult: 1.52 },
-  ],
-  super_baby_2: [
-    { formName: 'Super Baby 2', requiredTraining: 0, plMult: 1, hpMult: 1, atkMult: 1 },
-    { formName: 'Golden Great Ape Baby', requiredTraining: 4, plMult: 1.45, hpMult: 1.32, atkMult: 1.26 },
-    { formName: 'Tuffle Apex Overlord', requiredTraining: 10, plMult: 2.15, hpMult: 1.7, atkMult: 1.55 },
-  ],
-  super_17: [
-    { formName: 'Super 17', requiredTraining: 0, plMult: 1, hpMult: 1, atkMult: 1 },
-    { formName: 'Absorbed Energy Core', requiredTraining: 4, plMult: 1.45, hpMult: 1.32, atkMult: 1.26 },
-    { formName: 'Hell Fighter Overdrive', requiredTraining: 10, plMult: 2.15, hpMult: 1.7, atkMult: 1.55 },
-  ],
-  omega_shenron: [
-    { formName: 'Omega Shenron', requiredTraining: 0, plMult: 1, hpMult: 1, atkMult: 1 },
-    { formName: '7-Dragon Minus Resonance', requiredTraining: 5, plMult: 1.45, hpMult: 1.32, atkMult: 1.26 },
-    { formName: 'Crimson Shadow Cataclysm', requiredTraining: 11, plMult: 2.1, hpMult: 1.68, atkMult: 1.54 },
-  ],
-  jiren: [
-    { formName: 'Full Power Jiren', requiredTraining: 0, plMult: 1, hpMult: 1, atkMult: 1 },
-    { formName: 'Limit Breaker Jiren', requiredTraining: 5, plMult: 1.45, hpMult: 1.32, atkMult: 1.26 },
-    { formName: 'Awakened Pride Aura', requiredTraining: 11, plMult: 2.1, hpMult: 1.68, atkMult: 1.54 },
-  ],
-};
-
-export function generateRandomUniverseFighters(
-  count = 16,
-  worldYear = 750
-): RandomUniverseFighter[] {
-  const yearsPassed = Math.max(0, worldYear - 750);
-  const raceIds: WarriorRaceId[] = [
-    'saiyan',
-    'half_saiyan',
-    'human',
-    'namekian',
-    'frieza',
-    'majin',
-    'android',
-  ];
-  const usedNames = new Set<string>();
-  const list: RandomUniverseFighter[] = [];
-
-  for (let i = 0; i < count; i++) {
-    let fullName = '';
-    for (let attempt = 0; attempt < 15; attempt++) {
-      const first = RANDOM_FIRST_NAMES[Math.floor(Math.random() * RANDOM_FIRST_NAMES.length)];
-      const last = RANDOM_SURNAMES[Math.floor(Math.random() * RANDOM_SURNAMES.length)];
-      const candidate = `${first} ${last}`;
-      if (!usedNames.has(candidate)) {
-        fullName = candidate;
-        usedNames.add(candidate);
-        break;
-      }
-    }
-    if (!fullName) fullName = `Cosmic Fighter #${i + 1}`;
-
-    const raceId = raceIds[Math.floor(Math.random() * raceIds.length)];
-    // Mortal fighters cannot start with or learn God-only forms like Divine SSJ
-    const eligibleForms = getFormsForRace(raceId).filter((f) => !f.requiresGodhood);
-    const maxStartIdx = Math.min(2, eligibleForms.length - 1);
-    const chosenForm =
-      eligibleForms[Math.floor(Math.random() * (maxStartIdx + 1))] ?? eligibleForms[0];
-    const currentAge = 16 + Math.floor(Math.random() * 58); // 16..73
-    const baseAge = currentAge - yearsPassed;
-    const maxAge =
-      raceId === 'namekian' || raceId === 'frieza'
-        ? 135
-        : raceId === 'saiyan' || raceId === 'half_saiyan'
-        ? 96
-        : 86;
-
-    const basePowerLevel = Math.round(2_000 * Math.pow(10, Math.random() * 3.8));
-    const powerLevel = Math.round(basePowerLevel * Math.min(500_000_000, chosenForm.multiplier));
-    const parts = fullName.split(' ');
-    const avatarInitials = `${parts[0]?.[0] ?? 'U'}${parts[1]?.[0] ?? 'F'}`.toUpperCase();
-
-    list.push({
-      id: `uni_rand_${i + 1}_${Math.floor(Math.random() * 100000)}`,
-      name: fullName,
-      raceId,
-      title: RANDOM_UNIVERSE_TITLES[Math.floor(Math.random() * RANDOM_UNIVERSE_TITLES.length)],
-      formName: chosenForm.shortName,
-      formId: chosenForm.id,
-      basePowerLevel,
-      trainingSessions: 0,
-      origin: UNIVERSE_ORIGINS[Math.floor(Math.random() * UNIVERSE_ORIGINS.length)],
-      signatureMove: RANDOM_MOVES[Math.floor(Math.random() * RANDOM_MOVES.length)],
-      powerLevel,
-      baseAge,
-      maxAge,
-      accentColor: RANDOM_COLORS[i % RANDOM_COLORS.length],
-      avatarInitials,
-    });
-  }
-
-  return list.sort((a, b) => b.powerLevel - a.powerLevel);
-}
-
-export function advanceOtherFightersTraining(
-  player: PlayerProgress,
-  intensity = 1
-): {
-  randomUniverseFighters: RandomUniverseFighter[];
-  sagaFighterTraining: Record<string, NpcFighterTrainingState>;
-  announcements: string[];
-} {
-  const worldYear = player.worldYear ?? 750;
-  const announcements: string[] = [];
-
-  // 1. Advance living Random Universe Fighters and unlock their race transformations
-  const currentRandom = [...(player.randomUniverseFighters ?? [])];
-  const livingRandomIndices = currentRandom
-    .map((rf, idx) => ({ rf, idx }))
-    .filter(({ rf }) => {
-      const currAge = getFighterCurrentAge(rf, worldYear);
-      return currAge === null || currAge < rf.maxAge;
-    })
-    .map(({ idx }) => idx);
-
-  const randomPickCount = Math.min(livingRandomIndices.length, 2 + (intensity > 1 ? 1 : 0));
-  const pickedRandomIndices = shuffleCopy(livingRandomIndices).slice(0, randomPickCount);
-  const pickedRandomSet = new Set(pickedRandomIndices);
-
-  const nextRandomFighters = currentRandom.map((rf, idx) => {
-    if (!pickedRandomSet.has(idx)) return rf;
-    const eligibleForms = getFormsForRace(rf.raceId).filter((f) => !f.requiresGodhood);
-    const currIdx = Math.max(
-      0,
-      eligibleForms.findIndex(
-        (f) => f.id === rf.formId || f.shortName === rf.formName || f.name === rf.formName
-      )
-    );
-    const currForm = eligibleForms[currIdx] ?? eligibleForms[0];
-    const prevBase =
-      typeof rf.basePowerLevel === 'number' && rf.basePowerLevel > 0
-        ? rf.basePowerLevel
-        : Math.max(1500, Math.round(rf.powerLevel / Math.max(1, currForm.multiplier)));
-    const nextSessions = (rf.trainingSessions ?? 0) + intensity;
-    const growthMult = Math.pow(1.22 + Math.random() * 0.14, intensity);
-    const nextBase = Math.min(50_000_000_000, Math.round(prevBase * growthMult));
-
-    let nextIdx = currIdx;
-    if (currIdx + 1 < eligibleForms.length && nextSessions >= (currIdx + 1) * 2) {
-      nextIdx = currIdx + 1;
-    }
-    const nextForm = eligibleForms[nextIdx] ?? currForm;
-    const unlockedNewForm = nextIdx > currIdx;
-    if (unlockedNewForm) {
-      announcements.push(
-        `${rf.name} trained and unlocked ${nextForm.name} (${formatFormMultiplier(nextForm.multiplier)})!`
-      );
-    }
-
-    return {
-      ...rf,
-      basePowerLevel: nextBase,
-      formId: nextForm.id,
-      formName: nextForm.shortName,
-      trainingSessions: nextSessions,
-      recentAwakening: unlockedNewForm ? nextForm.shortName : rf.recentAwakening,
-      powerLevel: Math.round(nextBase * Math.min(500_000_000, nextForm.multiplier)),
-    };
-  });
-
-  // 2. Advance living Z Fighters & Saga Fighters along their transformation ladders
-  const nextSagaTraining: Record<string, NpcFighterTrainingState> = {
-    ...(player.sagaFighterTraining ?? {}),
-  };
-  const allCanonFighters = [...Z_FIGHTERS, ...SAGA_BOSSES].filter(
-    (b) => Boolean(FIGHTER_TRANSFORMATION_LADDERS[b.id]) && !isSagaFighterInAfterlife(b, worldYear)
-  );
-  const canonPickCount = Math.min(allCanonFighters.length, 2);
-  const pickedCanon = shuffleCopy(allCanonFighters).slice(0, canonPickCount);
-
-  for (const fighter of pickedCanon) {
-    const ladder = FIGHTER_TRANSFORMATION_LADDERS[fighter.id];
-    if (!ladder || ladder.length === 0) continue;
-    const prevState = nextSagaTraining[fighter.id] ?? { trainingLevel: 0, formIndex: 0 };
-    const nextLevel = prevState.trainingLevel + intensity;
-    let nextFormIdx = prevState.formIndex;
-    while (
-      nextFormIdx + 1 < ladder.length &&
-      nextLevel >= ladder[nextFormIdx + 1].requiredTraining
-    ) {
-      nextFormIdx += 1;
-      announcements.push(
-        `${fighter.name} trained and achieved ${ladder[nextFormIdx].formName}!`
-      );
-    }
-    nextSagaTraining[fighter.id] = {
-      trainingLevel: nextLevel,
-      formIndex: nextFormIdx,
-    };
-  }
-
-  return {
-    randomUniverseFighters: nextRandomFighters.sort((a, b) => b.powerLevel - a.powerLevel),
-    sagaFighterTraining: nextSagaTraining,
-    announcements,
-  };
-}
-
-export interface UniverseRankingEntry {
-  id: string;
-  name: string;
-  subtitle: string;
-  formName: string;
-  powerLevel: number;
-  ageText: string;
-  currentAge: number | null;
-  category: 'COSMIC' | 'SAGA' | 'RANDOM' | 'RETIRED' | 'PLAYER';
-  inAfterlife: boolean;
-  isRetired: boolean;
-  isPlayer: boolean;
-  accentColor: string;
-  avatarInitials: string;
-  rank: number;
-}
-
-export function getStrongestUniverseRoster(player: PlayerProgress): UniverseRankingEntry[] {
-  const worldYear = player.worldYear ?? 750;
-  const playerPL = getEffectivePowerLevel(player);
-  const playerAge = getPlayerAge(player);
-  const playerForm = getFormById(player.activeFormId, player.raceId, player.kaiokenMultiplier);
-  const playerRace = getRaceById(player.raceId);
-
-  const zenoInAfterlife = Boolean(
-    player.zenoAfterlifeEndsAt && player.zenoAfterlifeEndsAt > Date.now()
-  );
-  const zenoSecsLeft = zenoInAfterlife
-    ? Math.max(0, Math.ceil((player.zenoAfterlifeEndsAt! - Date.now()) / 1000))
-    : 0;
-
-  const cosmicTitans: Array<Omit<UniverseRankingEntry, 'rank'>> = [
-    {
-      id: 'cosmic_zeno',
-      name: player.isGrandZeno ? 'Previous Zeno' : 'Grand Zeno',
-      subtitle: player.isGrandZeno
-        ? zenoInAfterlife
-          ? 'Former Omni-King · Banished to Afterlife (2h)'
-          : 'Former Omni-King · Ready to Challenge for Throne'
-        : 'Omni-King of All 12 Universes',
-      formName: 'Omni-Erasure',
-      powerLevel: 9_000_000_000_000_000,
-      ageText: zenoInAfterlife ? `Afterlife (${formatDurationClock(zenoSecsLeft)})` : 'Timeless',
-      currentAge: null,
-      category: 'COSMIC',
-      inAfterlife: zenoInAfterlife,
-      isRetired: false,
-      isPlayer: false,
-      accentColor: '#A855F7',
-      avatarInitials: 'GZ',
-    },
-    {
-      id: 'cosmic_grand_priest',
-      name: player.isGrandPriest ? 'Former Grand Priest' : 'Grand Priest',
-      subtitle: player.isGrandPriest
-        ? 'Dethroned Father of Angels · Seeking Rematch'
-        : 'Father of Angels · Omni-Palace',
-      formName: 'Supreme Angelic Instinct',
-      powerLevel: 950_000_000_000_000,
-      ageText: 'Eons',
-      currentAge: null,
-      category: 'COSMIC',
-      inAfterlife: false,
-      isRetired: false,
-      isPlayer: false,
-      accentColor: '#38BDF8',
-      avatarInitials: 'GP',
-    },
-    {
-      id: 'cosmic_whis',
-      name: 'Whis',
-      subtitle: 'Universe 7 Angel Attendant',
-      formName: 'Angel Mastery',
-      powerLevel: 950_000_000_000,
-      ageText: 'Eons',
-      currentAge: null,
-      category: 'COSMIC',
-      inAfterlife: false,
-      isRetired: false,
-      isPlayer: false,
-      accentColor: '#22D3EE',
-      avatarInitials: 'WH',
-    },
-    {
-      id: 'cosmic_beerus',
-      name: 'Beerus',
-      subtitle: 'Universe 7 God of Destruction',
-      formName: 'Hakai Destruction',
-      powerLevel: 750_000_000_000,
-      ageText: '200M+ yrs',
-      currentAge: null,
-      category: 'COSMIC',
-      inAfterlife: false,
-      isRetired: false,
-      isPlayer: false,
-      accentColor: '#C084FC',
-      avatarInitials: 'BR',
-    },
-    {
-      id: 'cosmic_broly',
-      name: 'Broly',
-      subtitle: 'Legendary Saiyan · Planet Vampa',
-      formName: 'Full Power Super Saiyan',
-      powerLevel: 120_000_000_000,
-      ageText: `${32 + Math.max(0, worldYear - 750)} yrs`,
-      currentAge: 32 + Math.max(0, worldYear - 750),
-      category: 'COSMIC',
-      inAfterlife: false,
-      isRetired: false,
-      isPlayer: false,
-      accentColor: '#10B981',
-      avatarInitials: 'BL',
-    },
-  ];
-
-  const sagaEntries: Array<Omit<UniverseRankingEntry, 'rank'>> = [...SAGA_BOSSES, ...Z_FIGHTERS]
-    .filter((b) => b.id !== 'grand_zeno' && b.id !== 'grand_priest')
-    .map((b) => {
-      const scaled = getScaledSagaBoss(b, worldYear, player.sagaFighterTraining);
-      const inAfterlife = isSagaFighterInAfterlife(b, worldYear);
-      const currAge = getFighterCurrentAge(b, worldYear);
-      const trainTag =
-        (scaled.trainingLevel ?? 0) > 0 ? ` · Trained Lv.${scaled.trainingLevel}` : '';
-      return {
-        id: `saga_${b.id}`,
-        name: b.name,
-        subtitle: `${b.saga}${trainTag}`,
-        formName: scaled.activeFormName ?? b.signatureMove,
-        powerLevel: scaled.powerLevel,
-        ageText: getFighterAgeText(b, worldYear),
-        currentAge: currAge,
-        category: 'SAGA',
-        inAfterlife,
-        isRetired: false,
-        isPlayer: false,
-        accentColor: b.accentColor,
-        avatarInitials: b.avatarInitials,
-      };
-    });
-
-  const randomEntries: Array<Omit<UniverseRankingEntry, 'rank'>> = (
-    player.randomUniverseFighters ?? []
-  ).map((rf) => {
-    const currAge = getFighterCurrentAge(rf, worldYear);
-    const inAfterlife = currAge !== null && currAge >= rf.maxAge;
-    const race = getRaceById(rf.raceId);
-    const trainLabel =
-      (rf.trainingSessions ?? 0) > 0 ? ` · Trained Lv.${rf.trainingSessions}` : '';
-    return {
-      id: rf.id,
-      name: rf.name,
-      subtitle: `${race.shortName} · ${rf.origin}${trainLabel}`,
-      formName: rf.formName,
-      powerLevel: rf.powerLevel,
-      ageText: inAfterlife ? `Afterlife (Died Age ${rf.maxAge})` : `${currAge ?? rf.baseAge} yrs`,
-      currentAge: currAge,
-      category: 'RANDOM',
-      inAfterlife,
-      isRetired: false,
-      isPlayer: false,
-      accentColor: rf.accentColor,
-      avatarInitials: rf.avatarInitials,
-    };
-  });
-
-  const retiredEntries: Array<Omit<UniverseRankingEntry, 'rank'>> = (
-    player.retiredWarriors ?? []
-  ).map((rw) => {
-    const race = getRaceById(rw.raceId);
-    return {
-      id: rw.id,
-      name: rw.warriorName,
-      subtitle: `Retired Legend · ${race.shortName} · Age ${rw.retiredAtAge} (Year ${rw.retiredAtWorldYear})`,
-      formName: rw.peakFormName,
-      powerLevel: rw.effectivePowerLevel,
-      ageText: `Retired at ${rw.retiredAtAge} yrs`,
-      currentAge: rw.retiredAtAge,
-      category: 'RETIRED',
-      inAfterlife: false,
-      isRetired: true,
-      isPlayer: false,
-      accentColor: '#F59E0B',
-      avatarInitials: rw.warriorName.slice(0, 2).toUpperCase(),
-    };
-  });
-
-  const cosmicTitle = getCosmicThroneTitle(player);
-  const playerEntry: Omit<UniverseRankingEntry, 'rank'> = {
-    id: 'active_player',
-    name: player.warriorName,
-    subtitle: `${playerRace.shortName}${cosmicTitle ? ` · ${cosmicTitle}` : ''}${player.isDead ? ' · In Afterlife' : ''}`,
-    formName: playerForm.name,
-    powerLevel: playerPL,
-    ageText: `${playerAge} yrs`,
-    currentAge: playerAge,
-    category: 'PLAYER',
-    inAfterlife: Boolean(player.isDead),
-    isRetired: false,
-    isPlayer: true,
-    accentColor: player.isGrandZeno ? '#C084FC' : player.isGrandPriest ? '#38BDF8' : '#FBBF24',
-    avatarInitials: player.warriorName.slice(0, 2).toUpperCase(),
-  };
-
-  const combined = [...cosmicTitans, ...sagaEntries, ...randomEntries, ...retiredEntries, playerEntry].sort(
-    (a, b) => b.powerLevel - a.powerLevel
-  );
-
-  return combined.map((entry, idx) => ({
-    ...entry,
-    rank: idx + 1,
-  }));
-}
-
-export function getScaledSagaBoss(
-  boss: SagaBoss,
-  worldYear: number,
-  sagaFighterTraining?: Record<string, NpcFighterTrainingState>
-): SagaBoss {
-  if (
-    boss.isUndefeatable ||
-    boss.id === 'grand_priest' ||
-    boss.id === 'grand_zeno'
-  ) {
-    return boss;
-  }
-
-  const yearsPassed = Math.max(0, worldYear - 750);
-  const ladder = FIGHTER_TRANSFORMATION_LADDERS[boss.id];
-  const trainState = sagaFighterTraining?.[boss.id];
-  const formIndex = ladder
-    ? Math.min(ladder.length - 1, Math.max(0, trainState?.formIndex ?? 0))
-    : 0;
-  const formStep = ladder?.[formIndex];
-
-  // Bounded logarithmic progression keeps later world years rewarding without overflowing to Infinity
-  const logFactor = yearsPassed > 0 ? Math.log1p(yearsPassed / 12) : 0;
-  const tierFactor = 1 + boss.difficultyTier * 0.035;
-  const plMultiplier = Math.min(3.5, 1 + logFactor * 0.45 * tierFactor) * (formStep?.plMult ?? 1);
-  const hpMultiplier = Math.min(2.6, 1 + logFactor * 0.32 * tierFactor) * (formStep?.hpMult ?? 1);
-  const atkMultiplier = Math.min(2.1, 1 + logFactor * 0.22 * tierFactor) * (formStep?.atkMult ?? 1);
-
-  return {
-    ...boss,
-    powerLevel: Math.round(boss.powerLevel * plMultiplier),
-    maxHp: Math.round(boss.maxHp * hpMultiplier),
-    attackPower: Math.round(boss.attackPower * atkMultiplier),
-    activeFormName: formStep?.formName,
-    trainingLevel: trainState?.trainingLevel ?? 0,
   };
 }
 

@@ -159,7 +159,7 @@ export const VolumeSettingsModal: React.FC<VolumeSettingsModalProps> = ({
               </div>
             </div>
             <p className="text-xs text-slate-400">
-              Drill strikes, Ki blasts, UI clicks, and victory cues.
+              Drill strikes, Saga Battles, Tournaments, Ki blasts, and Dragon summons.
             </p>
             <input
               id="vol-training"
@@ -198,7 +198,7 @@ export const VolumeSettingsModal: React.FC<VolumeSettingsModalProps> = ({
               </div>
             </div>
             <p className="text-xs text-slate-400">
-              Saiyan awakenings, aura surges, and Shenron summons.
+              Saiyan awakenings, aura surges, and form breakthroughs.
             </p>
             <input
               id="vol-transform"

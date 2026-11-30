@@ -1,10 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Award, Dumbbell, Flame, Globe2, HeartPulse, History, Pause, Play, ShieldCheck, Sparkles, Target, Zap } from 'lucide-react';
+import { Award, Compass, Dumbbell, Flame, HeartPulse, History, Pause, Play, ShieldCheck, Sparkles, Swords, Target, Zap } from 'lucide-react';
 import {
   AutoTrainFocus,
-  DEFAULT_UNLOCKED_KAI_PLANETS,
   GRAVITY_TIERS,
-  KAI_PLANETS,
   MAX_TRAINING_ACTIVITY_LOG,
   TRAINING_GEAR,
   WEIGHT_MILESTONES_LBS,
@@ -20,15 +18,11 @@ import {
 import { getActiveGalaxyPlanet } from '../data/galaxyPlanets';
 import {
   ActiveTab,
-  KaiPlanetId,
   PlayerProgress,
   TrainingActivityCategory,
   TrainingActivityEntry,
 } from '../types/game';
 import { soundEngine } from '../utils/sound';
-import { GlobalLeaderboard } from './GlobalLeaderboard';
-import { QuickRouteBar } from './QuickRouteBar';
-import { SparringPartnerView } from './SparringPartnerView';
 import { TrainingDashboard } from './TrainingDashboard';
 
 export interface DrillRewardPayload {
@@ -64,17 +58,10 @@ interface TrainingDojoProps {
   onSelectGravity: (gravityId: string) => void;
   onSetCustomGravity: (multiplier: number) => void;
   onBuyGravity: (gravityId: string) => void;
-  onSelectKaiPlanet: (planetId: KaiPlanetId) => void;
-  onUnlockKaiPlanet: (planetId: KaiPlanetId) => void;
   onBuyGear: (gearId: string) => void;
   onRestRecover: () => void;
   onUseSenzu: () => void;
   onBuySenzu: () => void;
-  onSparVictory: (rewardZeni: number, rewardPower: number) => void;
-  onRecordDamage?: (damage: number) => void;
-  onGoToOtherworldTraining?: () => void;
-  onOpenUniverseRankings?: () => void;
-  onOpenGalaxyMap?: () => void;
   onNavigateTab?: (tab: ActiveTab) => void;
 }
 
@@ -107,34 +94,24 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
   onSelectGravity,
   onSetCustomGravity,
   onBuyGravity,
-  onSelectKaiPlanet,
-  onUnlockKaiPlanet,
   onBuyGear,
   onRestRecover,
   onUseSenzu,
   onBuySenzu,
-  onSparVictory,
-  onRecordDamage,
-  onGoToOtherworldTraining,
-  onOpenUniverseRankings,
-  onOpenGalaxyMap,
   onNavigateTab,
 }) => {
   const race = getRaceById(player.raceId);
   const activeGravity = getEffectiveGravityConfig(player);
-  const activeKaiPlanet = getActiveKaiPlanet(player);
   const activeGalaxyPlanet = getActiveGalaxyPlanet(player);
+  const activeKaiPlanet = getActiveKaiPlanet(player);
   const saiyanTraining = getSaiyanTrainingModifiers(player);
   const saiyanGainMult = saiyanTraining.gainMultiplier;
-  const unlockedKaiPlanets = player.unlockedKaiPlanetIds ?? DEFAULT_UNLOCKED_KAI_PLANETS;
   const majinStaminaFactor = player.raceId === 'majin' ? 0.85 : 1;
   const effectiveStaminaCost = Math.max(
     1,
     Math.round(
       activeGravity.staminaCost *
         majinStaminaFactor *
-        activeKaiPlanet.staminaCostMultiplier *
-        activeGalaxyPlanet.staminaCostMultiplier *
         saiyanTraining.staminaCostMultiplier
     )
   );
@@ -291,7 +268,6 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
               activeGravity.gainBoost *
               gearMultiplier *
               formBoost *
-              activeKaiPlanet.powerMultiplier *
               saiyanGainMult
           )
         );
@@ -300,21 +276,20 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
           Math.round(
             (2 + hits * 0.45) *
               Math.sqrt(activeGravity.multiplier) *
-              activeKaiPlanet.kiMultiplier *
               saiyanGainMult
           )
         );
         const zeniGain = Math.round(
-          75 * Math.sqrt(activeGravity.gainBoost) * (1 + hits * 0.06) * activeKaiPlanet.zeniMultiplier
+          75 * Math.sqrt(activeGravity.gainBoost) * (1 + hits * 0.06)
         );
-        const summary = `Ki Mastery Rhythm Complete (${hits} hits · ${activeKaiPlanet.name}): +${formatPowerNumber(powerGain)} Power Level · +${kiGain} Ki Control · +${zeniGain} Zeni`;
+        const summary = `Ki Mastery Rhythm Complete (${hits} hits): +${formatPowerNumber(powerGain)} Power Level · +${kiGain} Ki Control · +${zeniGain} Zeni`;
         setLastSummary(summary);
         onCompleteDrill({
           powerGain,
-          strengthGain: Math.max(1, Math.round(1 * activeKaiPlanet.strengthMultiplier * saiyanGainMult)),
+          strengthGain: Math.max(1, Math.round(1 * saiyanGainMult)),
           kiGain,
-          speedGain: Math.max(1, Math.round(1 * activeKaiPlanet.speedMultiplier * saiyanGainMult)),
-          enduranceGain: Math.max(1, Math.round(1 * activeKaiPlanet.enduranceMultiplier * saiyanGainMult)),
+          speedGain: Math.max(1, Math.round(1 * saiyanGainMult)),
+          enduranceGain: Math.max(1, Math.round(1 * saiyanGainMult)),
           zeniGain,
           zenkaiGain: 8,
           staminaCost: effectiveStaminaCost,
@@ -351,7 +326,6 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
             gearMultiplier *
             qualityMultiplier *
             formBoost *
-            activeKaiPlanet.powerMultiplier *
             saiyanGainMult
         )
       );
@@ -359,7 +333,6 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
     },
     [
       activeGravity.gainBoost,
-      activeKaiPlanet.powerMultiplier,
       gearMultiplier,
       player.activeFormId,
       race.baseFormId,
@@ -436,21 +409,20 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
         Math.round(
           (1.5 + nextHits * 0.45) *
             Math.sqrt(activeGravity.multiplier) *
-            activeKaiPlanet.strengthMultiplier *
             saiyanGainMult
         )
       );
       const zeniGain = Math.round(
-        55 * Math.sqrt(activeGravity.gainBoost) * (1 + nextHits * 0.08) * activeKaiPlanet.zeniMultiplier
+        55 * Math.sqrt(activeGravity.gainBoost) * (1 + nextHits * 0.08)
       );
-      const summary = `Gravity Spar Complete (${activeKaiPlanet.name}): +${formatPowerNumber(powerGain)} Power Level · +${strengthGain} Strength · +${zeniGain} Zeni`;
+      const summary = `Gravity Spar Complete: +${formatPowerNumber(powerGain)} Power Level · +${strengthGain} Strength · +${zeniGain} Zeni`;
       setLastSummary(summary);
       onCompleteDrill({
         powerGain,
         strengthGain,
-        kiGain: Math.max(1, Math.round(1 * activeKaiPlanet.kiMultiplier * saiyanGainMult)),
-        speedGain: Math.max(1, Math.round(1 * activeKaiPlanet.speedMultiplier * saiyanGainMult)),
-        enduranceGain: Math.max(1, Math.round(1 * activeKaiPlanet.enduranceMultiplier * saiyanGainMult)),
+        kiGain: Math.max(1, Math.round(1 * saiyanGainMult)),
+        speedGain: Math.max(1, Math.round(1 * saiyanGainMult)),
+        enduranceGain: Math.max(1, Math.round(1 * saiyanGainMult)),
         zeniGain,
         zenkaiGain: 6 + (isCrit ? 3 : 0),
         staminaCost: effectiveStaminaCost,
@@ -460,7 +432,6 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
   }, [
     activeGravity.gainBoost,
     activeGravity.multiplier,
-    activeKaiPlanet,
     computeBaseYield,
     cursorPos,
     drillRunning,
@@ -554,21 +525,20 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
         Math.round(
           (1.5 + nextScore * 0.45) *
             Math.sqrt(activeGravity.multiplier) *
-            activeKaiPlanet.kiMultiplier *
             saiyanGainMult
         )
       );
       const zeniGain = Math.round(
-        60 * Math.sqrt(activeGravity.gainBoost) * (1 + nextScore * 0.06) * activeKaiPlanet.zeniMultiplier
+        60 * Math.sqrt(activeGravity.gainBoost) * (1 + nextScore * 0.06)
       );
-      const summary = `Ki Surge Complete (${activeKaiPlanet.name}): +${formatPowerNumber(powerGain)} Power Level · +${kiGain} Ki Control · +${zeniGain} Zeni`;
+      const summary = `Ki Surge Complete: +${formatPowerNumber(powerGain)} Power Level · +${kiGain} Ki Control · +${zeniGain} Zeni`;
       setLastSummary(summary);
       onCompleteDrill({
         powerGain,
-        strengthGain: Math.max(1, Math.round(1 * activeKaiPlanet.strengthMultiplier * saiyanGainMult)),
+        strengthGain: Math.max(1, Math.round(1 * saiyanGainMult)),
         kiGain,
-        speedGain: Math.max(1, Math.round(1 * activeKaiPlanet.speedMultiplier * saiyanGainMult)),
-        enduranceGain: Math.max(1, Math.round(1 * activeKaiPlanet.enduranceMultiplier * saiyanGainMult)),
+        speedGain: Math.max(1, Math.round(1 * saiyanGainMult)),
+        enduranceGain: Math.max(1, Math.round(1 * saiyanGainMult)),
         zeniGain,
         zenkaiGain: 7,
         staminaCost: effectiveStaminaCost,
@@ -614,21 +584,20 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
           Math.round(
             (1 + hits * 0.35) *
               Math.sqrt(activeGravity.multiplier) *
-              activeKaiPlanet.speedMultiplier *
               saiyanGainMult
           )
         );
         const zeniGain = Math.round(
-          70 * Math.sqrt(activeGravity.gainBoost) * (1 + hits * 0.08) * activeKaiPlanet.zeniMultiplier
+          70 * Math.sqrt(activeGravity.gainBoost) * (1 + hits * 0.08)
         );
-        const summary = `Shadow Spar Complete (${hits} orbs · ${activeKaiPlanet.name}): +${formatPowerNumber(powerGain)} Power Level · +${speedGain} Speed · +${zeniGain} Zeni`;
+        const summary = `Shadow Spar Complete (${hits} orbs): +${formatPowerNumber(powerGain)} Power Level · +${speedGain} Speed · +${zeniGain} Zeni`;
         setLastSummary(summary);
         onCompleteDrill({
           powerGain,
-          strengthGain: Math.max(1, Math.round(1 * activeKaiPlanet.strengthMultiplier * saiyanGainMult)),
-          kiGain: Math.max(1, Math.round(1 * activeKaiPlanet.kiMultiplier * saiyanGainMult)),
+          strengthGain: Math.max(1, Math.round(1 * saiyanGainMult)),
+          kiGain: Math.max(1, Math.round(1 * saiyanGainMult)),
           speedGain,
-          enduranceGain: Math.max(1, Math.round(1 * activeKaiPlanet.enduranceMultiplier * saiyanGainMult)),
+          enduranceGain: Math.max(1, Math.round(1 * saiyanGainMult)),
           zeniGain,
           zenkaiGain: 7,
           staminaCost: effectiveStaminaCost,
@@ -725,7 +694,6 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
               activeGravity.gainBoost *
               gearMultiplier *
               formBoost *
-              activeKaiPlanet.powerMultiplier *
               saiyanGainMult
           )
         );
@@ -734,7 +702,6 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
           Math.round(
             (2 + Math.log10(selectedWeightLbs) * 2.8) *
               Math.sqrt(activeGravity.multiplier) *
-              activeKaiPlanet.strengthMultiplier *
               saiyanGainMult
           )
         );
@@ -743,14 +710,13 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
           Math.round(
             (1.5 + Math.log10(selectedWeightLbs) * 1.9) *
               Math.sqrt(activeGravity.multiplier) *
-              activeKaiPlanet.enduranceMultiplier *
               saiyanGainMult
           )
         );
         const zeniGain = Math.round(
-          (55 + weightScale * 15) * Math.sqrt(activeGravity.gainBoost) * activeKaiPlanet.zeniMultiplier
+          (55 + weightScale * 15) * Math.sqrt(activeGravity.gainBoost)
         );
-        const summary = `Lifted ${selectedWeightLbs.toLocaleString()} lbs (8 reps · ${activeKaiPlanet.name}): +${formatPowerNumber(
+        const summary = `Lifted ${selectedWeightLbs.toLocaleString()} lbs (8 reps): +${formatPowerNumber(
           powerGain
         )} Power Level · +${strengthGain} Strength · +${enduranceGain} Endurance`;
         setLastSummary(summary);
@@ -759,7 +725,7 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
           powerGain,
           strengthGain,
           kiGain: 0,
-          speedGain: Math.max(1, Math.round(1 * activeKaiPlanet.speedMultiplier * saiyanGainMult)),
+          speedGain: Math.max(1, Math.round(1 * saiyanGainMult)),
           enduranceGain,
           zeniGain,
           zenkaiGain: weightLoadRatio >= 0.85 ? 10 : 6,
@@ -782,7 +748,6 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
   }, [
     activeGravity.gainBoost,
     activeGravity.multiplier,
-    activeKaiPlanet,
     drillRunning,
     effectiveStaminaCost,
     gearMultiplier,
@@ -835,7 +800,6 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
               activeGravity.gainBoost *
               gearMultiplier *
               formBoost *
-              activeKaiPlanet.powerMultiplier *
               saiyanGainMult
           )
         );
@@ -844,21 +808,20 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
           Math.round(
             (1.5 + hits * 0.4) *
               Math.sqrt(activeGravity.multiplier) *
-              activeKaiPlanet.speedMultiplier *
               saiyanGainMult
           )
         );
         const zeniGain = Math.round(
-          68 * Math.sqrt(activeGravity.gainBoost) * (1 + hits * 0.06) * activeKaiPlanet.zeniMultiplier
+          68 * Math.sqrt(activeGravity.gainBoost) * (1 + hits * 0.06)
         );
-        const summary = `Speed Training Complete (${hits} afterimages · ${activeKaiPlanet.name}): +${formatPowerNumber(powerGain)} Power Level · +${speedGain} Speed · +${zeniGain} Zeni`;
+        const summary = `Speed Training Complete (${hits} afterimages): +${formatPowerNumber(powerGain)} Power Level · +${speedGain} Speed · +${zeniGain} Zeni`;
         setLastSummary(summary);
         onCompleteDrill({
           powerGain,
-          strengthGain: Math.max(1, Math.round(1 * activeKaiPlanet.strengthMultiplier * saiyanGainMult)),
-          kiGain: Math.max(1, Math.round(1 * activeKaiPlanet.kiMultiplier * saiyanGainMult)),
+          strengthGain: Math.max(1, Math.round(1 * saiyanGainMult)),
+          kiGain: Math.max(1, Math.round(1 * saiyanGainMult)),
           speedGain,
-          enduranceGain: Math.max(1, Math.round(1 * activeKaiPlanet.enduranceMultiplier * saiyanGainMult)),
+          enduranceGain: Math.max(1, Math.round(1 * saiyanGainMult)),
           zeniGain,
           zenkaiGain: 7,
           staminaCost: effectiveStaminaCost,
@@ -909,27 +872,26 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
             gearMultiplier *
             formBoost *
             0.032 *
-            activeKaiPlanet.powerMultiplier *
             saiyanGainMult
         )
       );
       const strengthGain = Math.max(
         1,
-        Math.round(5 * Math.sqrt(activeGravity.multiplier) * activeKaiPlanet.strengthMultiplier * saiyanGainMult)
+        Math.round(5 * Math.sqrt(activeGravity.multiplier) * saiyanGainMult)
       );
       const enduranceGain = Math.max(
         1,
-        Math.round(8 * Math.sqrt(activeGravity.multiplier) * activeKaiPlanet.enduranceMultiplier * saiyanGainMult)
+        Math.round(8 * Math.sqrt(activeGravity.multiplier) * saiyanGainMult)
       );
-      const zeniGain = Math.round(95 * Math.sqrt(activeGravity.gainBoost) * activeKaiPlanet.zeniMultiplier);
-      const summary = `Completed 100 Pushups (${activeKaiPlanet.name}): +${formatPowerNumber(powerGain)} Power Level · +${strengthGain} Strength · +${enduranceGain} Endurance`;
+      const zeniGain = Math.round(95 * Math.sqrt(activeGravity.gainBoost));
+      const summary = `Completed 100 Pushups: +${formatPowerNumber(powerGain)} Power Level · +${strengthGain} Strength · +${enduranceGain} Endurance`;
       setLastSummary(summary);
       setBodyweightFeedback('100 Pushups set complete! Grueling upper-body conditioning.');
       onCompleteDrill({
         powerGain,
         strengthGain,
         kiGain: 0,
-        speedGain: Math.max(1, Math.round(1 * activeKaiPlanet.speedMultiplier * saiyanGainMult)),
+        speedGain: Math.max(1, Math.round(1 * saiyanGainMult)),
         enduranceGain,
         zeniGain,
         zenkaiGain: 8,
@@ -941,7 +903,6 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
   }, [
     activeGravity.gainBoost,
     activeGravity.multiplier,
-    activeKaiPlanet,
     drillRunning,
     effectiveStaminaCost,
     gearMultiplier,
@@ -983,27 +944,26 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
             gearMultiplier *
             formBoost *
             0.032 *
-            activeKaiPlanet.powerMultiplier *
             saiyanGainMult
         )
       );
       const kiGain = Math.max(
         1,
-        Math.round(5 * Math.sqrt(activeGravity.multiplier) * activeKaiPlanet.kiMultiplier * saiyanGainMult)
+        Math.round(5 * Math.sqrt(activeGravity.multiplier) * saiyanGainMult)
       );
       const enduranceGain = Math.max(
         1,
-        Math.round(8 * Math.sqrt(activeGravity.multiplier) * activeKaiPlanet.enduranceMultiplier * saiyanGainMult)
+        Math.round(8 * Math.sqrt(activeGravity.multiplier) * saiyanGainMult)
       );
-      const zeniGain = Math.round(95 * Math.sqrt(activeGravity.gainBoost) * activeKaiPlanet.zeniMultiplier);
-      const summary = `Completed 100 Situps (${activeKaiPlanet.name}): +${formatPowerNumber(powerGain)} Power Level · +${kiGain} Ki Control · +${enduranceGain} Endurance`;
+      const zeniGain = Math.round(95 * Math.sqrt(activeGravity.gainBoost));
+      const summary = `Completed 100 Situps: +${formatPowerNumber(powerGain)} Power Level · +${kiGain} Ki Control · +${enduranceGain} Endurance`;
       setLastSummary(summary);
       setBodyweightFeedback(`100 Situps set complete! Iron-clad ${race.shortName} core forged.`);
       onCompleteDrill({
         powerGain,
-        strengthGain: Math.max(1, Math.round(1 * activeKaiPlanet.strengthMultiplier * saiyanGainMult)),
+        strengthGain: Math.max(1, Math.round(1 * saiyanGainMult)),
         kiGain,
-        speedGain: Math.max(1, Math.round(1 * activeKaiPlanet.speedMultiplier * saiyanGainMult)),
+        speedGain: Math.max(1, Math.round(1 * saiyanGainMult)),
         enduranceGain,
         zeniGain,
         zenkaiGain: 8,
@@ -1015,7 +975,6 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
   }, [
     activeGravity.gainBoost,
     activeGravity.multiplier,
-    activeKaiPlanet,
     drillRunning,
     effectiveStaminaCost,
     gearMultiplier,
@@ -1056,11 +1015,10 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
             <span className="text-xs font-semibold text-slate-400 mr-1">Jump inside Dojo:</span>
             {[
               { id: 'dojo-drills', label: 'Drills & Auto-Train' },
-              { id: 'dojo-dashboard', label: '30-Year Charts' },
-              { id: 'dojo-kai-realms', label: 'Kai Realms' },
+              { id: 'dojo-dashboard', label: 'Power Trends' },
+              { id: 'dojo-activity', label: 'Activity Log' },
               { id: 'dojo-gravity', label: 'Gravity (1x–500x)' },
               { id: 'dojo-gear', label: 'Capsule Gear' },
-              { id: 'dojo-sparring', label: 'Sparring & Rankings' },
             ].map((anchor) => (
               <button
                 key={anchor.id}
@@ -1072,22 +1030,62 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
               </button>
             ))}
           </div>
-        </div>
 
-        {onNavigateTab && (
-          <QuickRouteBar
-            title="Apply Your Training In:"
-            onNavigate={onNavigateTab}
-            routes={[
-              { tab: 'FORMS', label: 'Transformations' },
-              { tab: 'BATTLES', label: 'Saga Battles' },
-              { tab: 'TOURNAMENT', label: 'Tournaments' },
-              { tab: 'DRAGON_BALLS', label: 'Dragon Balls' },
-              { tab: 'MISSIONS', label: 'Daily Missions' },
-              { tab: 'ACHIEVEMENTS', label: 'Achievements' },
-            ]}
-          />
-        )}
+          {onNavigateTab && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  onNavigateTab('FORMS');
+                }}
+                className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1 text-xs font-semibold text-amber-200 hover:bg-amber-500/20 transition-colors whitespace-nowrap shrink-0"
+              >
+                Transformations
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  onNavigateTab('RACES');
+                }}
+                className="rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-xs font-semibold text-slate-200 hover:border-amber-400/60 hover:text-white transition-colors whitespace-nowrap shrink-0"
+              >
+                Races &amp; Age
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  onNavigateTab('BATTLES');
+                }}
+                className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-2.5 py-1 text-xs font-semibold text-rose-200 hover:bg-rose-500/20 transition-colors whitespace-nowrap shrink-0"
+              >
+                Saga Battles
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  onNavigateTab('PLANETS');
+                }}
+                className="rounded-lg border border-sky-500/40 bg-sky-500/10 px-2.5 py-1 text-xs font-semibold text-sky-200 hover:bg-sky-500/20 transition-colors whitespace-nowrap shrink-0"
+              >
+                Galaxy Map
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  onNavigateTab('DRAGON_BALLS');
+                }}
+                className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/20 transition-colors whitespace-nowrap shrink-0"
+              >
+                Dragon Balls
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       <div id="dojo-dashboard" className="scroll-mt-24">
@@ -1102,47 +1100,26 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
               Gravity Chamber Training
             </h2>
             <p className="text-xs text-slate-400 mt-0.5">
-              <span className={`font-semibold ${activeGalaxyPlanet.accentText}`}>{activeGalaxyPlanet.name}</span>
-              <span aria-hidden="true"> · </span>
-              <span className={`font-semibold ${activeKaiPlanet.accentText}`}>{activeKaiPlanet.name}</span>
-              <span aria-hidden="true"> · </span>
               <span>{activeGravity.name}</span>
               <span aria-hidden="true"> · </span>
-              <span>
-                {activeGravity.gainBoost}x Gravity ({activeGalaxyPlanet.powerMultiplier}x Planet · {activeKaiPlanet.powerMultiplier}x Kai PL)
-              </span>
+              <span>{activeGravity.gainBoost}x Gravity Yield</span>
               <span aria-hidden="true"> · </span>
               <span>Cost: {effectiveStaminaCost} Stamina</span>
-              {onOpenGalaxyMap && (
-                <>
-                  <span aria-hidden="true"> · </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundEngine.playClick();
-                      onOpenGalaxyMap();
-                    }}
-                    className="font-semibold text-sky-300 hover:text-sky-200 underline underline-offset-2"
-                  >
-                    Switch Planet
-                  </button>
-                </>
-              )}
               <span aria-hidden="true"> · </span>
               <span>Max HP: <strong className="font-mono-tabular text-rose-300">{formatPowerNumber(computePlayerMaxHp(player))}</strong></span>
+              <span aria-hidden="true"> · </span>
+              <span className={activeGalaxyPlanet.accentText}>
+                {activeGalaxyPlanet.name} ({activeGalaxyPlanet.powerMultiplier}x)
+              </span>
+              <span aria-hidden="true"> · </span>
+              <span className={activeKaiPlanet.accentText}>
+                {activeKaiPlanet.name}
+              </span>
               {saiyanTraining.classMeta && (
                 <>
                   <span aria-hidden="true"> · </span>
                   <span className={`font-semibold ${saiyanTraining.classMeta.accentText}`}>
                     {saiyanTraining.classMeta.shortLabel}: {saiyanTraining.classMeta.trainingPaceLabel}
-                  </span>
-                </>
-              )}
-              {player.isDead && (
-                <>
-                  <span aria-hidden="true"> · </span>
-                  <span className="font-semibold text-amber-300">
-                    Other World (+25% Power · Auto-Training +{formatPowerNumber(player.afterlifeTraining?.powerLevelGained ?? 0)} PL)
                   </span>
                 </>
               )}
@@ -1212,7 +1189,7 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
               ? autoTrainingActive
                 ? 'Auto-Chamber Active · Auto-Meditates on low stamina'
                 : 'Auto-Chamber Paused'
-              : 'Interactive Drills · Higher focus rewards & Dragon Radar drops'}
+              : 'Interactive Drills · Higher focus rewards & Form Mastery XP'}
           </span>
         </div>
 
@@ -1227,7 +1204,6 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
               </div>
               <button
                 type="button"
-                disabled={player.isDead}
                 onClick={() => {
                   soundEngine.playClick();
                   onToggleAutoTraining();
@@ -1236,34 +1212,12 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
                   autoTrainingActive
                     ? 'border border-rose-500/50 bg-rose-500/20 text-rose-200 hover:bg-rose-500/30'
                     : 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
-                } disabled:opacity-45`}
+                }`}
               >
                 {autoTrainingActive ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-                {player.isDead
-                  ? 'King Kai Auto-Training Active'
-                  : autoTrainingActive
-                  ? 'Pause Auto Training'
-                  : 'Start Auto Training'}
+                {autoTrainingActive ? 'Pause Auto Training' : 'Start Auto Training'}
               </button>
             </div>
-
-            {player.isDead && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200">
-                <span>Your spirit is currently in the Afterlife—train directly with Grand, South, East &amp; West Kai to unlock Spirit Multipliers!</span>
-                {onGoToOtherworldTraining && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundEngine.playClick();
-                      onGoToOtherworldTraining();
-                    }}
-                    className="rounded-md bg-purple-500 px-3 py-1.5 text-xs font-bold text-white hover:bg-purple-400 whitespace-nowrap shrink-0"
-                  >
-                    Open Otherworld Training
-                  </button>
-                )}
-              </div>
-            )}
 
             <div className="space-y-2">
               <p className="text-xs font-semibold text-slate-300">Auto-Training Focus</p>
@@ -1655,7 +1609,7 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
                               : 'border-slate-700 bg-slate-800/80 text-slate-400 hover:border-slate-600'
                           }`}
                         >
-                          <Zap className={`h-6 w-6 ${isActive ? 'text-sky-400 animate-bounce' : 'text-slate-500'}`} />
+                          <Zap className={`h-6 w-6 ${isActive ? 'text-sky-300' : 'text-slate-500'}`} />
                           <span>Node {nodeIdx + 1}</span>
                         </button>
                       );
@@ -1927,155 +1881,6 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
       {/* Dojo Activity Log (Last 5 Significant Training Events) */}
       <DojoActivityLog entries={(player.trainingActivityLog ?? []).slice(0, MAX_TRAINING_ACTIVITY_LOG)} />
 
-      {/* Kai Planets & Sacred Realms Selector */}
-      <section id="dojo-kai-realms" className="scroll-mt-24 rounded-xl border border-slate-800 bg-[#111827] p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2">
-              <Globe2 className="h-5 w-5 text-sky-400" />
-              <h3 className="font-display text-xl tracking-wide text-white">
-                Kai Planets &amp; Sacred Realms
-              </h3>
-            </div>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Travel to train under North, South, East, West, Grand Kai, or the Supreme Kai—stacking specialized Kai bonuses on top of your Gravity &amp; Gear.
-            </p>
-          </div>
-          <div className="flex items-center gap-3">
-            {onGoToOtherworldTraining && (
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playClick();
-                  onGoToOtherworldTraining();
-                }}
-                className="rounded-lg border border-purple-500/50 bg-purple-500/15 px-3 py-1.5 text-xs font-semibold text-purple-200 hover:bg-purple-500/25 transition-colors whitespace-nowrap shrink-0"
-              >
-                Afterlife Map &amp; Spirit Training
-              </button>
-            )}
-            <div className="text-right">
-              <p className="text-[11px] text-slate-400">Current Realm</p>
-              <p className={`text-xs font-semibold ${activeKaiPlanet.accentText}`}>
-                {activeKaiPlanet.name} ({activeKaiPlanet.kaiMaster})
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {KAI_PLANETS.map((planet) => {
-            const unlocked = unlockedKaiPlanets.includes(planet.id);
-            const active = activeKaiPlanet.id === planet.id;
-            const meetsPL = player.basePowerLevel >= planet.requiredBasePL;
-            const canUnlock = !unlocked && meetsPL && player.zeni >= planet.costZeni;
-
-            const statPerks: string[] = [];
-            if (planet.powerMultiplier > 1) {
-              statPerks.push(`${planet.powerMultiplier}x Power`);
-            } else {
-              statPerks.push('1.0x Baseline');
-            }
-            if (planet.strengthMultiplier > 1) {
-              statPerks.push(`+${Math.round((planet.strengthMultiplier - 1) * 100)}% Str`);
-            }
-            if (planet.kiMultiplier > 1) {
-              statPerks.push(`+${Math.round((planet.kiMultiplier - 1) * 100)}% Ki`);
-            }
-            if (planet.speedMultiplier > 1) {
-              statPerks.push(`+${Math.round((planet.speedMultiplier - 1) * 100)}% Spd`);
-            }
-            if (planet.enduranceMultiplier > 1) {
-              statPerks.push(`+${Math.round((planet.enduranceMultiplier - 1) * 100)}% End`);
-            }
-            if (planet.masteryBonusXp > 0) {
-              statPerks.push(`+${planet.masteryBonusXp} Mastery XP`);
-            }
-            if (planet.staminaCostMultiplier < 1) {
-              statPerks.push(`-${Math.round((1 - planet.staminaCostMultiplier) * 100)}% Stamina`);
-            }
-            if (planet.dragonDropBonus > 0) {
-              statPerks.push(`+${Math.round(planet.dragonDropBonus * 100)}% Dragon Radar`);
-            }
-
-            return (
-              <article
-                key={planet.id}
-                className={`flex flex-col justify-between rounded-xl border p-4 transition-colors ${
-                  active
-                    ? `${planet.borderColor} ${planet.badgeBg}`
-                    : 'border-slate-800 bg-[#0B101B]'
-                }`}
-              >
-                <div className="space-y-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className={`font-display text-lg tracking-wide ${planet.accentText}`}>
-                        {planet.name}
-                      </p>
-                      <p className="text-[11px] text-slate-400">
-                        {planet.kaiMaster} · {planet.quadrantLabel}
-                      </p>
-                    </div>
-                    {active && (
-                      <span className="font-mono-tabular text-[11px] font-bold text-emerald-300 whitespace-nowrap shrink-0">
-                        TRAINING
-                      </span>
-                    )}
-                  </div>
-
-                  <p className="text-xs text-slate-300 leading-relaxed">{planet.description}</p>
-
-                  <p className="font-mono-tabular text-[11px] font-semibold text-amber-300">
-                    {statPerks.join(' · ')}
-                  </p>
-                </div>
-
-                <div className="mt-3 pt-2 border-t border-slate-800/80 flex items-center justify-between gap-2">
-                  {!unlocked ? (
-                    <>
-                      <span className="font-mono-tabular text-[11px] text-slate-400">
-                        Req {formatPowerNumber(planet.requiredBasePL)} PL · {planet.costZeni.toLocaleString()} Z
-                      </span>
-                      <button
-                        type="button"
-                        disabled={!canUnlock}
-                        onClick={() => {
-                          soundEngine.playTransform();
-                          onUnlockKaiPlanet(planet.id);
-                        }}
-                        className="rounded-lg border border-amber-500/50 bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-500/25 disabled:opacity-45 transition-colors whitespace-nowrap shrink-0"
-                      >
-                        Unlock Realm
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <span className="text-[11px] text-slate-400">{planet.gravityNote}</span>
-                      <button
-                        type="button"
-                        disabled={active}
-                        onClick={() => {
-                          soundEngine.playClick();
-                          onSelectKaiPlanet(planet.id);
-                        }}
-                        className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                          active
-                            ? 'bg-emerald-500 text-slate-950'
-                            : 'border border-slate-700 bg-slate-800 text-slate-100 hover:bg-slate-700'
-                        }`}
-                      >
-                        {active ? 'Active Realm' : 'Train Here'}
-                      </button>
-                    </>
-                  )}
-                </div>
-              </article>
-            );
-          })}
-        </div>
-      </section>
-
       {/* Gravity Rooms & Capsule Corp Gear */}
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Gravity Selector */}
@@ -2270,18 +2075,6 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
           </div>
         </section>
 
-        <div id="dojo-sparring" className="scroll-mt-24 lg:col-span-2 grid gap-6 lg:grid-cols-2">
-          <GlobalLeaderboard
-            player={player}
-            onOpenUniverseRankings={onOpenUniverseRankings}
-          />
-
-          <SparringPartnerView
-            player={player}
-            onSparVictory={onSparVictory}
-            onRecordDamage={onRecordDamage}
-          />
-        </div>
       </div>
     </div>
   );
@@ -2330,12 +2123,6 @@ const ACTIVITY_CATEGORY_META: Record<
     iconBgClass: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400',
     Icon: Award,
   },
-  REALM: {
-    label: 'Sacred Realm',
-    accentClass: 'text-sky-300',
-    iconBgClass: 'border-sky-500/30 bg-sky-500/10 text-sky-400',
-    Icon: Globe2,
-  },
   GEAR: {
     label: 'Gear',
     accentClass: 'text-indigo-300',
@@ -2354,13 +2141,32 @@ const ACTIVITY_CATEGORY_META: Record<
     iconBgClass: 'border-cyan-500/30 bg-cyan-500/10 text-cyan-400',
     Icon: Dumbbell,
   },
+  REALM: {
+    label: 'Cosmos & Realm',
+    accentClass: 'text-sky-300',
+    iconBgClass: 'border-sky-500/30 bg-sky-500/10 text-sky-400',
+    Icon: Compass,
+  },
+  BATTLE: {
+    label: 'Combat & Tournament',
+    accentClass: 'text-rose-300',
+    iconBgClass: 'border-rose-500/30 bg-rose-500/10 text-rose-400',
+    Icon: Swords,
+  },
+  WISH: {
+    label: 'Dragon Wish',
+    accentClass: 'text-emerald-300',
+    iconBgClass: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400',
+    Icon: Sparkles,
+  },
 };
 
 const DojoActivityLog: React.FC<{ entries: TrainingActivityEntry[] }> = ({ entries }) => {
   return (
     <section
+      id="dojo-activity"
       aria-label="Training Dojo Activity Log"
-      className="rounded-xl border border-slate-800 bg-[#111827] p-5 space-y-3"
+      className="scroll-mt-24 rounded-xl border border-slate-800 bg-[#111827] p-5 space-y-3"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">

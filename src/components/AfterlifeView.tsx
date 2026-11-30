@@ -1,0 +1,815 @@
+import React, { useMemo, useState } from 'react';
+import {
+  Crown,
+  Flame,
+  Map,
+  Pause,
+  Play,
+  Sparkles,
+  Trophy,
+  UserCheck,
+} from 'lucide-react';
+import {
+  AFTERLIFE_MAP_NODES,
+  AfterlifeMapNode,
+  computeAfterlifeNodeDrillReward,
+  getAfterlifeNodeById,
+} from '../data/afterlifeMapData';
+import {
+  ASSETS,
+  KAI_PLANETS,
+  formatDurationClock,
+  formatPowerNumber,
+  getKaiPlanetById,
+} from '../data/gameData';
+import {
+  OTHERWORLD_KAI_MASTERS,
+  computeAfterlifeTickRates,
+  getKaiRankForXp,
+  getOtherworldKaiMaster,
+  sanitizeOtherworldTraining,
+} from '../data/otherworldTrainingData';
+import {
+  ActiveTab,
+  KaiPlanetId,
+  OtherworldKaiMasterId,
+  PlayerProgress,
+} from '../types/game';
+import { soundEngine } from '../utils/sound';
+
+interface AfterlifeViewProps {
+  player: PlayerProgress;
+  nowMs: number;
+  onSelectKaiMaster: (masterId: OtherworldKaiMasterId) => void;
+  onSelectOrUnlockKaiPlanet: (planetId: KaiPlanetId) => void;
+  onTrainAtAfterlifeNode: (node: AfterlifeMapNode) => { summary: string } | void;
+  onToggleAfterlifeAutoTrain: () => void;
+  onEnterSpiritTrial: () => void;
+  onNavigateTab: (tab: ActiveTab) => void;
+}
+
+const OTHERWORLD_PATHS: Array<[string, string]> = [
+  ['king_yemma', 'snake_way'],
+  ['snake_way', 'north_kai_planet'],
+  ['king_yemma', 'hell_hfil'],
+  ['north_kai_planet', 'west_kai_planet'],
+  ['north_kai_planet', 'east_kai_planet'],
+  ['north_kai_planet', 'south_kai_planet'],
+  ['west_kai_planet', 'grand_kai_palace'],
+  ['north_kai_planet', 'grand_kai_palace'],
+  ['east_kai_planet', 'grand_kai_palace'],
+  ['grand_kai_palace', 'otherworld_tournament_grounds'],
+  ['grand_kai_palace', 'otherworld_training_grounds'],
+  ['grand_kai_palace', 'sacred_kai_realm'],
+];
+
+const OtherworldNodeGraphic: React.FC<{
+  node: AfterlifeMapNode;
+  isSelected: boolean;
+}> = ({ node, isSelected }) => {
+  if (node.id === 'grand_kai_palace') {
+    return (
+      <div
+        className={`relative flex h-12 w-12 items-center justify-center rounded-full border-2 transition-transform duration-200 group-hover:scale-110 ${
+          isSelected
+            ? 'border-amber-300 bg-emerald-950/90 shadow-[0_0_20px_rgba(250,204,21,0.5)]'
+            : 'border-yellow-400/80 bg-emerald-950/85'
+        }`}
+      >
+        <Crown className="h-5 w-5 text-yellow-300" />
+      </div>
+    );
+  }
+
+  if (node.id === 'otherworld_tournament_grounds') {
+    return (
+      <div
+        className={`relative flex h-10 w-10 items-center justify-center rounded-full border-2 transition-transform duration-200 group-hover:scale-110 ${
+          isSelected
+            ? 'border-amber-300 bg-amber-950/90 shadow-[0_0_16px_rgba(251,191,36,0.5)]'
+            : 'border-amber-400/80 bg-slate-900/90'
+        }`}
+      >
+        <Trophy className="h-4 w-4 text-amber-300" />
+      </div>
+    );
+  }
+
+  if (node.id === 'otherworld_training_grounds') {
+    return (
+      <div
+        className={`relative flex h-10 w-10 items-center justify-center rounded-lg rotate-45 border-2 transition-transform duration-200 group-hover:scale-110 ${
+          isSelected
+            ? 'border-amber-300 bg-emerald-950/95 shadow-[0_0_16px_rgba(52,211,153,0.45)]'
+            : 'border-emerald-400/75 bg-slate-900/90'
+        }`}
+      >
+        <Flame className="h-4 w-4 -rotate-45 text-emerald-300" />
+      </div>
+    );
+  }
+
+  if (node.id === 'king_yemma') {
+    return (
+      <div
+        className={`relative flex h-10 w-12 items-center justify-center rounded-md border-2 transition-transform duration-200 group-hover:scale-110 ${
+          isSelected
+            ? 'border-amber-300 bg-slate-800 shadow-[0_0_16px_rgba(226,232,240,0.4)]'
+            : 'border-slate-400/75 bg-slate-900/95'
+        }`}
+      >
+        <span className="font-display text-[11px] tracking-wider text-slate-100">GATE</span>
+      </div>
+    );
+  }
+
+  if (node.id === 'hell_hfil') {
+    return (
+      <div
+        className={`relative flex h-10 w-12 items-center justify-center rounded-lg border-2 transition-transform duration-200 group-hover:scale-110 ${
+          isSelected
+            ? 'border-amber-300 bg-rose-950 shadow-[0_0_18px_rgba(244,63,94,0.5)]'
+            : 'border-rose-500/80 bg-rose-950/85'
+        }`}
+      >
+        <span className="font-display text-xs tracking-wider text-rose-200">HFIL</span>
+      </div>
+    );
+  }
+
+  if (node.id === 'snake_way') {
+    return (
+      <div
+        className={`relative flex h-7 w-7 items-center justify-center rounded-full border-2 transition-transform duration-200 group-hover:scale-110 ${
+          isSelected
+            ? 'border-white bg-amber-500 shadow-[0_0_14px_rgba(245,158,11,0.6)]'
+            : 'border-amber-300 bg-amber-600/85'
+        }`}
+      >
+        <span className="h-2 w-2 rounded-full bg-amber-100" />
+      </div>
+    );
+  }
+
+  // Kai Planet Spheres (North, West, East, South, Sacred Kai)
+  const sizePx = node.id === 'sacred_kai_realm' ? 38 : 34;
+  return (
+    <div
+      className="relative flex items-center justify-center transition-transform duration-200 group-hover:scale-110"
+      style={{ width: sizePx, height: sizePx }}
+    >
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 rounded-full border-2 border-amber-300/85"
+        style={{ width: 22, height: 7 }}
+      />
+      <div
+        className="h-full w-full rounded-full border-2"
+        style={{
+          borderColor: isSelected ? '#FDE047' : node.nodeColor,
+          background: `radial-gradient(circle at 32% 28%, #FFFFFFAA 0%, ${node.nodeColor} 58%, #070B14 100%)`,
+          boxShadow: isSelected
+            ? `0 0 18px ${node.nodeColor}`
+            : `0 0 10px ${node.nodeColor}55`,
+        }}
+      />
+    </div>
+  );
+};
+
+export const AfterlifeView: React.FC<AfterlifeViewProps> = ({
+  player,
+  nowMs,
+  onSelectKaiMaster,
+  onSelectOrUnlockKaiPlanet,
+  onTrainAtAfterlifeNode,
+  onToggleAfterlifeAutoTrain,
+  onEnterSpiritTrial,
+  onNavigateTab,
+}) => {
+  const [selectedNodeId, setSelectedNodeId] = useState<string>(
+    player.isDead ? 'grand_kai_palace' : 'north_kai_planet'
+  );
+  const [heroImgFailed, setHeroImgFailed] = useState(false);
+  const [lastDrillNotice, setLastDrillNotice] = useState<string | null>(null);
+
+  const owState = sanitizeOtherworldTraining(player.otherworldTraining);
+  const activeKai = getOtherworldKaiMaster(owState.activeMasterId);
+  const activeKaiProgress = owState.masterProgress[activeKai.id];
+  const activeKaiRank = getKaiRankForXp(activeKai.id, activeKaiProgress.xp);
+  const tickRates = computeAfterlifeTickRates(player);
+
+  const afterlifeSecondsLeft =
+    player.isDead && player.afterlifeEndsAt
+      ? Math.max(0, Math.ceil((player.afterlifeEndsAt - nowMs) / 1000))
+      : 0;
+
+  const selectedNode = useMemo(
+    () => getAfterlifeNodeById(selectedNodeId),
+    [selectedNodeId]
+  );
+  const selectedReward = computeAfterlifeNodeDrillReward(player, selectedNode);
+  const canAffordStamina = player.stamina >= selectedReward.staminaCost;
+  const canTrainHere =
+    player.isDead ||
+    selectedNode.id === 'north_kai_planet' ||
+    selectedNode.id === 'snake_way' ||
+    selectedNode.id === 'king_yemma';
+
+  const selectedNodeKaiMaster = selectedNode.masterId
+    ? getOtherworldKaiMaster(selectedNode.masterId)
+    : null;
+  const selectedNodeKaiPlanet = selectedNode.kaiPlanetId
+    ? getKaiPlanetById(selectedNode.kaiPlanetId)
+    : null;
+  const kaiPlanetUnlocked = selectedNodeKaiPlanet
+    ? player.unlockedKaiPlanetIds.includes(selectedNodeKaiPlanet.id)
+    : false;
+  const kaiPlanetActive = selectedNodeKaiPlanet
+    ? player.activeKaiPlanetId === selectedNodeKaiPlanet.id
+    : false;
+  const canUnlockKaiPlanet =
+    selectedNodeKaiPlanet &&
+    !kaiPlanetUnlocked &&
+    player.basePowerLevel >= selectedNodeKaiPlanet.requiredBasePL &&
+    player.zeni >= selectedNodeKaiPlanet.costZeni;
+
+  return (
+    <div className="space-y-6">
+      {/* Compact Otherworld Status Header */}
+      <section className="rounded-xl border border-slate-800 bg-[#111827] p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-emerald-300">
+              <Map className="h-4 w-4 shrink-0" />
+              <span>Physical Otherworld Realm Map</span>
+              <span aria-hidden="true">·</span>
+              <span
+                className={`font-mono-tabular font-bold ${
+                  player.isDead ? 'text-cyan-300' : 'text-emerald-300'
+                }`}
+              >
+                {player.isDead
+                  ? `Otherworld Spirit · Returns in ${formatDurationClock(afterlifeSecondsLeft)}`
+                  : 'Living Mortal Body (Alive)'}
+              </span>
+            </div>
+            <h2 className="font-display text-2xl tracking-wide text-white [text-wrap:balance]">
+              Otherworld — Check-In Station, HFIL, Kai Planets &amp; Grand Kai Palace
+            </h2>
+            <p className="text-xs text-slate-400">
+              {player.isDead
+                ? `Fallen${player.afterlifeFallenTo ? ` to ${player.afterlifeFallenTo}` : ''}. Wait 30 minutes to return to life—or resurrect early with the Dragon Balls—while training under ${activeKai.name}.`
+                : 'Explore every physical realm of Afterlife, pick which Kai trains you when you die, or cross into Afterlife for the Otherworld Tournament.'}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {player.isDead ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    onNavigateTab('TOURNAMENT');
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-3.5 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400 transition-colors whitespace-nowrap shrink-0"
+                >
+                  <Trophy className="h-3.5 w-3.5" />
+                  Otherworld Tournament
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    onNavigateTab('DRAGON_BALLS');
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/50 bg-emerald-500/15 px-3.5 py-2 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25 transition-colors whitespace-nowrap shrink-0"
+                >
+                  Revive via Dragon Balls
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playTransform();
+                  onEnterSpiritTrial();
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-500/50 bg-cyan-500/15 px-3.5 py-2 text-xs font-bold text-cyan-200 hover:bg-cyan-500/25 transition-colors whitespace-nowrap shrink-0"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                Enter Afterlife Spirit Trial
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Spirit Auto-Training Strip (Active while Dead) */}
+        {player.isDead ? (
+          <div className="border-t border-slate-800/80 pt-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="text-xs space-y-0.5">
+              <p className="font-semibold text-white">
+                Active Kai Mentor:{' '}
+                <span className={activeKai.accentText}>{activeKai.name}</span>{' '}
+                <span className="text-slate-400">
+                  · Rank {activeKaiRank.rank} ({activeKaiRank.currentTier.title})
+                </span>
+              </p>
+              <p className="font-mono-tabular text-slate-400">
+                Auto-Spirit (4.5s): +{formatPowerNumber(tickRates.powerGain)} PL · +
+                {tickRates.strengthGain} STR · +{tickRates.kiGain} KI · +
+                {tickRates.speedGain} SPD · +{tickRates.enduranceGain} END
+                {player.afterlifeTraining
+                  ? ` · Session: +${formatPowerNumber(player.afterlifeTraining.powerLevelGained)} PL`
+                  : ''}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                onToggleAfterlifeAutoTrain();
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
+                player.afterlifeTraining?.enabled !== false
+                  ? 'border border-rose-500/50 bg-rose-500/20 text-rose-200 hover:bg-rose-500/30'
+                  : 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
+              }`}
+            >
+              {player.afterlifeTraining?.enabled !== false ? (
+                <>
+                  <Pause className="h-3.5 w-3.5" />
+                  Pause Spirit Training
+                </>
+              ) : (
+                <>
+                  <Play className="h-3.5 w-3.5" />
+                  Resume Spirit Training
+                </>
+              )}
+            </button>
+          </div>
+        ) : (
+          <div className="border-t border-slate-800/80 pt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+            <span>
+              Selected Mentor When You Die:{' '}
+              <strong className={activeKai.accentText}>{activeKai.name}</strong> (Rank{' '}
+              {activeKaiRank.rank} · {activeKaiRank.currentTier.title})
+            </span>
+            {lastDrillNotice && (
+              <span className="font-mono-tabular font-semibold text-emerald-300">
+                {lastDrillNotice}
+              </span>
+            )}
+          </div>
+        )}
+      </section>
+
+      {/* Physical Map of Otherworld + Selected Realm Landmark Panel */}
+      <div className="grid gap-5 lg:grid-cols-12 items-start">
+        {/* Left 8 cols: Stratified Physical Map of Otherworld */}
+        <section className="lg:col-span-8 rounded-xl border border-slate-800 bg-[#080E1A] overflow-hidden">
+          <div className="overflow-x-auto">
+            <div className="relative h-[580px] min-w-[680px] w-full select-none">
+              {/* Subtle Otherworld atmosphere */}
+              {!heroImgFailed && (
+                <img
+                  src={ASSETS.otherworldPalace}
+                  alt="Physical Otherworld Realm Map"
+                  referrerPolicy="no-referrer"
+                  onError={() => setHeroImgFailed(true)}
+                  className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-15"
+                />
+              )}
+
+              {/* Stratified Realm Layers (Upper Heaven / Cloud Barrier / Hell HFIL) */}
+              <svg
+                viewBox="0 0 1000 580"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 h-full w-full"
+              >
+                <defs>
+                  <linearGradient id="owHeavenGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="rgba(16, 185, 129, 0.14)" />
+                    <stop offset="55%" stopColor="rgba(245, 158, 11, 0.08)" />
+                    <stop offset="100%" stopColor="rgba(15, 23, 42, 0)" />
+                  </linearGradient>
+                  <linearGradient id="owHellGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="rgba(127, 29, 29, 0.15)" />
+                    <stop offset="100%" stopColor="rgba(153, 27, 27, 0.36)" />
+                  </linearGradient>
+                </defs>
+
+                {/* Upper Heaven Dome */}
+                <rect x="0" y="0" width="1000" height="395" fill="url(#owHeavenGrad)" />
+                {/* Grand Kai Zenith Halo Sphere */}
+                <ellipse
+                  cx="500"
+                  cy="215"
+                  rx="360"
+                  ry="185"
+                  fill="none"
+                  stroke="rgba(250, 204, 21, 0.16)"
+                  strokeDasharray="5 6"
+                />
+
+                {/* Golden Cloud Barrier separating Upper Otherworld from HFIL */}
+                <path
+                  d="M 0 400 Q 110 375 220 398 Q 330 370 440 398 Q 550 372 670 398 Q 780 374 890 398 Q 950 384 1000 396 L 1000 426 L 0 426 Z"
+                  fill="rgba(251, 191, 36, 0.2)"
+                  stroke="rgba(251, 191, 36, 0.45)"
+                  strokeWidth="1.5"
+                />
+
+                {/* HFIL / Hell Lower Realm below the Golden Clouds */}
+                <rect x="0" y="410" width="1000" height="170" fill="url(#owHellGrad)" />
+                {/* Jagged Needle Mountains of HFIL */}
+                <polygon
+                  points="40,580 95,465 150,580"
+                  fill="rgba(127, 29, 29, 0.55)"
+                />
+                <polygon
+                  points="135,580 190,450 245,580"
+                  fill="rgba(153, 27, 27, 0.6)"
+                />
+                <polygon
+                  points="320,580 385,468 450,580"
+                  fill="rgba(127, 29, 29, 0.5)"
+                />
+                <polygon
+                  points="520,580 595,455 670,580"
+                  fill="rgba(153, 27, 27, 0.45)"
+                />
+                <polygon
+                  points="760,580 835,465 910,580"
+                  fill="rgba(127, 29, 29, 0.5)"
+                />
+
+                {/* Snake Way Physical Winding Golden Serpent Road (Check-In -> North Kai) */}
+                <path
+                  d="M 130 348 C 190 295, 250 380, 310 325 C 370 272, 430 350, 500 290"
+                  fill="none"
+                  stroke="rgba(245, 158, 11, 0.72)"
+                  strokeWidth="8"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M 130 348 C 190 295, 250 380, 310 325 C 370 272, 430 350, 500 290"
+                  fill="none"
+                  stroke="rgba(254, 240, 138, 0.75)"
+                  strokeWidth="2"
+                  strokeDasharray="6 6"
+                  strokeLinecap="round"
+                />
+
+                {/* Realm Connecting Paths */}
+                {OTHERWORLD_PATHS.map(([fromId, toId]) => {
+                  if (
+                    (fromId === 'king_yemma' && toId === 'snake_way') ||
+                    (fromId === 'snake_way' && toId === 'north_kai_planet')
+                  ) {
+                    return null;
+                  }
+                  const a = getAfterlifeNodeById(fromId);
+                  const b = getAfterlifeNodeById(toId);
+                  const isHellDrop = toId === 'hell_hfil';
+                  return (
+                    <line
+                      key={`${fromId}-${toId}`}
+                      x1={a.mapX * 10}
+                      y1={a.mapY * 5.8}
+                      x2={b.mapX * 10}
+                      y2={b.mapY * 5.8}
+                      stroke={
+                        isHellDrop
+                          ? 'rgba(244, 63, 94, 0.6)'
+                          : 'rgba(148, 163, 184, 0.35)'
+                      }
+                      strokeWidth={isHellDrop ? 2 : 1.4}
+                      strokeDasharray={isHellDrop ? '5 5' : '4 5'}
+                    />
+                  );
+                })}
+              </svg>
+
+              {/* Layer Labels */}
+              <span className="pointer-events-none absolute left-4 top-3 text-[11px] font-semibold tracking-wider text-yellow-300/80">
+                HEAVEN · GRAND KAI PALACE &amp; TOURNAMENT SECTOR
+              </span>
+              <span className="pointer-events-none absolute right-4 top-3 text-[11px] font-semibold tracking-wider text-fuchsia-300/80">
+                KAIOSHIN REALM
+              </span>
+              <span className="pointer-events-none absolute right-4 top-[65%] text-[11px] font-semibold tracking-wider text-amber-300/80">
+                GOLDEN CLOUD BARRIER
+              </span>
+              <span className="pointer-events-none absolute right-4 bottom-3 text-[11px] font-semibold tracking-wider text-rose-300/85">
+                LOWER REALM · HFIL / HELL &amp; BLOOD POND
+              </span>
+
+              {/* Clickable Physical Landmarks */}
+              {AFTERLIFE_MAP_NODES.map((node) => {
+                const isSelected = selectedNode.id === node.id;
+                const isMentorPlanet =
+                  node.masterId && owState.activeMasterId === node.masterId;
+                return (
+                  <button
+                    key={node.id}
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setSelectedNodeId(node.id);
+                    }}
+                    aria-label={node.name}
+                    style={{
+                      left: `${node.mapX}%`,
+                      top: `${node.mapY}%`,
+                    }}
+                    className={`group absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center focus-visible:outline-none ${
+                      isSelected ? 'z-20' : 'z-10'
+                    }`}
+                  >
+                    <div className="relative flex items-center justify-center">
+                      {isSelected && (
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute -inset-2 rounded-full border-2 border-amber-400 shadow-[0_0_16px_rgba(251,191,36,0.5)]"
+                        />
+                      )}
+                      <OtherworldNodeGraphic node={node} isSelected={isSelected} />
+                    </div>
+
+                    <span
+                      className={`mt-1.5 px-1.5 py-0.5 rounded text-[11px] font-semibold whitespace-nowrap ${
+                        isSelected
+                          ? 'bg-slate-950/95 text-amber-300 border border-amber-400/50'
+                          : isMentorPlanet
+                          ? 'bg-slate-950/90 text-emerald-300'
+                          : 'bg-slate-950/80 text-slate-200'
+                      }`}
+                    >
+                      {node.shortName}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="border-t border-slate-800 bg-[#0B101B] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+            <span>
+              Click Check-In Station, Snake Way, HFIL, any Kai Planet, Grand Kai Palace, Training Grounds, or Tournament Grounds.
+            </span>
+            <span className="text-emerald-300">
+              Green Label: Active Kai Mentor Realm
+            </span>
+          </div>
+        </section>
+
+        {/* Right 4 cols: Selected Otherworld Landmark Inspector */}
+        <aside className="lg:col-span-4 rounded-xl border border-slate-800 bg-[#111827] p-5 space-y-4">
+          <div className="border-b border-slate-800 pb-3 space-y-1">
+            <p className="text-[11px] font-semibold text-slate-400">
+              {selectedNode.coordinatesLabel}
+            </p>
+            <div className="flex items-start justify-between gap-2">
+              <h3 className={`font-display text-2xl tracking-wide ${selectedNode.accentText}`}>
+                {selectedNode.name}
+              </h3>
+              <span className="font-mono-tabular text-xs font-bold text-amber-300 whitespace-nowrap shrink-0">
+                {selectedNode.powerMultiplier}x Spirit
+              </span>
+            </div>
+          </div>
+
+          <p className="text-xs leading-relaxed text-slate-300">
+            {selectedNode.description}
+          </p>
+
+          <div className="grid grid-cols-2 gap-2 text-xs">
+            <div className="rounded-lg border border-slate-800 bg-[#0B101B] p-2.5">
+              <p className="text-slate-400">Drill Yield</p>
+              <p className="font-mono-tabular text-sm font-bold text-emerald-300">
+                +{formatPowerNumber(selectedReward.powerGain)} PL
+              </p>
+            </div>
+            <div className="rounded-lg border border-slate-800 bg-[#0B101B] p-2.5">
+              <p className="text-slate-400">Mastery &amp; Spirit</p>
+              <p className="font-mono-tabular text-sm font-bold text-sky-300">
+                +{selectedReward.masteryGain} XP · +{selectedReward.spiritXpGain} SP
+              </p>
+            </div>
+          </div>
+
+          <div className="text-xs text-slate-400">
+            Focus: <strong className="text-slate-200">{selectedNode.trainingFocus}</strong>
+            <br />
+            Mentor: <strong className="text-slate-200">{selectedReward.masterName}</strong>
+          </div>
+
+          <div className="space-y-2.5 border-t border-slate-800 pt-3">
+            <button
+              type="button"
+              disabled={!canAffordStamina || !canTrainHere}
+              onClick={() => {
+                soundEngine.playStrike(true);
+                const res = onTrainAtAfterlifeNode(selectedNode);
+                if (res && typeof res.summary === 'string') {
+                  setLastDrillNotice(res.summary);
+                }
+              }}
+              className={`inline-flex w-full items-center justify-center gap-1.5 rounded-lg px-4 py-2.5 text-xs font-bold transition-colors ${
+                !canTrainHere
+                  ? 'border border-slate-800 bg-slate-900 text-slate-500 cursor-not-allowed'
+                  : canAffordStamina
+                  ? 'bg-amber-500 text-slate-950 hover:bg-amber-400'
+                  : 'border border-slate-800 bg-slate-900 text-slate-500 cursor-not-allowed'
+              }`}
+            >
+              <Flame className="h-3.5 w-3.5" />
+              {!canTrainHere
+                ? 'Requires Otherworld Spirit (Die or Enter Spirit Trial)'
+                : canAffordStamina
+                ? `Train at ${selectedNode.shortName} (-${selectedReward.staminaCost} Stamina)`
+                : 'Low Stamina — Meditate'}
+            </button>
+
+            {selectedNode.id === 'otherworld_tournament_grounds' && (
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  onNavigateTab('TOURNAMENT');
+                }}
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-amber-400/60 bg-amber-500/15 px-4 py-2 text-xs font-bold text-amber-200 hover:bg-amber-500/25 transition-colors"
+              >
+                <Trophy className="h-3.5 w-3.5" />
+                Open Otherworld Tournament
+              </button>
+            )}
+
+            {selectedNodeKaiMaster && (
+              <button
+                type="button"
+                disabled={owState.activeMasterId === selectedNodeKaiMaster.id}
+                onClick={() => {
+                  soundEngine.playClick();
+                  onSelectKaiMaster(selectedNodeKaiMaster.id);
+                }}
+                className={`inline-flex w-full items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-xs font-bold transition-colors ${
+                  owState.activeMasterId === selectedNodeKaiMaster.id
+                    ? 'bg-emerald-500 text-slate-950 cursor-default'
+                    : 'border border-slate-700 bg-slate-800 text-slate-200 hover:border-amber-400/60 hover:text-white'
+                }`}
+              >
+                <UserCheck className="h-3.5 w-3.5" />
+                {owState.activeMasterId === selectedNodeKaiMaster.id
+                  ? `Death Kai Mentor: ${selectedNodeKaiMaster.name.split(' (')[0]}`
+                  : `Pick ${selectedNodeKaiMaster.name.split(' (')[0]} as Death Mentor`}
+              </button>
+            )}
+
+            {selectedNodeKaiPlanet && (
+              <div className="rounded-lg border border-slate-800 bg-[#0B101B] p-3 space-y-2">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-semibold text-slate-200">
+                    Dojo Sanctuary: {selectedNodeKaiPlanet.name}
+                  </span>
+                  <span className="font-mono-tabular text-amber-300">
+                    {selectedNodeKaiPlanet.powerMultiplier}x
+                  </span>
+                </div>
+                {kaiPlanetUnlocked ? (
+                  <button
+                    type="button"
+                    disabled={kaiPlanetActive}
+                    onClick={() => {
+                      soundEngine.playClick();
+                      onSelectOrUnlockKaiPlanet(selectedNodeKaiPlanet.id);
+                    }}
+                    className={`w-full rounded-lg px-3 py-2 text-xs font-bold transition-colors ${
+                      kaiPlanetActive
+                        ? 'bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 cursor-default'
+                        : 'border border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
+                    }`}
+                  >
+                    {kaiPlanetActive ? 'Active Dojo Sanctuary' : 'Attune Dojo Sanctuary'}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={!canUnlockKaiPlanet}
+                    onClick={() => {
+                      soundEngine.playTransform();
+                      onSelectOrUnlockKaiPlanet(selectedNodeKaiPlanet.id);
+                    }}
+                    className="w-full rounded-lg bg-amber-500 px-3 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400 disabled:bg-slate-900 disabled:text-slate-500 disabled:border disabled:border-slate-800 transition-colors"
+                  >
+                    {canUnlockKaiPlanet
+                      ? `Unlock Sanctuary (${selectedNodeKaiPlanet.costZeni.toLocaleString()} Z)`
+                      : `Locked (Req ${formatPowerNumber(selectedNodeKaiPlanet.requiredBasePL)} PL · ${selectedNodeKaiPlanet.costZeni.toLocaleString()} Z)`}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </aside>
+      </div>
+
+      {/* Pick Your Kai Mentor (When You Die) */}
+      <section className="rounded-xl border border-slate-800 bg-[#111827] p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+          <div>
+            <h3 className="font-display text-xl tracking-wide text-white">
+              Pick Your Kai Mentor (When You Die)
+            </h3>
+            <p className="text-xs text-slate-400">
+              Select which Kai guides your Otherworld Spirit training while dead—North, West, East, South, Grand Kai, or Supreme Kai.
+            </p>
+          </div>
+          <span className="text-xs font-semibold text-amber-300">
+            Active Kai: {activeKai.name}
+          </span>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {OTHERWORLD_KAI_MASTERS.map((kai) => {
+            const isSelected = owState.activeMasterId === kai.id;
+            const prog = owState.masterProgress[kai.id];
+            const rankInfo = getKaiRankForXp(kai.id, prog.xp);
+            const nextMin = rankInfo.nextTier?.minXp ?? prog.xp;
+            const prevMin = rankInfo.currentTier.minXp;
+            const pct = rankInfo.nextTier
+              ? Math.min(
+                  100,
+                  Math.max(0, ((prog.xp - prevMin) / Math.max(1, nextMin - prevMin)) * 100)
+                )
+              : 100;
+
+            return (
+              <article
+                key={kai.id}
+                className={`flex flex-col justify-between rounded-xl border p-3.5 space-y-2.5 transition-colors ${
+                  isSelected
+                    ? `${kai.borderColor} bg-[#162033]`
+                    : 'border-slate-800 bg-[#0B101B] hover:border-slate-700'
+                }`}
+              >
+                <div className="space-y-1.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h4 className={`font-display text-lg tracking-wide ${kai.accentText}`}>
+                        {kai.name}
+                      </h4>
+                      <p className="text-[11px] text-slate-400">{kai.focusLabel}</p>
+                    </div>
+                    <span className="font-mono-tabular text-xs font-bold text-slate-300 whitespace-nowrap shrink-0">
+                      Rank {rankInfo.rank}/4
+                    </span>
+                  </div>
+
+                  <p className="text-[11px] text-slate-300">{rankInfo.currentTier.bonusLabel}</p>
+
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-[11px] text-slate-400">
+                      <span>{rankInfo.currentTier.title}</span>
+                      <span className="font-mono-tabular">
+                        {rankInfo.nextTier
+                          ? `${prog.xp} / ${rankInfo.nextTier.minXp} XP`
+                          : `${prog.xp} XP`}
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                      <div
+                        className="h-full rounded-full bg-emerald-400 transition-all duration-200"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={isSelected}
+                  onClick={() => {
+                    soundEngine.playClick();
+                    onSelectKaiMaster(kai.id);
+                  }}
+                  className={`inline-flex w-full items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-colors whitespace-nowrap ${
+                    isSelected
+                      ? 'bg-emerald-500 text-slate-950 cursor-default'
+                      : 'border border-slate-700 bg-slate-800 text-slate-200 hover:border-amber-400/60 hover:text-white'
+                  }`}
+                >
+                  <UserCheck className="h-3.5 w-3.5" />
+                  {isSelected ? 'Selected Kai Mentor' : `Pick ${kai.name.split(' (')[0]}`}
+                </button>
+              </article>
+            );
+          })}
+        </div>
+      </section>
+    </div>
+  );
+};

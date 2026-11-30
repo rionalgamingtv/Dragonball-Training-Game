@@ -1,515 +1,304 @@
 import { KaiPlanetId, OtherworldKaiMasterId, PlayerProgress } from '../types/game';
-import {
-  KAI_PLANETS,
-  TRAINING_GEAR,
-  getEffectiveGravityConfig,
-  getRaceById,
-  getSaiyanTrainingModifiers,
-} from './gameData';
-
-export type AfterlifeRegion =
-  | 'ALL'
-  | 'CHECK_IN'
-  | 'QUADRANT_KAIS'
-  | 'TRAINING_GROUNDS'
-  | 'SACRED_REALM';
+import { getKaiPlanetById } from './gameData';
+import { getOtherworldKaiMaster } from './otherworldTrainingData';
 
 export interface AfterlifeMapNode {
   id: string;
   name: string;
   shortName: string;
-  region: Exclude<AfterlifeRegion, 'ALL'>;
-  regionLabel: string;
-  guardianName: string;
-  environmentNote: string;
-  description: string;
-  trainingFocusLabel: string;
-  drillName: string;
+  zone: 'ENTRANCE' | 'QUADRANT_KAI' | 'GRAND_PALACE' | 'TRAINING_GROUNDS' | 'LOWER_REALM';
+  coordinatesLabel: string;
   mapX: number;
   mapY: number;
-  radius: number;
   nodeColor: string;
-  glowColor: string;
+  kaiPlanetId?: KaiPlanetId;
+  masterId?: OtherworldKaiMasterId;
+  powerMultiplier: number;
+  statMultiplier: number;
+  masteryBonusXp: number;
+  spiritXpBonus: number;
+  staminaCost: number;
+  description: string;
+  trainingFocus: string;
   accentText: string;
   borderColor: string;
-  kaiPlanetId?: KaiPlanetId;
-  otherworldMasterId?: OtherworldKaiMasterId;
-  // Relative multipliers when running an Afterlife Map drill at this node
-  powerBias: number;
-  strBias: number;
-  kiBias: number;
-  spdBias: number;
-  endBias: number;
-  masteryBonus: number;
-  spiritXpBonus: number;
-  staminaCostFactor: number;
-  zeniMultiplier: number;
-  isTrainingGrounds?: boolean;
-  supportsTournament?: boolean;
-}
-
-export interface AfterlifeMapPath {
-  from: string;
-  to: string;
-  style?: 'SOLID' | 'SERPENT' | 'KAI_KAI';
 }
 
 export const AFTERLIFE_MAP_NODES: AfterlifeMapNode[] = [
   {
-    id: 'check_in_station',
-    name: "King Yemma's Check-In Station",
+    id: 'king_yemma',
+    name: 'King Yemma’s Check-In Station',
     shortName: 'Check-In Station',
-    region: 'CHECK_IN',
-    regionLabel: 'Otherworld Entry · Soul Judgment',
-    guardianName: 'King Yemma & Ogre Clerks',
-    environmentNote: 'Mahogany Desk & Halo Gate',
-    description:
-      'The marble reception terminal of Otherworld where King Yemma weighs mortal deeds, stamps travel passes to Heaven or Hell, and guards the entrance to Snake Way.',
-    trainingFocusLabel: 'Spirit Discipline & Endurance Conditioning',
-    drillName: 'Mahogany Gate Guarding',
-    mapX: 120,
-    mapY: 290,
-    radius: 17,
-    nodeColor: '#F59E0B',
-    glowColor: 'rgba(245, 158, 11, 0.45)',
-    accentText: 'text-amber-300',
-    borderColor: 'border-amber-500/60',
-    powerBias: 1.15,
-    strBias: 1.15,
-    kiBias: 1.15,
-    spdBias: 1.05,
-    endBias: 1.35,
-    masteryBonus: 3,
-    spiritXpBonus: 8,
-    staminaCostFactor: 0.9,
-    zeniMultiplier: 1.1,
-  },
-  {
-    id: 'hell_hfil',
-    name: 'Hell (HFIL)',
-    shortName: 'Hell (HFIL)',
-    region: 'CHECK_IN',
-    regionLabel: 'Lower Otherworld · Blood Pond & Needle Peaks',
-    guardianName: 'Goz & Mez (Oni Wardens)',
-    environmentNote: 'Underneath the Yellow Cloud Sea',
-    description:
-      'Beneath the golden cloud blanket lies HFIL—where fallen villains are confined and spirits endure Blood Pond currents, Needle Mountain sprints, and Oni gauntlet sparring.',
-    trainingFocusLabel: 'Extreme Endurance & Brutal Combat Forging',
-    drillName: 'Oni Wardens Gauntlet',
-    mapX: 125,
-    mapY: 468,
-    radius: 17,
-    nodeColor: '#EF4444',
-    glowColor: 'rgba(239, 68, 68, 0.48)',
-    accentText: 'text-rose-300',
-    borderColor: 'border-rose-500/60',
-    powerBias: 1.35,
-    strBias: 1.45,
-    kiBias: 1.1,
-    spdBias: 1.15,
-    endBias: 1.65,
-    masteryBonus: 5,
+    zone: 'ENTRANCE',
+    coordinatesLabel: 'Upper Threshold · Soul Gate',
+    mapX: 13,
+    mapY: 60,
+    nodeColor: '#CBD5E1',
+    powerMultiplier: 1.15,
+    statMultiplier: 1.1,
+    masteryBonusXp: 4,
     spiritXpBonus: 12,
-    staminaCostFactor: 1.1,
-    zeniMultiplier: 1.25,
+    staminaCost: 16,
+    description: 'The marble bureaucracy hall where souls are judged before crossing Snake Way or descending to HFIL.',
+    trainingFocus: 'Spirit Foundation & Soul Composure',
+    accentText: 'text-slate-200',
+    borderColor: 'border-slate-500/60',
   },
   {
     id: 'snake_way',
-    name: 'Snake Way (Serpent Road)',
+    name: 'Snake Way (1,000,000 km Road)',
     shortName: 'Snake Way',
-    region: 'CHECK_IN',
-    regionLabel: 'Yellow Cloud Sea Crossing',
-    guardianName: 'Princess Snake’s Illusion & Cloud Sea',
-    environmentNote: '1,000,000 km Endless Trail',
-    description:
-      'The legendary winding stone dragon spanning a million kilometers over the Yellow Cloud Sea—forging unmatched stamina, travel pace, and Ki breath control.',
-    trainingFocusLabel: 'Long-Distance Speed & Spirit Stamina',
-    drillName: 'Million-KM Serpent Sprint',
-    mapX: 285,
-    mapY: 315,
-    radius: 16,
-    nodeColor: '#EAB308',
-    glowColor: 'rgba(234, 179, 8, 0.45)',
-    accentText: 'text-yellow-300',
-    borderColor: 'border-yellow-500/60',
-    powerBias: 1.25,
-    strBias: 1.1,
-    kiBias: 1.2,
-    spdBias: 1.55,
-    endBias: 1.45,
-    masteryBonus: 4,
-    spiritXpBonus: 10,
-    staminaCostFactor: 0.85,
-    zeniMultiplier: 1.15,
+    zone: 'ENTRANCE',
+    coordinatesLabel: 'Golden Cloud Skyway',
+    mapX: 31,
+    mapY: 56,
+    nodeColor: '#F59E0B',
+    powerMultiplier: 1.3,
+    statMultiplier: 1.25,
+    masteryBonusXp: 5,
+    spiritXpBonus: 18,
+    staminaCost: 20,
+    description: 'Endless golden serpent skyway stretching above the clouds of HFIL toward North Kai’s world.',
+    trainingFocus: 'High-Speed Spirit Sprint & Endurance',
+    accentText: 'text-amber-300',
+    borderColor: 'border-amber-500/60',
   },
   {
     id: 'north_kai_planet',
-    name: "North Kai's Planet",
-    shortName: "North Kai's Planet",
-    region: 'QUADRANT_KAIS',
-    regionLabel: 'North Quadrant · Other World',
-    guardianName: 'King Kai (North Kai), Bubbles & Gregory',
-    environmentNote: '10G Compact Grassy World',
-    description:
-      'King Kai’s iconic 10x-gravity planetoid at the end of Snake Way—home of the Kaioken, the Spirit Bomb, Bubbles-chasing agility, and Gregory hammer-dodging.',
-    trainingFocusLabel: 'Kaioken Ki Control, Bubbles Agility & 10G Power',
-    drillName: 'Bubbles & Gregory 10G Trial',
-    mapX: 478,
-    mapY: 178,
-    radius: 19,
-    nodeColor: '#38BDF8',
-    glowColor: 'rgba(56, 189, 248, 0.5)',
-    accentText: 'text-sky-300',
-    borderColor: 'border-sky-500/60',
+    name: 'North Kai’s Planet (10x)',
+    shortName: 'North Kai',
+    zone: 'QUADRANT_KAI',
+    coordinatesLabel: 'North Quadrant · End of Snake Way',
+    mapX: 50,
+    mapY: 50,
+    nodeColor: '#10B981',
     kaiPlanetId: 'north_kai',
-    powerBias: 1.3,
-    strBias: 1.2,
-    kiBias: 1.45,
-    spdBias: 1.25,
-    endBias: 1.35,
-    masteryBonus: 5,
-    spiritXpBonus: 12,
-    staminaCostFactor: 1.0,
-    zeniMultiplier: 1.15,
+    masterId: 'north_kai',
+    powerMultiplier: 1.65,
+    statMultiplier: 1.45,
+    masteryBonusXp: 8,
+    spiritXpBonus: 26,
+    staminaCost: 20,
+    description: 'King Kai’s compact planetoid with Bubbles, Gregory, and 10x gravity ideal for mastering Kaioken.',
+    trainingFocus: 'Kaioken Control & 10x Spirit Conditioning',
+    accentText: 'text-emerald-300',
+    borderColor: 'border-emerald-500/60',
   },
   {
     id: 'west_kai_planet',
-    name: "West Kai's Planet",
-    shortName: "West Kai's Planet",
-    region: 'QUADRANT_KAIS',
-    regionLabel: 'West Quadrant · Other World',
-    guardianName: 'West Kai (Pikkon’s Mentor)',
-    environmentNote: 'Twin-Flame Martial Sanctuary',
-    description:
-      'Rival quadrant to North Kai where Pikkon honed his Thunder Flash—specializes in disciplined Ki resonance, rapid Form Mastery, and Super Kaioken equilibrium.',
-    trainingFocusLabel: 'Form Mastery XP, Ki Flow & West Kai Spirit XP',
-    drillName: 'Twin-Flame Ki Resonance',
-    mapX: 365,
-    mapY: 102,
-    radius: 17,
-    nodeColor: '#10B981',
-    glowColor: 'rgba(16, 185, 129, 0.48)',
-    accentText: 'text-emerald-300',
-    borderColor: 'border-emerald-500/60',
+    name: 'West Kai’s Planet',
+    shortName: 'West Kai',
+    zone: 'QUADRANT_KAI',
+    coordinatesLabel: 'West Quadrant · Sonic Track',
+    mapX: 20,
+    mapY: 31,
+    nodeColor: '#38BDF8',
     kaiPlanetId: 'west_kai',
-    otherworldMasterId: 'west_kai',
-    powerBias: 1.55,
-    strBias: 1.35,
-    kiBias: 1.4,
-    spdBias: 1.35,
-    endBias: 1.25,
-    masteryBonus: 9,
-    spiritXpBonus: 15,
-    staminaCostFactor: 1.0,
-    zeniMultiplier: 1.2,
+    masterId: 'west_kai',
+    powerMultiplier: 2.0,
+    statMultiplier: 1.75,
+    masteryBonusXp: 10,
+    spiritXpBonus: 32,
+    staminaCost: 22,
+    description: 'Homeworld of Pikkon’s mentor, famed for blindingly fast afterimage races and West Galaxy champions.',
+    trainingFocus: 'Lightning Reflexes & Pikkon-Tier Speed',
+    accentText: 'text-sky-300',
+    borderColor: 'border-sky-500/60',
   },
   {
     id: 'east_kai_planet',
-    name: "East Kai's Planet",
-    shortName: "East Kai's Planet",
-    region: 'QUADRANT_KAIS',
-    regionLabel: 'East Quadrant · Other World',
-    guardianName: 'East Kai (Celestial Speedmaster)',
-    environmentNote: 'Supersonic Cloud Ring Circuits',
-    description:
-      'A sleek celestial raceway overseen by East Kai—sharpens vanishing strikes, high-speed evasive footwork, and relentless Afterimage blitzes.',
-    trainingFocusLabel: 'Maximum Speed, Crit Reflex & East Kai Spirit XP',
-    drillName: 'Supersonic Ring Blitz',
-    mapX: 635,
-    mapY: 98,
-    radius: 17,
+    name: 'East Kai’s Planet',
+    shortName: 'East Kai',
+    zone: 'QUADRANT_KAI',
+    coordinatesLabel: 'East Quadrant · Ki Spire',
+    mapX: 80,
+    mapY: 33,
     nodeColor: '#22D3EE',
-    glowColor: 'rgba(34, 211, 238, 0.48)',
+    kaiPlanetId: 'east_kai',
+    masterId: 'east_kai',
+    powerMultiplier: 2.35,
+    statMultiplier: 2.0,
+    masteryBonusXp: 12,
+    spiritXpBonus: 38,
+    staminaCost: 22,
+    description: 'High-velocity racetrack realm refining Ki efficiency, clean beam precision, and rapid stamina focus.',
+    trainingFocus: 'Ki Resonance & Stamina Economy',
     accentText: 'text-cyan-300',
     borderColor: 'border-cyan-500/60',
-    kaiPlanetId: 'east_kai',
-    otherworldMasterId: 'east_kai',
-    powerBias: 1.45,
-    strBias: 1.2,
-    kiBias: 1.25,
-    spdBias: 1.75,
-    endBias: 1.2,
-    masteryBonus: 6,
-    spiritXpBonus: 15,
-    staminaCostFactor: 0.95,
-    zeniMultiplier: 1.3,
   },
   {
     id: 'south_kai_planet',
-    name: "South Kai's Planet",
-    shortName: "South Kai's Planet",
-    region: 'QUADRANT_KAIS',
-    regionLabel: 'South Quadrant · Other World',
-    guardianName: 'South Kai (Champion of Heavy Training)',
-    environmentNote: '40-Ton Weighted Iron Sanctuary',
-    description:
-      'Heavy-gravity stone temple where South Kai piles 10-ton spirit weights onto each limb to forge overwhelming physical strike power and durability.',
-    trainingFocusLabel: 'Raw Strength, Strike Power & South Kai Spirit XP',
-    drillName: '40-Ton Limb Press',
-    mapX: 628,
-    mapY: 286,
-    radius: 17,
-    nodeColor: '#F59E0B',
-    glowColor: 'rgba(245, 158, 11, 0.48)',
-    accentText: 'text-amber-300',
-    borderColor: 'border-amber-500/60',
+    name: 'South Kai’s Planet',
+    shortName: 'South Kai',
+    zone: 'QUADRANT_KAI',
+    coordinatesLabel: 'South Quadrant · Heavy Arena',
+    mapX: 74,
+    mapY: 57,
+    nodeColor: '#FB923C',
     kaiPlanetId: 'south_kai',
-    otherworldMasterId: 'south_kai',
-    powerBias: 1.45,
-    strBias: 1.75,
-    kiBias: 1.1,
-    spdBias: 1.15,
-    endBias: 1.45,
-    masteryBonus: 6,
-    spiritXpBonus: 15,
-    staminaCostFactor: 1.05,
-    zeniMultiplier: 1.15,
+    masterId: 'south_kai',
+    powerMultiplier: 2.8,
+    statMultiplier: 2.4,
+    masteryBonusXp: 14,
+    spiritXpBonus: 44,
+    staminaCost: 26,
+    description: 'Heavy-tonnage world of Papoi where South Kai stacks 40-ton wrist and ankle weights onto contenders.',
+    trainingFocus: '40-Ton Strength & Heavy Endurance',
+    accentText: 'text-orange-300',
+    borderColor: 'border-orange-500/60',
   },
   {
-    id: 'grand_kai_planet',
-    name: "Grand Kai's Planet",
-    shortName: "Grand Kai's Planet",
-    region: 'QUADRANT_KAIS',
-    regionLabel: 'Other World Summit · Heaven',
-    guardianName: 'Grand Kai (Overseer of the Four Kais)',
-    environmentNote: 'Celestial Mansion & Golden Clouds',
-    description:
-      'The luminous paradise crowning all four quadrants—where Earth’s greatest legends gather to meditate, reduce Stamina fatigue, and earn Grand Kai’s mentorship.',
-    trainingFocusLabel: 'All-Around Power Surge, Endurance & Grand Kai Spirit XP',
-    drillName: 'Celestial Summit Sparring',
-    mapX: 492,
-    mapY: 344,
-    radius: 21,
-    nodeColor: '#A855F7',
-    glowColor: 'rgba(168, 85, 247, 0.52)',
-    accentText: 'text-purple-300',
-    borderColor: 'border-purple-500/65',
+    id: 'grand_kai_palace',
+    name: 'Grand Kai’s Planet & Palace',
+    shortName: 'Grand Kai Palace',
+    zone: 'GRAND_PALACE',
+    coordinatesLabel: 'Heavenly Zenith · Citadel',
+    mapX: 50,
+    mapY: 18,
+    nodeColor: '#FACC15',
     kaiPlanetId: 'grand_kai',
-    otherworldMasterId: 'grand_kai',
-    powerBias: 2.1,
-    strBias: 1.65,
-    kiBias: 1.65,
-    spdBias: 1.65,
-    endBias: 1.7,
-    masteryBonus: 12,
-    spiritXpBonus: 22,
-    staminaCostFactor: 0.85,
-    zeniMultiplier: 1.5,
-    supportsTournament: true,
+    masterId: 'grand_kai',
+    powerMultiplier: 4.0,
+    statMultiplier: 3.1,
+    masteryBonusXp: 20,
+    spiritXpBonus: 62,
+    staminaCost: 28,
+    description: 'Emerald and gold palace floating atop Heaven where the Grand Kai presides over all four quadrants.',
+    trainingFocus: 'Grand Kai Stewardship & Multi-Form Mastery',
+    accentText: 'text-yellow-300',
+    borderColor: 'border-yellow-500/65',
   },
   {
-    id: 'afterlife_training_grounds',
-    name: 'Afterlife Training Grounds',
-    shortName: 'Afterlife Grounds',
-    region: 'TRAINING_GROUNDS',
-    regionLabel: 'Otherworld Arena & Halo Sparring Complex',
-    guardianName: 'Pikkon, Olibu & Celestial Instructors',
-    environmentNote: 'Zero-Limits Spirit Sparring Fields',
-    description:
-      'The dedicated Afterlife Training Grounds adjacent to Grand Kai’s Palace—featuring multi-quadrant sparring rings, weighted boulder fields, and the Otherworld Tournament Stadium.',
-    trainingFocusLabel: 'Balanced Spirit Drills, All Stats & Tournament Prep',
-    drillName: 'Otherworld Champions Spar',
-    mapX: 788,
-    mapY: 292,
-    radius: 21,
+    id: 'otherworld_tournament_grounds',
+    name: 'Otherworld Tournament Grounds',
+    shortName: 'Tournament Grounds',
+    zone: 'TRAINING_GROUNDS',
+    coordinatesLabel: 'Grand Kai Stadium Ring',
+    mapX: 33,
+    mapY: 17,
+    nodeColor: '#FBBF24',
+    kaiPlanetId: 'grand_kai',
+    masterId: 'grand_kai',
+    powerMultiplier: 4.4,
+    statMultiplier: 3.35,
+    masteryBonusXp: 22,
+    spiritXpBonus: 68,
+    staminaCost: 28,
+    description: 'Colossal celestial budokai ring outside Grand Kai’s Palace where Pikkon, Olibu, and dead legends clash.',
+    trainingFocus: 'Otherworld Budokai Sparring & Ring Mastery',
+    accentText: 'text-amber-300',
+    borderColor: 'border-amber-400/70',
+  },
+  {
+    id: 'otherworld_training_grounds',
+    name: 'Otherworld Training Grounds',
+    shortName: 'Training Grounds',
+    zone: 'TRAINING_GROUNDS',
+    coordinatesLabel: 'Celestial Sparring Wing',
+    mapX: 67,
+    mapY: 18,
     nodeColor: '#34D399',
-    glowColor: 'rgba(52, 211, 153, 0.5)',
-    accentText: 'text-emerald-300',
+    kaiPlanetId: 'grand_kai',
+    masterId: 'grand_kai',
+    powerMultiplier: 4.8,
+    statMultiplier: 3.6,
+    masteryBonusXp: 24,
+    spiritXpBonus: 72,
+    staminaCost: 30,
+    description: 'Dedicated high-spirit sparring grounds outside Grand Kai’s Palace where dead warriors push past mortal limits.',
+    trainingFocus: 'Heavy Spirit Combos & Breakthrough Conditioning',
+    accentText: 'text-emerald-200',
     borderColor: 'border-emerald-400/70',
-    powerBias: 1.85,
-    strBias: 1.55,
-    kiBias: 1.55,
-    spdBias: 1.55,
-    endBias: 1.55,
-    masteryBonus: 11,
-    spiritXpBonus: 20,
-    staminaCostFactor: 0.85,
-    zeniMultiplier: 1.45,
-    isTrainingGrounds: true,
-    supportsTournament: true,
   },
   {
-    id: 'supreme_kai_planet',
-    name: "Supreme Kai's Planet",
-    shortName: 'Sacred Kai World',
-    region: 'SACRED_REALM',
-    regionLabel: 'Sacred World of the Kais · Kaioshinkai',
-    guardianName: 'Shin (East Supreme Kai), Kibito & Elder Kai',
-    environmentNote: 'Z-Sword Plateau & Ultimate Ritual',
-    description:
-      'Floating serenely outside the mortal cosmos and Otherworld alike, the Sacred World of the Kais houses the legendary Z-Sword cliffs and Elder Kai’s Potential Unleashed ritual.',
-    trainingFocusLabel: 'Transcendent PL, Mastery XP & Ultimate Ki Focus',
-    drillName: 'Z-Sword & Elder Kai Ritual Drill',
-    mapX: 885,
-    mapY: 118,
-    radius: 22,
-    nodeColor: '#FB7185',
-    glowColor: 'rgba(251, 113, 133, 0.52)',
-    accentText: 'text-rose-300',
-    borderColor: 'border-rose-400/70',
-    kaiPlanetId: 'supreme_kai',
-    powerBias: 3.1,
-    strBias: 2.1,
-    kiBias: 2.35,
-    spdBias: 2.1,
-    endBias: 2.1,
-    masteryBonus: 18,
-    spiritXpBonus: 28,
-    staminaCostFactor: 0.8,
-    zeniMultiplier: 2.0,
+    id: 'sacred_kai_realm',
+    name: 'Sacred World of the Kai',
+    shortName: 'Sacred Kai Realm',
+    zone: 'GRAND_PALACE',
+    coordinatesLabel: 'Kaioshin Realm · Outer Cosmos',
+    mapX: 88,
+    mapY: 14,
+    nodeColor: '#E879F9',
+    kaiPlanetId: 'sacred_kai',
+    masterId: 'supreme_kai',
+    powerMultiplier: 6.4,
+    statMultiplier: 4.5,
+    masteryBonusXp: 30,
+    spiritXpBonus: 90,
+    staminaCost: 32,
+    description: 'Supreme Kai’s divine sanctuary of the Z-Sword and Elder Kai’s hidden-potential awakening.',
+    trainingFocus: 'Supreme Kai Spirit Awakening & Z-Sword Mastery',
+    accentText: 'text-fuchsia-300',
+    borderColor: 'border-fuchsia-500/70',
   },
-];
-
-export const AFTERLIFE_MAP_PATHS: AfterlifeMapPath[] = [
-  { from: 'check_in_station', to: 'hell_hfil', style: 'SOLID' },
-  { from: 'check_in_station', to: 'snake_way', style: 'SERPENT' },
-  { from: 'snake_way', to: 'north_kai_planet', style: 'SERPENT' },
-  { from: 'north_kai_planet', to: 'west_kai_planet', style: 'SOLID' },
-  { from: 'north_kai_planet', to: 'east_kai_planet', style: 'SOLID' },
-  { from: 'north_kai_planet', to: 'grand_kai_planet', style: 'SOLID' },
-  { from: 'west_kai_planet', to: 'grand_kai_planet', style: 'SOLID' },
-  { from: 'east_kai_planet', to: 'south_kai_planet', style: 'SOLID' },
-  { from: 'south_kai_planet', to: 'grand_kai_planet', style: 'SOLID' },
-  { from: 'grand_kai_planet', to: 'afterlife_training_grounds', style: 'SOLID' },
-  { from: 'south_kai_planet', to: 'afterlife_training_grounds', style: 'SOLID' },
-  { from: 'east_kai_planet', to: 'afterlife_training_grounds', style: 'SOLID' },
-  { from: 'afterlife_training_grounds', to: 'supreme_kai_planet', style: 'KAI_KAI' },
-  { from: 'grand_kai_planet', to: 'supreme_kai_planet', style: 'KAI_KAI' },
+  {
+    id: 'hell_hfil',
+    name: 'HFIL / Hell (Below the Clouds)',
+    shortName: 'HFIL / Hell',
+    zone: 'LOWER_REALM',
+    coordinatesLabel: 'Below Golden Clouds · Blood Pond',
+    mapX: 25,
+    mapY: 84,
+    nodeColor: '#FB7185',
+    powerMultiplier: 2.2,
+    statMultiplier: 1.9,
+    masteryBonusXp: 11,
+    spiritXpBonus: 30,
+    staminaCost: 24,
+    description: 'Home For Infinite Losers: gnarled needle mountains beneath Snake Way where Frieza, Cell, and fallen villains relentlessly spar.',
+    trainingFocus: 'Ruthless Zenkai & Villain Survival Drills',
+    accentText: 'text-rose-300',
+    borderColor: 'border-rose-500/60',
+  },
 ];
 
 export function getAfterlifeNodeById(nodeId: string): AfterlifeMapNode {
-  return (
-    AFTERLIFE_MAP_NODES.find((node) => node.id === nodeId) ??
-    AFTERLIFE_MAP_NODES.find((node) => node.id === 'afterlife_training_grounds') ??
-    AFTERLIFE_MAP_NODES[0]
-  );
-}
-
-export function getAfterlifeNodeByKaiPlanet(kaiPlanetId: KaiPlanetId): AfterlifeMapNode | undefined {
-  return AFTERLIFE_MAP_NODES.find((node) => node.kaiPlanetId === kaiPlanetId);
+  return AFTERLIFE_MAP_NODES.find((n) => n.id === nodeId) ?? AFTERLIFE_MAP_NODES[0];
 }
 
 export function computeAfterlifeNodeDrillReward(
   player: PlayerProgress,
   node: AfterlifeMapNode
 ) {
-  const activeGravity = getEffectiveGravityConfig(player);
-  const saiyanTraining = getSaiyanTrainingModifiers(player);
-  const gearMultiplier = player.ownedGearIds.reduce((acc, gearId) => {
-    const item = TRAINING_GEAR.find((g) => g.id === gearId);
-    return acc + (item ? item.gainMultiplierBonus : 0);
-  }, 1);
-  const race = getRaceById(player.raceId);
-  const formBoost = player.activeFormId === race.baseFormId ? 1 : 1.18;
-  const legacyMult = Math.max(1, player.legacyMultiplier ?? 1);
-  const haloSpiritBonus = player.isDead ? 1.25 : 1;
-
-  const linkedKai = node.kaiPlanetId
-    ? KAI_PLANETS.find((k) => k.id === node.kaiPlanetId)
-    : undefined;
-  const kaiPowerMult = linkedKai ? Math.max(1, linkedKai.powerMultiplier) : 1;
-
-  const staminaCost = Math.max(
-    4,
-    Math.round(
-      Math.max(9, activeGravity.staminaCost * 1.1) *
-        node.staminaCostFactor *
-        (player.raceId === 'majin' ? 0.85 : 1) *
-        saiyanTraining.staminaCostMultiplier
-    )
-  );
-
-  const basePLStep = Math.max(240, Math.round(player.basePowerLevel * 0.015));
-  const powerGain = Math.max(
-    70,
-    Math.round(
-      basePLStep *
-        Math.sqrt(activeGravity.gainBoost) *
-        gearMultiplier *
-        formBoost *
-        Math.max(node.powerBias, kaiPowerMult) *
-        haloSpiritBonus *
-        legacyMult *
-        saiyanTraining.gainMultiplier *
-        0.5
-    )
-  );
-
-  const gravStatScale = Math.sqrt(activeGravity.multiplier);
-  const baseStat = 3.2 * gravStatScale;
-  const strengthGain = Math.max(
-    2,
-    Math.round(
-      baseStat *
-        node.strBias *
-        (player.raceId === 'frieza' ? 1.15 : 1) *
-        haloSpiritBonus *
-        saiyanTraining.gainMultiplier
-    )
-  );
-  const kiGain = Math.max(
-    2,
-    Math.round(
-      baseStat *
-        node.kiBias *
-        (player.raceId === 'human' ? 1.15 : 1) *
-        haloSpiritBonus *
-        saiyanTraining.gainMultiplier
-    )
-  );
-  const speedGain = Math.max(
-    2,
-    Math.round(
-      baseStat *
-        node.spdBias *
-        (player.raceId === 'human' ? 1.15 : 1) *
-        haloSpiritBonus *
-        saiyanTraining.gainMultiplier
-    )
-  );
-  const enduranceGain = Math.max(
-    2,
-    Math.round(
-      baseStat *
-        node.endBias *
-        (player.raceId === 'namekian' ? 1.15 : 1) *
-        haloSpiritBonus *
-        saiyanTraining.gainMultiplier
-    )
-  );
-
-  const zeniGain = Math.max(
-    55,
-    Math.round(135 * Math.sqrt(activeGravity.gainBoost) * node.zeniMultiplier)
-  );
-
-  const masteryGain = Math.max(
-    4,
-    Math.round(
-      (5 + node.masteryBonus) *
-        (player.raceId === 'half_saiyan' ? 1.2 : 1) *
-        saiyanTraining.masteryMultiplier
-    )
-  );
-
-  const spiritXpGain = player.isDead
-    ? Math.max(8, Math.round(node.spiritXpBonus * (player.raceId === 'saiyan' ? 1.05 : 1)))
-    : 0;
-
+  const activeKai = getKaiPlanetById(node.kaiPlanetId ?? player.activeKaiPlanetId);
   const targetMasterId: OtherworldKaiMasterId =
-    node.otherworldMasterId ?? (player.otherworldTraining?.activeMasterId ?? 'grand_kai');
+    node.masterId ?? player.otherworldTraining?.activeMasterId ?? 'north_kai';
+  const masterMeta = getOtherworldKaiMaster(targetMasterId);
+
+  const earlyDamping =
+    player.basePowerLevel < 15000
+      ? 0.45 + (player.basePowerLevel / 15000) * 0.55
+      : 1;
+  const deadSpiritBonus = player.isDead ? 1.35 : 1.0;
+
+  const powerGain = Math.max(
+    20,
+    Math.round(
+      (55 + Math.pow(Math.max(1500, player.basePowerLevel), 0.46) * 1.15) *
+        node.powerMultiplier *
+        deadSpiritBonus *
+        earlyDamping
+    )
+  );
+
+  const statBase = Math.max(
+    2,
+    Math.round(2.5 * node.statMultiplier * (player.isDead ? 1.25 : 1))
+  );
 
   return {
-    powerGain,
-    strengthGain,
-    kiGain,
-    speedGain,
-    enduranceGain,
-    zeniGain,
-    masteryGain,
-    spiritXpGain,
     targetMasterId,
-    staminaCost,
-    zenkaiGain: player.raceId === 'saiyan' ? 8 : 0,
+    masterName: masterMeta.name,
+    activeKaiName: activeKai.name,
+    powerGain,
+    strengthGain: statBase + (targetMasterId === 'south_kai' ? 2 : 0),
+    kiGain: statBase + (targetMasterId === 'east_kai' || targetMasterId === 'supreme_kai' ? 2 : 0),
+    speedGain: statBase + (targetMasterId === 'west_kai' ? 2 : 0),
+    enduranceGain: statBase + (targetMasterId === 'north_kai' ? 2 : 0),
+    zeniGain: Math.round(110 * node.powerMultiplier),
+    zenkaiGain: player.raceId === 'saiyan' ? 12 : 0,
+    masteryGain: node.masteryBonusXp,
+    spiritXpGain: player.isDead ? node.spiritXpBonus : Math.round(node.spiritXpBonus * 0.4),
+    staminaCost: node.staminaCost,
   };
 }

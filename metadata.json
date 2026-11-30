@@ -1,6 +1,6 @@
 {
   "name": "Saiyan Ascent",
-  "description": "Train in high-gravity chambers, master Ki drills, unlock iconic Saiyan transformations, and challenge legendary rivals.",
+  "description": "Train across 7 warrior races, DBZ/GT/DBS planets, Otherworld Kai grounds, Tournaments, Saga Battles, Grand Priest, Zeno, and Dragon Ball wishes.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

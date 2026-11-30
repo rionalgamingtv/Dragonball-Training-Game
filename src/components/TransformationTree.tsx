@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, Check, Lock, Sparkles } from 'lucide-react';
+import { ArrowRight, Check, Dices, Lock, Sparkles } from 'lucide-react';
 import {
   AGE_STAT_DECLINE_START,
   AGE_TRANSFORMATION_LOCK_AGE,
@@ -15,12 +15,9 @@ import {
   getTransformationAttemptInfo,
   isKaiokenFormId,
   isSaiyanBloodlineRace,
-  isSsj1FormId,
-  requiresDragonBallToUnlockForm,
 } from '../data/gameData';
 import { ActiveTab, PlayerProgress, SaiyanForm, SaiyanFormId } from '../types/game';
 import { soundEngine } from '../utils/sound';
-import { QuickRouteBar } from './QuickRouteBar';
 
 type FormFilter = 'ALL' | 'READY' | 'UNLOCKED' | 'LOCKED';
 
@@ -30,6 +27,7 @@ interface TransformationTreeProps {
   onActivateForm: (formId: SaiyanFormId) => { ok: boolean; message: string } | void;
   onSelectKaiokenMultiplier: (multiplier: number) => void;
   onNavigateTab?: (tab: ActiveTab) => void;
+  onCreateRandomSaiyan?: () => void;
 }
 
 export const TransformationTree: React.FC<TransformationTreeProps> = ({
@@ -38,6 +36,7 @@ export const TransformationTree: React.FC<TransformationTreeProps> = ({
   onActivateForm,
   onSelectKaiokenMultiplier,
   onNavigateTab,
+  onCreateRandomSaiyan,
 }) => {
   const [filter, setFilter] = useState<FormFilter>('ALL');
 
@@ -48,44 +47,29 @@ export const TransformationTree: React.FC<TransformationTreeProps> = ({
   const saiyanClassMeta = isSaiyanBloodline
     ? getSaiyanClassMeta(player.saiyanClass ?? 'low_class')
     : null;
-  const isKaiokenCapped = isSaiyanBloodline && player.canBecomeSuperSaiyan === false;
 
   const effectiveStats = getEffectiveStats(player);
   const { ageVitality } = effectiveStats;
 
   const checkFormRequirements = (form: SaiyanForm) => {
-    const meetsAge =
-      form.multiplier <= 1 ||
-      Boolean(player.hasGodhood || player.hasImmortality) ||
-      !ageVitality.isTransformLockedByAge;
+    const meetsAge = form.multiplier <= 1 || !ageVitality.isTransformLockedByAge;
     const meetsPL = player.basePowerLevel >= form.unlockPowerLevel;
     const statReqs = form.unlockStats ?? (form.unlockStat ? [form.unlockStat] : []);
     const meetsStat = statReqs.every(
       (req) => effectiveStats[req.stat] >= req.value
     );
-    const meetsBoss = form.unlockBossId
-      ? player.defeatedBossIds.includes(form.unlockBossId)
-      : true;
     const meetsMastery = form.unlockPriorFormMastery
       ? getMasteryLevel(player.formMastery[form.unlockPriorFormMastery.formId] ?? 0) >=
         form.unlockPriorFormMastery.level
       : true;
-    const meetsGodhood = form.requiresGodhood ? Boolean(player.hasGodhood) : true;
-    const requiresDragonBallWish = isKaiokenCapped && isSsj1FormId(form.id);
-    const meetsDragonBallWish = !requiresDragonBallToUnlockForm(player, form);
 
-    const allMet =
-      meetsAge && meetsPL && meetsStat && meetsBoss && meetsMastery && meetsGodhood && meetsDragonBallWish;
+    const allMet = meetsAge && meetsPL && meetsStat && meetsMastery;
     return {
       meetsAge,
       meetsPL,
       meetsStat,
       statReqs,
-      meetsBoss,
       meetsMastery,
-      meetsGodhood,
-      requiresDragonBallWish,
-      meetsDragonBallWish,
       allMet,
     };
   };
@@ -122,10 +106,18 @@ export const TransformationTree: React.FC<TransformationTreeProps> = ({
                 {race.name} Transformation Lineage
               </h2>
               {isSaiyanBloodline && saiyanClassMeta && (
-                <span
-                  className={`rounded-md border px-2 py-0.5 text-xs font-semibold ${saiyanClassMeta.borderColor} ${saiyanClassMeta.badgeBg} ${saiyanClassMeta.accentText}`}
-                >
+                <span className={`text-xs font-semibold ${saiyanClassMeta.accentText}`}>
                   {saiyanClassMeta.label}
+                </span>
+              )}
+              {isSaiyanBloodline && player.hasLegendaryBloodline && (
+                <span className="text-xs font-semibold text-lime-300">
+                  · Broly&apos;s Legendary SSJ Bloodline
+                </span>
+              )}
+              {(player.hasGodhood || player.hasImmortality) && (
+                <span className="text-xs font-semibold text-cyan-300">
+                  · {player.hasGodhood ? 'Godhood (Ageless)' : 'Immortal (Ageless)'}
                 </span>
               )}
             </div>
@@ -146,25 +138,29 @@ export const TransformationTree: React.FC<TransformationTreeProps> = ({
         </div>
 
         {onNavigateTab && (
-          <QuickRouteBar
-            title="Unlock Requirements In:"
-            onNavigate={onNavigateTab}
-            routes={[
-              { tab: 'DOJO', label: 'Training Dojo' },
-              {
-                tab: 'DRAGON_BALLS',
-                label: 'Dragon Balls',
-                badge:
-                  player.dragonBallsCollected.length >= 7 ||
-                  (player.namekDragonBallsCollected?.length ?? 0) >= 7 ||
-                  (player.superDragonBallsCollected?.length ?? 0) >= 7
-                    ? 'Summon'
-                    : undefined,
-              },
-              { tab: 'BATTLES', label: 'Saga Battles' },
-              { tab: 'ACHIEVEMENTS', label: 'Achievements' },
-            ]}
-          />
+          <div className="flex flex-wrap items-center gap-2 border-t border-slate-800/80 pt-3">
+            <span className="text-xs font-medium text-slate-400 mr-1">Quick Actions:</span>
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                onNavigateTab('DOJO');
+              }}
+              className="rounded-lg border border-slate-700 bg-slate-800/80 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-amber-400/60 hover:text-white transition-colors whitespace-nowrap shrink-0"
+            >
+              Train in Dojo
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                onNavigateTab('RACES');
+              }}
+              className="rounded-lg border border-slate-700 bg-slate-800/80 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-amber-400/60 hover:text-white transition-colors whitespace-nowrap shrink-0"
+            >
+              Switch Race &amp; Age
+            </button>
+          </div>
         )}
       </div>
 
@@ -183,8 +179,8 @@ export const TransformationTree: React.FC<TransformationTreeProps> = ({
                   Transformations Sealed After Age {AGE_TRANSFORMATION_LOCK_AGE} ({ageVitality.age} yrs):
                 </strong>{' '}
                 Your body has grown too old to sustain any transformations, and Strength, Ki Control, Speed, and Endurance are reduced by{' '}
-                <strong className="font-mono-tabular text-white">-{ageVitality.statLossPct}%</strong>. Wish for{' '}
-                <strong className="text-amber-300">Youth</strong> on the Dragon Balls to restore your prime and transform again!
+                <strong className="font-mono-tabular text-white">-{ageVitality.statLossPct}%</strong>. Adjust or reset your age in{' '}
+                <strong className="text-amber-300">Races</strong> to restore your prime and transform again!
               </>
             ) : (
               <>
@@ -201,36 +197,11 @@ export const TransformationTree: React.FC<TransformationTreeProps> = ({
               type="button"
               onClick={() => {
                 soundEngine.playClick();
-                onNavigateTab('DRAGON_BALLS');
+                onNavigateTab('RACES');
               }}
               className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-3.5 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400 transition-colors whitespace-nowrap shrink-0"
             >
-              Wish for Youth
-              <ArrowRight className="h-3.5 w-3.5" />
-            </button>
-          )}
-        </div>
-      )}
-
-      {isKaiokenCapped && (
-        <div className="rounded-xl border border-red-500/40 bg-red-950/20 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-red-200">
-          <div>
-            <strong className="font-semibold text-red-300">Bloodline Limit — Kaioken Peak:</strong>{' '}
-            This {saiyanClassMeta?.label ?? 'Saiyan'} {race.shortName} cannot awaken Super Saiyan through normal training —{' '}
-            <strong className="text-white">Kaioken (scalable up to x100)</strong> is your natural ceiling.{' '}
-            However, <strong className="text-amber-300">Super Saiyan (SSJ1)</strong> can be unlocked by{' '}
-            <strong className="text-white">wishing on the Dragon Balls</strong> (SSJ2 and higher remain sealed).
-          </div>
-          {onNavigateTab && (
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.playClick();
-                onNavigateTab('DRAGON_BALLS');
-              }}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-3.5 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400 transition-colors whitespace-nowrap shrink-0"
-            >
-              Wish for SSJ1
+              Adjust Age in Races
               <ArrowRight className="h-3.5 w-3.5" />
             </button>
           )}
@@ -292,11 +263,7 @@ export const TransformationTree: React.FC<TransformationTreeProps> = ({
 
             const lockedAction: { tab: ActiveTab; label: string } | null = !isUnlocked && !reqs.allMet
               ? !reqs.meetsAge
-                ? { tab: 'DRAGON_BALLS', label: 'Wish for Youth' }
-                : !reqs.meetsDragonBallWish || !reqs.meetsGodhood
-                ? { tab: 'DRAGON_BALLS', label: 'Dragon Balls' }
-                : !reqs.meetsBoss
-                ? { tab: 'BATTLES', label: 'Saga Battles' }
+                ? { tab: 'RACES', label: 'Adjust Age' }
                 : { tab: 'DOJO', label: 'Train in Dojo' }
               : null;
 
@@ -357,33 +324,9 @@ export const TransformationTree: React.FC<TransformationTreeProps> = ({
                       {form.multiplier > 1 && !reqs.meetsAge && (
                         <div className="flex items-center justify-between">
                           <span className="text-rose-400 font-medium">
-                            Age {AGE_TRANSFORMATION_LOCK_AGE} or younger (Currently {ageVitality.age} yrs — Wish for Youth)
+                            Age {AGE_TRANSFORMATION_LOCK_AGE} or younger (Currently {ageVitality.age} yrs — Adjust Age in Races)
                           </span>
                           <Lock className="h-3.5 w-3.5 text-rose-400" />
-                        </div>
-                      )}
-                      {reqs.requiresDragonBallWish && (
-                        <div className="flex items-center justify-between">
-                          <span className={reqs.meetsDragonBallWish ? 'text-emerald-400' : 'text-amber-300 font-medium'}>
-                            Must be unlocked by Dragon Balls (Wish for SSJ1)
-                          </span>
-                          {reqs.meetsDragonBallWish ? (
-                            <Check className="h-3.5 w-3.5 text-emerald-400" />
-                          ) : (
-                            <Lock className="h-3.5 w-3.5 text-amber-400" />
-                          )}
-                        </div>
-                      )}
-                      {form.requiresGodhood && (
-                        <div className="flex items-center justify-between">
-                          <span className={reqs.meetsGodhood ? 'text-emerald-400' : 'text-rose-400 font-medium'}>
-                            Divine Godhood (Wish on Dragon Balls)
-                          </span>
-                          {reqs.meetsGodhood ? (
-                            <Check className="h-3.5 w-3.5 text-emerald-400" />
-                          ) : (
-                            <Lock className="h-3.5 w-3.5 text-rose-400" />
-                          )}
                         </div>
                       )}
                       {form.unlockPowerLevel > 0 && (
@@ -423,19 +366,6 @@ export const TransformationTree: React.FC<TransformationTreeProps> = ({
                             {form.unlockPriorFormMastery.label}
                           </span>
                           {reqs.meetsMastery ? (
-                            <Check className="h-3.5 w-3.5 text-emerald-400" />
-                          ) : (
-                            <Lock className="h-3.5 w-3.5 text-slate-500" />
-                          )}
-                        </div>
-                      )}
-
-                      {form.unlockBossName && (
-                        <div className="flex items-center justify-between">
-                          <span className={reqs.meetsBoss ? 'text-emerald-400' : 'text-slate-400'}>
-                            Defeat {form.unlockBossName}
-                          </span>
-                          {reqs.meetsBoss ? (
                             <Check className="h-3.5 w-3.5 text-emerald-400" />
                           ) : (
                             <Lock className="h-3.5 w-3.5 text-slate-500" />
@@ -557,8 +487,6 @@ export const TransformationTree: React.FC<TransformationTreeProps> = ({
                           </>
                         ) : !reqs.meetsAge ? (
                           `Sealed After Age ${AGE_TRANSFORMATION_LOCK_AGE}`
-                        ) : !reqs.meetsDragonBallWish ? (
-                          'Requires Dragon Ball Wish'
                         ) : (
                           'Requirements Pending'
                         )}
@@ -582,6 +510,43 @@ export const TransformationTree: React.FC<TransformationTreeProps> = ({
               </article>
             );
           })}
+        </div>
+      )}
+
+      {isSaiyanBloodline && !player.hasLegendaryBloodline && (
+        <div className="rounded-xl border border-lime-500/30 bg-[#101A17] p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-1 max-w-2xl">
+            <p className="text-xs font-bold text-lime-300">
+              Bloodline Exclusive: Broly&apos;s Legendary Super Saiyan (125x &amp; 650,000x)
+            </p>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              This Saiyan warrior carries a Standard Bloodline, so Broly&apos;s Legendary Super Saiyan forms are not in their lineage. Newly created random Saiyan warriors have a rare chance to be born with this exclusive bloodline.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {onCreateRandomSaiyan && (
+              <button
+                type="button"
+                onClick={onCreateRandomSaiyan}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-lime-500/50 bg-lime-500/15 px-3.5 py-2 text-xs font-semibold text-lime-200 hover:bg-lime-500/25 transition-colors whitespace-nowrap shrink-0"
+              >
+                <Dices className="h-3.5 w-3.5 text-lime-300" />
+                Create Random Saiyan
+              </button>
+            )}
+            {onNavigateTab && (
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  onNavigateTab('RACES');
+                }}
+                className="rounded-lg border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:text-white transition-colors whitespace-nowrap shrink-0"
+              >
+                Open Races
+              </button>
+            )}
+          </div>
         </div>
       )}
     </section>

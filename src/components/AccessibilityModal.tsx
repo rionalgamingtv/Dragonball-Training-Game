@@ -166,7 +166,7 @@ export const AccessibilityModal: React.FC<AccessibilityModalProps> = ({
               <div>
                 <p className="text-sm font-semibold text-white">Keyboard Shortcut Badges</p>
                 <p className="text-xs text-slate-400">
-                  Display number keys (1–0) on navigation buttons for instant section switching.
+                  Display number keys (1–8) on navigation buttons for instant section switching.
                 </p>
               </div>
             </div>
@@ -192,9 +192,9 @@ export const AccessibilityModal: React.FC<AccessibilityModalProps> = ({
         {/* Keyboard Shortcut Directory */}
         <div className="rounded-lg border border-slate-800 bg-[#0B101B] p-4 space-y-2.5">
           <p className="text-xs font-semibold text-amber-300">
-            Quick Keyboard Navigation (press keys 1–0 anywhere outside text inputs)
+            Quick Keyboard Navigation (press keys 1–8 anywhere outside text inputs)
           </p>
-          <div className="grid grid-cols-2 gap-2 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
             {GAME_NAV_DESTINATIONS.map((dest) => (
               <div key={dest.id} className="flex items-center justify-between gap-2 text-slate-300">
                 <span className="truncate">{dest.label}</span>
