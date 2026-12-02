@@ -448,7 +448,8 @@ export function computePlanetaryTrainingReward(
       ? 1.2
       : 1;
 
-  const basePlGain = Math.max(
+  const isDivineOrImmortal = Boolean(player.hasGodhood || (player as any).hasImmortality);
+  const basePlGain = isDivineOrImmortal ? 0 : Math.max(
     14,
     Math.round(
       95 *
@@ -459,7 +460,7 @@ export function computePlanetaryTrainingReward(
     )
   );
 
-  const statBase = Math.max(2, Math.round(2.5 * planet.statMultiplier * classScale));
+  const statBase = isDivineOrImmortal ? 0 : Math.max(2, Math.round(2.5 * planet.statMultiplier * classScale));
 
   return {
     powerGain: basePlGain,

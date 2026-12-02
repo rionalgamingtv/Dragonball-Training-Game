@@ -1,17 +1,18 @@
 appId: com.saiyanascent.rpg
 productName: Saiyan Ascent
+electronVersion: '35.0.0'
+asar: true
 directories:
   output: release
   buildResources: public
 files:
   - dist/**/*
   - desktop/main.cjs
-  - public/favicon.ico
-  - public/pwa-512x512.png
+  - public/**/*
 extraMetadata:
   main: desktop/main.cjs
 win:
-  icon: public/favicon.ico
+  icon: public/pwa-512x512.png
   target:
     - target: nsis
       arch:
@@ -24,5 +25,3 @@ nsis:
   createStartMenuShortcut: true
   shortcutName: Saiyan Ascent
   uninstallDisplayName: Saiyan Ascent
-  installerIcon: public/favicon.ico
-  uninstallerIcon: public/favicon.ico

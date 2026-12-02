@@ -220,7 +220,7 @@ export const GalaxyMapView: React.FC<GalaxyMapViewProps> = ({
     : 0;
 
   const selectedDrillReward = computePlanetaryTrainingReward(player, selectedPlanet);
-  const canAffordDrill = player.stamina >= selectedDrillReward.staminaCost;
+  const canAffordDrill = player.hasGodhood || player.hasImmortality || player.stamina >= selectedDrillReward.staminaCost;
 
   return (
     <div className="space-y-5">

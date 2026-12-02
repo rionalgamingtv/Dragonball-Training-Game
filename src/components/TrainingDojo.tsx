@@ -255,7 +255,7 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
   const kiMasteryNodeTimerRef = useRef<number | null>(null);
   const kiMasteryScoreRef = useRef<number>(0);
 
-  const canAffordStamina = player.stamina >= effectiveStaminaCost;
+  const canAffordStamina = player.hasGodhood || player.hasImmortality || player.stamina >= effectiveStaminaCost;
 
   const stopAllLoops = useCallback(() => {
     if (rafRef.current !== null) {

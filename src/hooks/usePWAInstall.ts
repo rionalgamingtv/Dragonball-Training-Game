@@ -12,10 +12,12 @@ export function usePWAInstall() {
   const [isWindows, setIsWindows] = useState(true);
   const [isEdge, setIsEdge] = useState(false);
   const [isEmbeddedFrame, setIsEmbeddedFrame] = useState(false);
+  const [installError, setInstallError] = useState<string | null>(null);
 
   useEffect(() => {
     const isStandalone =
-      window.matchMedia('(display-mode: standalone)').matches ||
+      (typeof window.matchMedia === 'function' &&
+        window.matchMedia('(display-mode: standalone)').matches) ||
       (window.navigator as unknown as { standalone?: boolean }).standalone === true;
     setIsInstalled(isStandalone);
 
@@ -31,12 +33,14 @@ export function usePWAInstall() {
 
     const handleBeforeInstallPrompt = (e: Event) => {
       e.preventDefault();
+      setInstallError(null);
       setDeferredPrompt(e as BeforeInstallPromptEvent);
     };
 
     const handleAppInstalled = () => {
       setIsInstalled(true);
       setDeferredPrompt(null);
+      setInstallError(null);
     };
 
     window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
@@ -49,15 +53,27 @@ export function usePWAInstall() {
   }, []);
 
   const install = async (): Promise<boolean> => {
-    if (!deferredPrompt) return false;
-    await deferredPrompt.prompt();
-    const { outcome } = await deferredPrompt.userChoice;
-    if (outcome === 'accepted') {
-      setIsInstalled(true);
-      setDeferredPrompt(null);
-      return true;
+    if (!deferredPrompt) {
+      setInstallError('Browser install prompt is not ready. Use Edge/Chrome Apps menu or the .bat installer below.');
+      return false;
     }
-    return false;
+    setInstallError(null);
+    const promptEvent = deferredPrompt;
+    setDeferredPrompt(null);
+    try {
+      await promptEvent.prompt();
+      const { outcome } = await promptEvent.userChoice;
+      if (outcome === 'accepted') {
+        setIsInstalled(true);
+        return true;
+      }
+      setInstallError('Installation was dismissed. You can retry via browser menu or the .bat installer.');
+      return false;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to launch browser install prompt.';
+      setInstallError(msg);
+      return false;
+    }
   };
 
   return {
@@ -67,6 +83,7 @@ export function usePWAInstall() {
     isWindows,
     isEdge,
     isEmbeddedFrame,
+    installError,
     install,
   };
 }

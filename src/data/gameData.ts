@@ -1626,7 +1626,7 @@ export const AFTERLIFE_DURATION_MS = 30 * 60 * 1000; // 30 minutes
 export const GRAND_PRIEST_EXILE_MS = 7 * 24 * 60 * 60 * 1000; // 1 week (7 days)
 export const EARTH_DRAGON_BALL_MAX_USES_BEFORE_STONE = 5;
 export const EARTH_DRAGON_BALL_STONE_DURATION_MS = 15 * 60 * 1000; // 15 minutes
-export const MAX_POWER_LEVEL = 990_000_000_000_000; // 990 Trillion cap
+export const MAX_POWER_LEVEL = 5_000_000_000_000_000; // 5 Quadrillion cap
 export const GRAND_PRIEST_POWER_LEVEL = 800_000_000_000_000; // 800 Trillion
 export const ZENO_BOSS_POWER_LEVEL = 950_000_000_000_000; // 950 Trillion
 
@@ -2733,11 +2733,13 @@ export function computeGravityStrainRisk(
       reason: '1x Earth baseline gravity — safe for all training.',
     };
   }
-  if (player.isDead || player.hasImmortality) {
+  if (player.isDead || player.hasImmortality || player.hasGodhood) {
     return {
       deathRiskPct: 0,
       riskLevel: 'SAFE',
-      reason: player.hasImmortality
+      reason: player.hasGodhood
+        ? 'Divine Godhood transcends mortal physical collapse in extreme gravity.'
+        : player.hasImmortality
         ? 'Immortal body endures gravity strain without fatal collapse.'
         : 'Spirit bodies cannot suffer mortal collapse.',
     };
@@ -2869,7 +2871,9 @@ export function computeDojoAutoCycleReward(player: PlayerProgress, focus: AutoTr
 
   const mentorMods = getActiveMentorModifiers(player);
 
-  const powerGain = Math.max(
+  const isDivineOrImmortal = Boolean(player.hasGodhood || player.hasImmortality);
+
+  const powerGain = isDivineOrImmortal ? 0 : Math.max(
     4,
     Math.round(
       32 *
@@ -2891,31 +2895,33 @@ export function computeDojoAutoCycleReward(player: PlayerProgress, focus: AutoTr
       androidPowerBonus
   );
 
-  let strengthGain = Math.max(1, Math.round(1.8 * gravityStatScale));
-  let kiGain = Math.max(1, Math.round(1.8 * gravityStatScale));
-  let speedGain = Math.max(1, Math.round(1.8 * gravityStatScale));
-  let enduranceGain = Math.max(1, Math.round(1.8 * gravityStatScale));
+  let strengthGain = isDivineOrImmortal ? 0 : Math.max(1, Math.round(1.8 * gravityStatScale));
+  let kiGain = isDivineOrImmortal ? 0 : Math.max(1, Math.round(1.8 * gravityStatScale));
+  let speedGain = isDivineOrImmortal ? 0 : Math.max(1, Math.round(1.8 * gravityStatScale));
+  let enduranceGain = isDivineOrImmortal ? 0 : Math.max(1, Math.round(1.8 * gravityStatScale));
 
-  if (focus === 'STRENGTH') {
-    strengthGain = Math.max(2, Math.round(4 * gravityStatScale));
-    enduranceGain = Math.max(1, Math.round(1.8 * gravityStatScale));
-    kiGain = 1;
-    speedGain = 1;
-  } else if (focus === 'KI') {
-    kiGain = Math.max(2, Math.round(4 * gravityStatScale));
-    enduranceGain = Math.max(1, Math.round(1.8 * gravityStatScale));
-    strengthGain = 1;
-    speedGain = 1;
-  } else if (focus === 'SPEED') {
-    speedGain = Math.max(2, Math.round(4 * gravityStatScale));
-    strengthGain = Math.max(1, Math.round(1.8 * gravityStatScale));
-    kiGain = 1;
-    enduranceGain = 1;
-  } else if (focus === 'ENDURANCE') {
-    enduranceGain = Math.max(2, Math.round(4 * gravityStatScale));
-    strengthGain = Math.max(1, Math.round(1.8 * gravityStatScale));
-    kiGain = 1;
-    speedGain = 1;
+  if (!isDivineOrImmortal) {
+    if (focus === 'STRENGTH') {
+      strengthGain = Math.max(2, Math.round(4 * gravityStatScale));
+      enduranceGain = Math.max(1, Math.round(1.8 * gravityStatScale));
+      kiGain = 1;
+      speedGain = 1;
+    } else if (focus === 'KI') {
+      kiGain = Math.max(2, Math.round(4 * gravityStatScale));
+      enduranceGain = Math.max(1, Math.round(1.8 * gravityStatScale));
+      strengthGain = 1;
+      speedGain = 1;
+    } else if (focus === 'SPEED') {
+      speedGain = Math.max(2, Math.round(4 * gravityStatScale));
+      strengthGain = Math.max(1, Math.round(1.8 * gravityStatScale));
+      kiGain = 1;
+      enduranceGain = 1;
+    } else if (focus === 'ENDURANCE') {
+      enduranceGain = Math.max(2, Math.round(4 * gravityStatScale));
+      strengthGain = Math.max(1, Math.round(1.8 * gravityStatScale));
+      kiGain = 1;
+      speedGain = 1;
+    }
   }
 
   strengthGain = Math.max(

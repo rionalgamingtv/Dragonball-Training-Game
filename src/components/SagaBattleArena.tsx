@@ -774,6 +774,51 @@ export const SagaBattleArena: React.FC<SagaBattleArenaProps> = ({
             )}
           </div>
 
+          {/* Visual Battle Clash Stage */}
+          <div className="relative overflow-hidden rounded-xl border border-slate-700 bg-gradient-to-r from-slate-950 via-[#0D1320] to-slate-950 p-6 flex flex-col sm:flex-row items-center justify-between gap-6">
+            <div className="flex items-center gap-3.5 z-10">
+              <div className="relative flex h-16 w-16 sm:h-20 sm:w-20 items-center justify-center rounded-xl border-2 border-emerald-500/60 bg-emerald-500/10 shadow-lg shadow-emerald-500/20">
+                <div className="absolute inset-0 rounded-xl bg-gradient-to-tr from-emerald-500/20 to-sky-500/20 animate-pulse" />
+                <Swords className="h-8 w-8 text-emerald-300 relative z-10" />
+              </div>
+              <div className="space-y-0.5">
+                <span className="inline-block rounded bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300 uppercase">
+                  {player.raceId} · {activeForm.shortName}
+                </span>
+                <h4 className="font-display text-lg text-white">{player.warriorName}</h4>
+                <p className="font-mono-tabular text-xs text-emerald-400">PL {formatPowerNumber(effectivePL)}</p>
+              </div>
+            </div>
+
+            <div className="relative flex flex-col items-center justify-center z-10 py-2 sm:py-0">
+              <div className="absolute -inset-4 bg-rose-500/10 blur-xl rounded-full animate-pulse" />
+              <div className="flex items-center gap-2 font-display text-xl sm:text-2xl tracking-widest text-rose-400 drop-shadow-[0_0_12px_rgba(244,63,94,0.6)]">
+                <span>VS</span>
+              </div>
+              <div className="flex items-center gap-1 mt-1">
+                <div className="h-1.5 w-12 rounded-full bg-gradient-to-r from-emerald-500 to-rose-500 animate-pulse" />
+                <div className="h-2 w-2 rounded-full bg-white animate-ping" />
+                <div className="h-1.5 w-12 rounded-full bg-gradient-to-r from-rose-500 to-amber-400 animate-pulse" />
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3.5 z-10 sm:flex-row-reverse sm:text-right">
+              <div className="relative flex h-16 w-16 sm:h-20 sm:w-20 items-center justify-center rounded-xl border-2 border-rose-500/60 bg-rose-500/10 shadow-lg shadow-rose-500/20">
+                <div className="absolute inset-0 rounded-xl bg-gradient-to-tr from-rose-500/20 to-amber-500/20 animate-pulse" />
+                <Flame className="h-8 w-8 text-rose-300 relative z-10" />
+              </div>
+              <div className="space-y-0.5">
+                <span className="inline-block rounded bg-rose-500/20 px-2 py-0.5 text-[10px] font-bold text-rose-300 uppercase">
+                  {battle.boss.saga}
+                </span>
+                <h4 className="font-display text-lg text-white">{battle.boss.name}</h4>
+                <p className="font-mono-tabular text-xs text-rose-400">PL {formatPowerNumber(battle.boss.powerLevel)}</p>
+              </div>
+            </div>
+
+            <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(244,63,94,0.12),transparent_70%)]" />
+          </div>
+
           {/* HP & Ki Bars */}
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="rounded-lg border border-slate-800 bg-[#070B14] p-4 space-y-2.5">

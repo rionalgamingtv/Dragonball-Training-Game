@@ -1599,7 +1599,7 @@ export default function App() {
       setPlayer((prev) => {
         const reward = computeDojoAutoCycleReward(prev, autoTrainingFocus);
 
-        if (prev.stamina < reward.staminaCost) {
+        if (prev.stamina < reward.staminaCost && !prev.hasGodhood && !prev.hasImmortality) {
           const restRecoverStep =
             autoRestMode === 'SLEEP'
               ? hasCapsuleTech(prev, 'med_pod')
@@ -1633,12 +1633,13 @@ export default function App() {
         }
 
         const activeGrav = getEffectiveGravityConfig(prev);
-        const postStamina = Math.max(0, prev.stamina - reward.staminaCost);
+        const postStamina = (prev.hasGodhood || prev.hasImmortality) ? prev.stamina : Math.max(0, prev.stamina - reward.staminaCost);
         const strain = computeGravityStrainRisk(prev, activeGrav.multiplier, postStamina);
 
         if (
           !prev.isDead &&
           !prev.hasImmortality &&
+          !prev.hasGodhood &&
           strain.deathRiskPct > 0 &&
           Math.random() * 100 < strain.deathRiskPct
         ) {
@@ -2226,7 +2227,8 @@ export default function App() {
 
       const activeGravMultiplier = prev.customGravityMultiplier ?? 1;
       const gravityGainFactor = 0.5 + (activeGravMultiplier * 0.45);
-      const powerGain = Math.max(
+      const isDivineOrImmortal = Boolean(prev.hasGodhood || prev.hasImmortality);
+      const powerGain = isDivineOrImmortal ? 0 : Math.max(
         2,
         Math.round(
           reward.powerGain *
@@ -2238,19 +2240,20 @@ export default function App() {
             mentorMods.drillPLMultiplier
         )
       );
-      const strengthGain = Math.round(reward.strengthGain * friezaStrBonus);
-      const kiGain = Math.round(reward.kiGain * humanKiSpdBonus);
-      const speedGain = Math.round(reward.speedGain * humanKiSpdBonus);
-      const enduranceGain = Math.round(reward.enduranceGain * namekEndBonus);
+      const strengthGain = isDivineOrImmortal ? 0 : Math.round(reward.strengthGain * friezaStrBonus);
+      const kiGain = isDivineOrImmortal ? 0 : Math.round(reward.kiGain * humanKiSpdBonus);
+      const speedGain = isDivineOrImmortal ? 0 : Math.round(reward.speedGain * humanKiSpdBonus);
+      const enduranceGain = isDivineOrImmortal ? 0 : Math.round(reward.enduranceGain * namekEndBonus);
       const zeniGain = Math.round(reward.zeniGain * androidPowerBonus * activeGalaxy.zeniMultiplier);
-      const staminaCost = Math.max(1, Math.round(reward.staminaCost));
-      const postStamina = Math.max(0, prev.stamina - staminaCost);
+      const staminaCost = (prev.hasGodhood || prev.hasImmortality) ? 0 : Math.max(1, Math.round(reward.staminaCost));
+      const postStamina = (prev.hasGodhood || prev.hasImmortality) ? prev.stamina : Math.max(0, prev.stamina - staminaCost);
       const activeGrav = getEffectiveGravityConfig(prev);
       const strain = computeGravityStrainRisk(prev, activeGrav.multiplier, postStamina);
 
       if (
         !prev.isDead &&
         !prev.hasImmortality &&
+        !prev.hasGodhood &&
         strain.deathRiskPct > 0 &&
         Math.random() * 100 < strain.deathRiskPct
       ) {
@@ -2392,6 +2395,20 @@ export default function App() {
         [prev.activeFormId]: nextMasteryXp,
       };
 
+      const ow = sanitizeOtherworldTraining(prev.otherworldTraining);
+      const activeMasterId = ow.activeMasterId ?? 'north_kai';
+      const masterCurr = ow.masterProgress[activeMasterId] ?? { xp: 0, drillsCompleted: 0 };
+      const nextOw = isDivineOrImmortal ? {
+        activeMasterId,
+        masterProgress: {
+          ...ow.masterProgress,
+          [activeMasterId]: {
+            xp: masterCurr.xp + 40,
+            drillsCompleted: masterCurr.drillsCompleted + 1,
+          },
+        },
+      } : ow;
+
       const nextState: PlayerProgress = {
         ...prev,
         basePowerLevel: nextBasePL,
@@ -2412,6 +2429,7 @@ export default function App() {
         maxSpeedDrills: Math.max(prev.maxSpeedDrills ?? 0, reward.speedScore ?? 0),
         trainingActivityLog: nextLog,
         formMastery: nextFormMastery,
+        otherworldTraining: nextOw,
         powerHistory: prev.powerHistory,
       };
 
@@ -2805,7 +2823,7 @@ export default function App() {
           zenkaiGain: baseReward.zenkaiGain + 6,
         }
       : baseReward;
-    if (player.stamina < reward.staminaCost) {
+    if (player.stamina < reward.staminaCost && !player.hasGodhood && !player.hasImmortality) {
       return { summary: 'Low stamina — meditate or use a Senzu Bean first.' };
     }
 
@@ -2882,6 +2900,21 @@ export default function App() {
         });
       }
 
+      const isDivineOrImmortal = Boolean(prev.hasGodhood || prev.hasImmortality);
+      const ow = sanitizeOtherworldTraining(prev.otherworldTraining);
+      const activeMasterId = ow.activeMasterId ?? 'north_kai';
+      const masterCurr = ow.masterProgress[activeMasterId] ?? { xp: 0, drillsCompleted: 0 };
+      const nextOw = isDivineOrImmortal ? {
+        activeMasterId,
+        masterProgress: {
+          ...ow.masterProgress,
+          [activeMasterId]: {
+            xp: masterCurr.xp + 45,
+            drillsCompleted: masterCurr.drillsCompleted + 1,
+          },
+        },
+      } : ow;
+
       const nextState: PlayerProgress = {
         ...prev,
         basePowerLevel: nextBasePL,
@@ -2890,7 +2923,7 @@ export default function App() {
         maxKi: prev.maxKi + reward.kiGain * 2,
         speed: prev.speed + reward.speedGain,
         endurance: prev.endurance + reward.enduranceGain,
-        stamina: Math.max(0, prev.stamina - reward.staminaCost),
+        stamina: (prev.hasGodhood || prev.hasImmortality) ? prev.stamina : Math.max(0, prev.stamina - reward.staminaCost),
         zeni: prev.zeni + reward.zeniGain,
         zenkaiCharge: nextZenkai,
         zenkaiCount: nextZenkaiCount,
@@ -2899,6 +2932,7 @@ export default function App() {
         namekDragonBallsCollected: namekBalls,
         superDragonBallsCollected: superBalls,
         trainingActivityLog: nextLog,
+        otherworldTraining: nextOw,
         powerHistory: prev.powerHistory,
       };
 
@@ -3110,7 +3144,7 @@ export default function App() {
     }
 
     const reward = computeAfterlifeNodeDrillReward(player, node);
-    if (player.stamina < reward.staminaCost) {
+    if (player.stamina < reward.staminaCost && !player.hasGodhood && !player.hasImmortality) {
       return { summary: 'Low stamina — meditate or use a Senzu Bean first.' };
     }
     const summary = `${node.name}: +${formatPowerNumber(reward.powerGain)} Base PL · +${reward.masteryGain} Mastery XP · +${reward.spiritXpGain} Spirit XP`;
@@ -3151,7 +3185,7 @@ export default function App() {
         maxKi: prev.maxKi + reward.kiGain * 2,
         speed: prev.speed + reward.speedGain,
         endurance: prev.endurance + reward.enduranceGain,
-        stamina: Math.max(0, prev.stamina - reward.staminaCost),
+        stamina: (prev.hasGodhood || prev.hasImmortality) ? prev.stamina : Math.max(0, prev.stamina - reward.staminaCost),
         zeni: prev.zeni + reward.zeniGain,
         totalDrillsCompleted: prev.totalDrillsCompleted + 1,
         afterlifeLocation: prev.isDead ? mappedZone : prev.afterlifeLocation,
@@ -3787,7 +3821,7 @@ export default function App() {
     if (player.timeChamberCooldownUntil && player.timeChamberCooldownUntil > now) {
       return { summary: 'Hyperbolic Time Chamber door is cooling down — recover briefly.' };
     }
-    if (player.stamina < chamberYieldPreview.staminaCost) {
+    if (player.stamina < chamberYieldPreview.staminaCost && !player.hasGodhood && !player.hasImmortality) {
       return { summary: 'Low stamina — meditate or eat a Senzu Bean before entering the Chamber.' };
     }
     if (player.zeni < chamberYieldPreview.zeniCost) {
@@ -3813,7 +3847,7 @@ export default function App() {
         maxKi: prev.maxKi + preview.statGainEach * 2,
         speed: prev.speed + preview.statGainEach,
         endurance: prev.endurance + preview.statGainEach,
-        stamina: Math.max(0, prev.stamina - preview.staminaCost),
+        stamina: (prev.hasGodhood || prev.hasImmortality) ? prev.stamina : Math.max(0, prev.stamina - preview.staminaCost),
         zeni: prev.zeni - preview.zeniCost,
         worldYear: nextWorldYear,
         birthWorldYear: ageEffects.birthWorldYear,
@@ -3949,7 +3983,7 @@ export default function App() {
     if (!mentor) {
       return { summary: 'Select an active Mentor before sparring.' };
     }
-    if (player.stamina < 24) {
+    if (player.stamina < 24 && !player.hasGodhood && !player.hasImmortality) {
       return { summary: 'Low stamina — meditate or eat a Senzu Bean before sparring.' };
     }
 
@@ -3970,7 +4004,7 @@ export default function App() {
     setShakeKey((k) => k + 1);
     triggerVisualAction('STRIKE', `Sparring · ${mentor.name}`, 2400);
     setPlayer((prev) => {
-      if (prev.stamina < 24 || prev.activeMentorId !== mentor.id) return prev;
+      if ((prev.stamina < 24 && !prev.hasGodhood && !prev.hasImmortality) || prev.activeMentorId !== mentor.id) return prev;
       const unlocked = sanitizeUnlockedMentors(prev.unlockedMentorIds);
       const nextBasePL = Math.min(MAX_POWER_LEVEL, prev.basePowerLevel + plGain);
       const nextBonds = sanitizeMentorBonds(
@@ -3991,7 +4025,7 @@ export default function App() {
         maxKi: prev.maxKi + kiAdd * 2,
         speed: prev.speed + spdAdd,
         endurance: prev.endurance + endAdd,
-        stamina: Math.max(0, prev.stamina - 24),
+        stamina: (prev.hasGodhood || prev.hasImmortality) ? prev.stamina : Math.max(0, prev.stamina - 24),
         mentorBondLevels: nextBonds,
         formMastery: {
           ...prev.formMastery,
@@ -4153,7 +4187,7 @@ export default function App() {
     if (curr.length >= 7) {
       return { summary: 'All 7 Dragon Balls in this set are already gathered!' };
     }
-    if (player.stamina < 12) {
+    if (player.stamina < 12 && !player.hasGodhood && !player.hasImmortality) {
       return { summary: 'Low stamina — meditate or use a Senzu Bean before radar sweeps.' };
     }
 
@@ -4169,7 +4203,7 @@ export default function App() {
 
     setPlayer((prev) => ({
       ...prev,
-      stamina: Math.max(0, prev.stamina - 12),
+      stamina: (prev.hasGodhood || prev.hasImmortality) ? prev.stamina : Math.max(0, prev.stamina - 12),
       dragonBallsCollected: dragonType === 'EARTH' ? updated : prev.dragonBallsCollected,
       namekDragonBallsCollected: dragonType === 'NAMEK' ? updated : prev.namekDragonBallsCollected,
       superDragonBallsCollected: dragonType === 'SUPER' ? updated : prev.superDragonBallsCollected,
@@ -4248,6 +4282,14 @@ export default function App() {
         nextEndurance += 160;
         wishTitle = 'Grant Eternal Immortality';
         outcomeSummary = 'Ageless vitality & +160 Endurance granted.';
+      } else if (wishId === 'REMOVE_GODHOOD') {
+        nextHasGodhood = false;
+        wishTitle = 'Relinquish Divine Godhood';
+        outcomeSummary = 'Divine godhood relinquished — returned to mortal status.';
+      } else if (wishId === 'REMOVE_IMMORTALITY') {
+        nextHasImmortality = false;
+        wishTitle = 'Relinquish Eternal Immortality';
+        outcomeSummary = 'Eternal immortality relinquished — returned to normal mortal aging.';
       } else if (wishId === 'REVIVE_AFTERLIFE') {
         const wasInHfil = prev.yemmaVerdict === 'HFIL';
         nextIsDead = false;

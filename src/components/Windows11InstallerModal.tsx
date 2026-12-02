@@ -3,9 +3,86 @@ import { Check, Copy, Download, Monitor, Terminal, WifiOff, X } from 'lucide-rea
 import { useOnlineStatus, usePWAInstall } from '../hooks/usePWAInstall';
 import { soundEngine } from '../utils/sound';
 
+function encodePowerShellBase64(script: string): string {
+  const bytes = new Uint8Array(script.length * 2);
+  for (let i = 0; i < script.length; i += 1) {
+    const code = script.charCodeAt(i);
+    bytes[i * 2] = code & 0xff;
+    bytes[i * 2 + 1] = (code >> 8) & 0xff;
+  }
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 1) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary);
+}
+
+function buildWindows11PowerShellScript(): string {
+  return [
+    "$ErrorActionPreference='Stop'",
+    'try {',
+    '  $appUrl=$env:SA_APP_URL',
+    '  $iconUrl=$env:SA_ICON_URL',
+    '  if([string]::IsNullOrWhiteSpace($appUrl)){throw "Missing target app URL."}',
+    '  $cands=@(',
+    '    (Join-Path ${env:ProgramFiles(x86)} "Microsoft\\Edge\\Application\\msedge.exe"),',
+    '    (Join-Path $env:ProgramFiles "Microsoft\\Edge\\Application\\msedge.exe"),',
+    '    (Join-Path $env:ProgramFiles "Google\\Chrome\\Application\\chrome.exe"),',
+    '    (Join-Path ${env:ProgramFiles(x86)} "Google\\Chrome\\Application\\chrome.exe"),',
+    '    (Join-Path $env:LOCALAPPDATA "Google\\Chrome\\Application\\chrome.exe"),',
+    '    (Join-Path $env:ProgramFiles "BraveSoftware\\Brave-Browser\\Application\\brave.exe")',
+    '  )',
+    '  foreach($rp in @("HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\msedge.exe","HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\chrome.exe")){',
+    '    if(Test-Path $rp){$v=(Get-ItemProperty $rp -EA SilentlyContinue)."(default)";if($v){$cands+=$v}}',
+    '  }',
+    '  $browser=$cands|Where-Object{$_ -and (Test-Path $_)}|Select-Object -First 1',
+    '  if(-not $browser){Write-Host "[!] Microsoft Edge or Google Chrome was not found.";exit 1}',
+    '  $dir=Join-Path $env:LOCALAPPDATA "SaiyanAscent"',
+    '  New-Item -ItemType Directory -Force -Path $dir|Out-Null',
+    '  $ico=Join-Path $dir "saiyan-ascent.ico"',
+    '  $icoArg="$browser,0"',
+    '  try{',
+    '    [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12',
+    '    Invoke-WebRequest -Uri $iconUrl -OutFile $ico -UseBasicParsing -TimeoutSec 10',
+    '    if(Test-Path $ico){',
+    '      $b=[System.IO.File]::ReadAllBytes($ico)',
+    '      if($b.Length -gt 22 -and $b[0] -eq 0 -and $b[1] -eq 0 -and $b[2] -eq 1 -and $b[3] -eq 0){$icoArg="$ico,0"}',
+    '      else{Remove-Item $ico -Force -EA SilentlyContinue}',
+    '    }',
+    '  }catch{}',
+    '  $desk=[Environment]::GetFolderPath("Desktop")',
+    '  if(-not $desk -or -not (Test-Path $desk)){$desk=Join-Path $env:USERPROFILE "Desktop";New-Item -ItemType Directory -Force -Path $desk|Out-Null}',
+    '  $prog=[Environment]::GetFolderPath("Programs")',
+    '  if(-not $prog -or -not (Test-Path $prog)){$prog=Join-Path $env:APPDATA "Microsoft\\Windows\\Start Menu\\Programs";New-Item -ItemType Directory -Force -Path $prog|Out-Null}',
+    '  $dLnk=Join-Path $desk "Saiyan Ascent.lnk"',
+    '  $sLnk=Join-Path $prog "Saiyan Ascent.lnk"',
+    '  $ws=New-Object -ComObject WScript.Shell',
+    '  foreach($l in @($dLnk,$sLnk)){',
+    '    $sc=$ws.CreateShortcut($l)',
+    '    $sc.TargetPath=$browser',
+    '    $sc.Arguments="--app=`"$appUrl`""',
+    '    $sc.WorkingDirectory=Split-Path $browser',
+    '    $sc.IconLocation=$icoArg',
+    '    $sc.Description="Saiyan Ascent RPG"',
+    '    $sc.Save()',
+    '  }',
+    '  $un=Join-Path $dir "Uninstall-SaiyanAscent.bat"',
+    '  $ul=@("@echo off","del /f /q `"$dLnk`" 2>nul","del /f /q `"$sLnk`" 2>nul","del /f /q `"$ico`" 2>nul","echo Saiyan Ascent shortcuts removed.","pause")',
+    '  [System.IO.File]::WriteAllLines($un,$ul,[System.Text.Encoding]::ASCII)',
+    '  Write-Host "[+] Installed successfully!"',
+    '  Write-Host "    Desktop Shortcut: $dLnk"',
+    '  Write-Host "    Start Menu:       $sLnk"',
+    '  Write-Host "    Uninstaller:      $un"',
+    '  Start-Process -FilePath $browser -ArgumentList "--app=`"$appUrl`""',
+    '}catch{Write-Host "[!] Installer error: $($_.Exception.Message)";exit 1}',
+  ].join('\n');
+}
+
 function buildWindows11BatchInstaller(appUrl: string): string {
-  const safeOrigin = appUrl.replace(/"/g, '').trim();
-  const iconUrl = `${safeOrigin.replace(/\/$/, '')}/favicon.ico`;
+  const cleanOrigin = appUrl.replace(/["\r\n]/g, '').trim().replace(/\/$/, '');
+  const escapedForBatch = cleanOrigin.replace(/%/g, '%%');
+  const iconUrl = `${escapedForBatch}/favicon.ico`;
+  const encodedPs = encodePowerShellBase64(buildWindows11PowerShellScript());
 
   const lines = [
     '@echo off',
@@ -15,64 +92,16 @@ function buildWindows11BatchInstaller(appUrl: string): string {
     'echo   Saiyan Ascent - Windows 11 Desktop Installer',
     'echo ============================================================',
     'echo.',
-    `set "APP_URL=${safeOrigin}"`,
-    `set "ICON_URL=${iconUrl}"`,
-    'set "INSTALL_DIR=%LOCALAPPDATA%\\SaiyanAscent"',
-    'set "ICON_PATH=%INSTALL_DIR%\\saiyan-ascent.ico"',
-    'set "DESKTOP_LNK=%USERPROFILE%\\Desktop\\Saiyan Ascent.lnk"',
-    'set "START_LNK=%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Saiyan Ascent.lnk"',
-    'set "BROWSER_EXE="',
-    '',
-    'if exist "%ProgramFiles(x86)%\\Microsoft\\Edge\\Application\\msedge.exe" set "BROWSER_EXE=%ProgramFiles(x86)%\\Microsoft\\Edge\\Application\\msedge.exe"',
-    'if not defined BROWSER_EXE if exist "%ProgramFiles%\\Microsoft\\Edge\\Application\\msedge.exe" set "BROWSER_EXE=%ProgramFiles%\\Microsoft\\Edge\\Application\\msedge.exe"',
-    'if not defined BROWSER_EXE if exist "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe" set "BROWSER_EXE=%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe"',
-    'if not defined BROWSER_EXE if exist "%ProgramFiles(x86)%\\Google\\Chrome\\Application\\chrome.exe" set "BROWSER_EXE=%ProgramFiles(x86)%\\Google\\Chrome\\Application\\chrome.exe"',
-    'if not defined BROWSER_EXE if exist "%LOCALAPPDATA%\\Google\\Chrome\\Application\\chrome.exe" set "BROWSER_EXE=%LOCALAPPDATA%\\Google\\Chrome\\Application\\chrome.exe"',
-    '',
-    'if not defined BROWSER_EXE (',
-    '  echo [!] Microsoft Edge or Google Chrome was not found.',
-    '  echo     Please install Microsoft Edge or Chrome and re-run this installer.',
+    `set "SA_APP_URL=${escapedForBatch}"`,
+    `set "SA_ICON_URL=${iconUrl}"`,
+    `powershell -NoLogo -NoProfile -ExecutionPolicy Bypass -EncodedCommand ${encodedPs}`,
+    'if errorlevel 1 (',
+    '  echo.',
+    '  echo [!] Installation encountered an error. Check details above.',
     '  pause',
     '  exit /b 1',
     ')',
-    '',
-    'if not exist "%INSTALL_DIR%" mkdir "%INSTALL_DIR%"',
-    'echo [*] Downloading Windows 11 Desktop icon...',
-    'powershell -NoProfile -ExecutionPolicy Bypass -Command "try { Invoke-WebRequest -Uri \'%ICON_URL%\' -OutFile \'%ICON_PATH%\' -UseBasicParsing } catch {}"',
-    'if not exist "%ICON_PATH%" set "ICON_PATH=%BROWSER_EXE%"',
-    '',
-    'echo [*] Creating Windows 11 Desktop and Start Menu shortcuts...',
-    'powershell -NoProfile -ExecutionPolicy Bypass -Command ^',
-    '  "$ws = New-Object -ComObject WScript.Shell; ^',
-    '   $d = $ws.CreateShortcut(\'%DESKTOP_LNK%\'); ^',
-    '   $d.TargetPath = \'%BROWSER_EXE%\'; ^',
-    '   $d.Arguments = \'--app=%APP_URL%\'; ^',
-    '   $d.IconLocation = \'%ICON_PATH%,0\'; ^',
-    '   $d.Description = \'Saiyan Ascent RPG\'; ^',
-    '   $d.Save(); ^',
-    '   $s = $ws.CreateShortcut(\'%START_LNK%\'); ^',
-    '   $s.TargetPath = \'%BROWSER_EXE%\'; ^',
-    '   $s.Arguments = \'--app=%APP_URL%\'; ^',
-    '   $s.IconLocation = \'%ICON_PATH%,0\'; ^',
-    '   $s.Description = \'Saiyan Ascent RPG\'; ^',
-    '   $s.Save()"',
-    '',
-    '(',
-    '  echo @echo off',
-    '  echo del /f /q "%DESKTOP_LNK%" 2^>nul',
-    '  echo del /f /q "%START_LNK%" 2^>nul',
-    '  echo rmdir /s /q "%INSTALL_DIR%" 2^>nul',
-    '  echo echo Saiyan Ascent shortcuts removed.',
-    '  echo pause',
-    ') > "%INSTALL_DIR%\\Uninstall-SaiyanAscent.bat"',
-    '',
     'echo.',
-    'echo [+] Installed successfully!',
-    'echo     Desktop Shortcut: %DESKTOP_LNK%',
-    'echo     Start Menu:       %START_LNK%',
-    'echo     Uninstaller:      %INSTALL_DIR%\\Uninstall-SaiyanAscent.bat',
-    'echo.',
-    'start "" "%BROWSER_EXE%" --app="%APP_URL%"',
     'pause',
   ];
 
@@ -88,11 +117,15 @@ export const Windows11InstallerModal: React.FC<Windows11InstallerModalProps> = (
   isOpen,
   onClose,
 }) => {
-  const { isInstallable, isInstalled, isIOS, isEdge, isEmbeddedFrame, install } =
+  const { isInstallable, isInstalled, isIOS, isEdge, isEmbeddedFrame, installError, install } =
     usePWAInstall();
+  const defaultOrigin =
+    typeof window !== 'undefined' ? window.location.origin : 'https://saiyan-ascent.app';
+  const [targetAppUrl, setTargetAppUrl] = useState<string>(defaultOrigin);
   const [copiedUrl, setCopiedUrl] = useState(false);
   const [copiedCmd, setCopiedCmd] = useState(false);
   const [downloadedBat, setDownloadedBat] = useState(false);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -105,25 +138,33 @@ export const Windows11InstallerModal: React.FC<Windows11InstallerModalProps> = (
 
   if (!isOpen) return null;
 
-  const appOrigin =
-    typeof window !== 'undefined' ? window.location.origin : 'https://saiyan-ascent.app';
-  const currentUrl = typeof window !== 'undefined' ? window.location.href : appOrigin;
+  const currentUrl = typeof window !== 'undefined' ? window.location.href : defaultOrigin;
   const nsisCommand = 'npm run build && npx electron-builder --config desktop/electron-builder.yml --win nsis';
 
   const handleDownloadWindowsInstaller = () => {
     soundEngine.playTransform();
-    const content = buildWindows11BatchInstaller(appOrigin);
-    const blob = new Blob([content], { type: 'application/x-msdos-program;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'Saiyan-Ascent-Win11-Installer.bat';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-    setDownloadedBat(true);
-    window.setTimeout(() => setDownloadedBat(false), 3500);
+    setDownloadError(null);
+    const trimmed = targetAppUrl.trim();
+    if (!/^https?:\/\/.+/i.test(trimmed)) {
+      setDownloadError('Please enter a valid http:// or https:// app URL before downloading.');
+      return;
+    }
+    try {
+      const content = buildWindows11BatchInstaller(trimmed);
+      const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'Saiyan-Ascent-Win11-Installer.bat';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setDownloadedBat(true);
+      window.setTimeout(() => setDownloadedBat(false), 3500);
+    } catch (err) {
+      setDownloadError(err instanceof Error ? err.message : 'Failed to generate .bat installer.');
+    }
   };
 
   const handleCopyUrl = async () => {
@@ -262,6 +303,12 @@ export const Windows11InstallerModal: React.FC<Windows11InstallerModalProps> = (
                 </div>
               </div>
             )}
+
+            {installError && (
+              <p className="rounded-lg border border-rose-500/40 bg-rose-950/30 px-3 py-2 text-xs text-rose-200">
+                {installError}
+              </p>
+            )}
           </div>
 
           {/* Option 2: Download Windows 11 Shortcut Installer (.bat) */}
@@ -271,9 +318,41 @@ export const Windows11InstallerModal: React.FC<Windows11InstallerModalProps> = (
                 2. Download Windows 11 Desktop Installer (.bat)
               </p>
               <p className="text-xs text-slate-400 mt-0.5">
-                Downloads a Windows 11 installer script that detects Microsoft Edge or Chrome, fetches the Saiyan Ascent desktop icon, creates a Desktop shortcut &amp; Start Menu entry, and adds an uninstaller.
+                Detects Edge, Chrome, or Brave, resolves Windows 11 / OneDrive Desktop &amp; Start Menu paths, validates the icon, and adds an uninstaller.
               </p>
             </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2 text-[11px]">
+                <label htmlFor="win11-target-url" className="font-medium text-slate-300">
+                  Target App URL
+                </label>
+                {targetAppUrl !== defaultOrigin && (
+                  <button
+                    type="button"
+                    onClick={() => setTargetAppUrl(defaultOrigin)}
+                    className="text-amber-300 hover:text-amber-200 underline underline-offset-2"
+                  >
+                    Reset to current URL
+                  </button>
+                )}
+              </div>
+              <input
+                id="win11-target-url"
+                type="url"
+                value={targetAppUrl}
+                onChange={(e) => setTargetAppUrl(e.target.value)}
+                placeholder="https://..."
+                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono-tabular text-xs text-slate-100 focus:border-amber-400 focus:outline-none"
+              />
+            </div>
+
+            {downloadError && (
+              <p className="rounded-lg border border-rose-500/40 bg-rose-950/30 px-3 py-2 text-xs text-rose-200">
+                {downloadError}
+              </p>
+            )}
+
             <button
               type="button"
               onClick={handleDownloadWindowsInstaller}

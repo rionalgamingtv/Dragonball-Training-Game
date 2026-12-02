@@ -88,7 +88,7 @@ export const DojoMentorFusionLab: React.FC<DojoMentorFusionLabProps> = ({
           {mentorMods.mentor && (
             <button
               type="button"
-              disabled={player.stamina < 24}
+              disabled={!player.hasGodhood && !player.hasImmortality && player.stamina < 24}
               onClick={() => {
                 soundEngine.playStrike(true);
                 const res = onSparWithMentor();

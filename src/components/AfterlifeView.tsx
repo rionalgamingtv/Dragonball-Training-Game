@@ -250,7 +250,7 @@ export const AfterlifeView: React.FC<AfterlifeViewProps> = ({
     [selectedNodeId]
   );
   const selectedReward = computeAfterlifeNodeDrillReward(player, selectedNode);
-  const canAffordStamina = player.stamina >= selectedReward.staminaCost;
+  const canAffordStamina = player.hasGodhood || player.hasImmortality || player.stamina >= selectedReward.staminaCost;
   const canTrainHere = isPendingYemma
     ? false
     : isHfil

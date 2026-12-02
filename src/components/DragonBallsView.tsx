@@ -16,6 +16,8 @@ export type DragonWishId =
   | 'STRONGER_THAN_ZENO'
   | 'GODHOOD'
   | 'IMMORTALITY'
+  | 'REMOVE_GODHOOD'
+  | 'REMOVE_IMMORTALITY'
   | 'REVIVE_AFTERLIFE'
   | 'YOUTH_18'
   | 'UNLOCK_SUPER_SAIYAN'
@@ -323,6 +325,20 @@ export const DragonBallsView: React.FC<DragonBallsViewProps> = ({
       disabledReason: 'Already Immortal',
     },
     {
+      id: 'REMOVE_GODHOOD',
+      title: 'Relinquish Divine Godhood',
+      description: 'Give up divine godhood and return to mortal status.',
+      disabled: !player.hasGodhood,
+      disabledReason: 'Godhood Not Active',
+    },
+    {
+      id: 'REMOVE_IMMORTALITY',
+      title: 'Relinquish Eternal Immortality',
+      description: 'Give up eternal immortality and return to normal mortal aging.',
+      disabled: !player.hasImmortality,
+      disabledReason: 'Immortality Not Active',
+    },
+    {
       id: 'REVIVE_AFTERLIFE',
       title: player.yemmaVerdict === 'HFIL' ? 'Resurrect From HFIL' : 'Revive From Afterlife',
       description:
@@ -531,7 +547,7 @@ export const DragonBallsView: React.FC<DragonBallsViewProps> = ({
 
           <button
             type="button"
-            disabled={allSevenCollected || isCurrentSetStone || player.stamina < 12}
+            disabled={allSevenCollected || isCurrentSetStone || (!player.hasGodhood && !player.hasImmortality && player.stamina < 12)}
             onClick={handleRadarSearch}
             className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-4 py-2.5 text-xs font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-45 transition-colors whitespace-nowrap shrink-0"
           >
@@ -540,8 +556,10 @@ export const DragonBallsView: React.FC<DragonBallsViewProps> = ({
               ? `Turned to Stone (${formatDurationClock(earthStoneSecLeft)})`
               : allSevenCollected
               ? 'All 7 Collected — Choose a Wish Below'
-              : player.stamina < 12
+              : !player.hasGodhood && !player.hasImmortality && player.stamina < 12
               ? 'Need 12 Stamina'
+              : player.hasGodhood || player.hasImmortality
+              ? 'Dragon Radar Hunt (Divine / Immortal)'
               : 'Dragon Radar Hunt (-12 Stamina)'}
           </button>
         </div>
