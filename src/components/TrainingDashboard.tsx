@@ -29,7 +29,7 @@ export const TrainingDashboard: React.FC<TrainingDashboardProps> = ({ player }) 
   const growthMultiple = firstEntry.basePower > 0 ? (latestEntry.basePower / firstEntry.basePower).toFixed(1) : '1.0';
 
   return (
-    <section className="rounded-xl border border-slate-800 bg-[#111827] p-5 space-y-4 shadow-xl">
+    <section className="rounded-xl border border-slate-800 bg-[#0D1320] p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
         <div>
           <h2 className="flex items-center gap-2 font-display text-xl tracking-wide text-white">
@@ -40,12 +40,12 @@ export const TrainingDashboard: React.FC<TrainingDashboardProps> = ({ player }) 
             Tracking your warrior&apos;s Base and Effective Combat Power over the last 30 in-game years.
           </p>
         </div>
-        <div className="flex items-center gap-4 text-xs font-mono-tabular">
-          <div className="rounded-lg border border-slate-800 bg-slate-900/80 px-3 py-1.5">
+        <div className="flex items-center gap-3 text-xs font-mono-tabular">
+          <div className="rounded-lg border border-slate-800 bg-[#070B14] px-3 py-1.5">
             <span className="text-slate-400">Total Growth: </span>
             <span className="font-bold text-emerald-400">{growthMultiple}x</span>
           </div>
-          <div className="rounded-lg border border-slate-800 bg-slate-900/80 px-3 py-1.5">
+          <div className="rounded-lg border border-slate-800 bg-[#070B14] px-3 py-1.5">
             <span className="text-slate-400">Timeline Span: </span>
             <span className="font-bold text-amber-300">{chartData.length} Years Recorded</span>
           </div>
@@ -80,8 +80,8 @@ export const TrainingDashboard: React.FC<TrainingDashboardProps> = ({ player }) 
             />
             <Tooltip
               contentStyle={{
-                backgroundColor: '#0B101B',
-                borderColor: '#334155',
+                backgroundColor: '#070B14',
+                borderColor: '#1E293B',
                 borderRadius: '8px',
                 color: '#F8FAFC',
                 fontSize: '12px',
@@ -117,11 +117,11 @@ export const TrainingDashboard: React.FC<TrainingDashboardProps> = ({ player }) 
 
       <div className="flex flex-wrap items-center justify-center gap-6 pt-2 text-xs text-slate-300 border-t border-slate-800/80">
         <div className="flex items-center gap-2">
-          <div className="h-3 w-3 rounded-full bg-amber-400" />
+          <span aria-hidden="true" className="inline-block h-0.5 w-4 rounded-full bg-amber-400" />
           <span>Effective Combat Power (Transformed)</span>
         </div>
         <div className="flex items-center gap-2">
-          <div className="h-3 w-3 rounded-full bg-sky-400" />
+          <span aria-hidden="true" className="inline-block h-0.5 w-4 rounded-full bg-sky-400" />
           <span>Base Power Level (Untransformed)</span>
         </div>
       </div>

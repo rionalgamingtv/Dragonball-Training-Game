@@ -1,4 +1,4 @@
-export type GameScreen = 'TITLE_MENU' | 'PLAYING';
+export type GameScreen = 'TITLE_MENU' | 'CHARACTER_CREATION' | 'PLAYING';
 
 export type ActiveTab =
   | 'DOJO'
@@ -19,7 +19,8 @@ export type WarriorRaceId =
   | 'namekian'
   | 'frieza'
   | 'majin'
-  | 'android';
+  | 'android'
+  | 'god_of_destruction';
 
 export interface WarriorRace {
   id: WarriorRaceId;
@@ -37,13 +38,19 @@ export interface WarriorRace {
 
 export type SaiyanClassId = 'low_class' | 'medium_class' | 'elite_class';
 
+export type WarriorGender = 'MALE' | 'FEMALE';
+
+export type WarriorBodyType = 'NORMAL' | 'MEDIUM' | 'BULKY';
+
+export type WarriorNameMode = 'FIRST_LAST' | 'CUSTOM';
+
 export type SaiyanFormId =
   | 'base'
   | 'kaioken'
   | 'ssj1'
   | 'lssj'
-  | 'ussj'
   | 'ussj2'
+  | 'ussj'
   | 'ssj2'
   | 'ssj3'
   | 'ssj4'
@@ -52,49 +59,30 @@ export type SaiyanFormId =
   | 'ssb_kaioken'
   | 'lssj_fp'
   | 'ui'
-  | 'ssj5'
-  | 'ui_ssj5'
-  | 'ssj6'
-  | 'ui2'
-  | 'divine_ssj'
   | 'half_base'
   | 'half_kaioken'
   | 'half_ssj1'
   | 'half_lssj'
-  | 'half_ussj'
   | 'half_ussj2'
+  | 'half_ussj'
   | 'half_ssj2'
   | 'half_mystic'
-  | 'half_ultimate'
   | 'half_beast'
   | 'half_lssj_fp'
-  | 'half_true_beast'
-  | 'half_astral_beast'
-  | 'half_celestial_zenith'
   | 'human_base'
   | 'human_kaioken'
   | 'human_buff'
   | 'human_four_witches'
   | 'human_potential'
   | 'human_no_ego'
-  | 'human_ultimate'
-  | 'human_god_ki'
   | 'human_ui'
-  | 'human_seraphic'
-  | 'human_astral_apex'
-  | 'human_eternal_zen'
   | 'nam_base'
   | 'nam_kaioken'
   | 'nam_giant'
   | 'nam_nail'
   | 'nam_kami'
-  | 'nam_red_eye'
   | 'nam_potential'
   | 'nam_orange'
-  | 'nam_god'
-  | 'nam_namek_sage'
-  | 'nam_eternal_emerald'
-  | 'nam_zalama_heir'
   | 'fr_first'
   | 'fr_second'
   | 'fr_third'
@@ -104,32 +92,17 @@ export type SaiyanFormId =
   | 'fr_golden'
   | 'fr_true_golden'
   | 'fr_black'
-  | 'fr_true_black'
-  | 'fr_cosmic_emperor'
-  | 'fr_astral_tyrant'
   | 'maj_fat'
   | 'maj_evil'
   | 'maj_super'
   | 'maj_gotenks'
   | 'maj_gohan'
   | 'maj_kid'
-  | 'maj_dark'
-  | 'maj_grand'
-  | 'maj_ultra'
-  | 'maj_primordial'
-  | 'maj_astral_chaos'
-  | 'maj_eternal_majin'
   | 'and_imperfect'
   | 'and_semi'
-  | 'and_super'
   | 'and_perfect'
   | 'and_super_perfect'
-  | 'and_x'
-  | 'and_max'
-  | 'and_god'
-  | 'and_singularity'
-  | 'and_infinite_god'
-  | 'and_celestial_core';
+  | 'destroyer_base';
 
 export interface FormStatRequirement {
   stat: 'strength' | 'kiControl' | 'speed' | 'endurance';
@@ -249,6 +222,38 @@ export interface GalaxyPlanet {
   hasHalo?: boolean;
 }
 
+export type PlanetStoryStatus = 'UNAWARE' | 'NOTICED' | 'EXILED' | 'CONQUERED' | 'REMATCH_READY';
+
+export interface PlanetStoryProgress {
+  status: PlanetStoryStatus;
+  noticedAt?: number;
+  conqueredAt?: number;
+  rulerTitle?: string;
+  rematchEndsAt?: number | null;
+  rematchReady?: boolean;
+  throneDefenses?: number;
+  wastesExileCount?: number;
+}
+
+export interface PlanetStorylineConfig {
+  planetId: string;
+  arcTitle: string;
+  antagonistName: string;
+  bossId: string;
+  noticeEffectivePL: number;
+  noticeBasePL?: number;
+  enforcesExile: boolean;
+  unawareSummary: string;
+  noticeTitle: string;
+  noticeDialogue: string;
+  exileBanNote?: string;
+  victoryTitle: string;
+  victoryEpilogue: string;
+  rematchDelayMs?: number;
+  rematchLabel?: string;
+  rematchDialogue?: string;
+}
+
 export interface SagaBoss {
   id: string;
   name: string;
@@ -269,10 +274,22 @@ export interface SagaBoss {
   imageSrc: string;
   imageFilter: string;
   auraColor: string;
-  isUndefeatable?: boolean;
+  isZeno?: boolean;
   isGrandPriest?: boolean;
   isAlmostUnbeatable?: boolean;
 }
+
+export type WarriorAlignment = 'GOOD' | 'EVIL';
+
+export type KingYemmaVerdict = 'PENDING' | 'OTHERWORLD' | 'HFIL';
+
+export type AfterlifeRealmZone =
+  | 'CHECK_IN'
+  | 'HFIL'
+  | 'SNAKE_WAY'
+  | 'KAI_REALM'
+  | 'GRAND_KAI_PALACE'
+  | 'TRAINING_GROUNDS';
 
 export type DragonType = 'EARTH' | 'NAMEK' | 'SUPER';
 
@@ -311,8 +328,18 @@ export interface OtherworldTournamentEntry {
   winMethod: string;
 }
 
+export type AfterlifeAutoFocus =
+  | 'BALANCED'
+  | 'STRENGTH'
+  | 'KI'
+  | 'SPEED'
+  | 'ENDURANCE'
+  | 'MASTERY';
+
 export interface AfterlifeTrainingState {
   enabled: boolean;
+  focus?: AfterlifeAutoFocus;
+  targetNodeId?: string;
   powerLevelGained: number;
   strengthGained: number;
   kiControlGained: number;
@@ -341,7 +368,79 @@ export type TrainingActivityCategory =
   | 'DRILL'
   | 'REALM'
   | 'BATTLE'
-  | 'WISH';
+  | 'WISH'
+  | 'TECHNIQUE'
+  | 'CHAMBER'
+  | 'MENTOR'
+  | 'FUSION'
+  | 'SPACE';
+
+export type SpaceshipId =
+  | 'saiyan_pod'
+  | 'namek_cruiser'
+  | 'capsule_ship'
+  | 'gt_grand_tour'
+  | 'whis_cube';
+
+export interface ActiveShipFlight {
+  fromPlanetId: string;
+  toPlanetId: string;
+  shipId: SpaceshipId;
+  startedAt: number;
+  arrivalAt: number;
+  distanceLy: number;
+}
+
+export type LivingMentorId =
+  | 'roshi'
+  | 'korin'
+  | 'piccolo'
+  | 'vegeta'
+  | 'elder_kai'
+  | 'whis';
+
+export type FusionModeId = 'METAMORAN' | 'POTARA';
+
+export type CapsuleTechId =
+  | 'med_pod'
+  | 'ki_capacitor'
+  | 'scouter_mk2'
+  | 'gravity_stabilizer';
+
+export type TechniqueEffectType =
+  | 'BURST'
+  | 'PIERCE'
+  | 'BLIND'
+  | 'ANTI_EVIL'
+  | 'AFTERIMAGE'
+  | 'DESTRUCTION';
+
+export type KiTechniqueId =
+  | 'kamehameha'
+  | 'galick_gun'
+  | 'masenko'
+  | 'solar_flare'
+  | 'special_beam_cannon'
+  | 'final_flash'
+  | 'spirit_bomb'
+  | 'instant_transmission'
+  | 'dragon_fist'
+  | 'hakai';
+
+export interface KiTechnique {
+  id: KiTechniqueId;
+  name: string;
+  origin: string;
+  effectType: TechniqueEffectType;
+  kiCost: number;
+  cooldownTurns: number;
+  powerScale: number;
+  costZeni: number;
+  requiredBasePL: number;
+  requiresGodhood?: boolean;
+  summary: string;
+  battleLine: string;
+}
 
 export interface TrainingActivityEntry {
   id: string;
@@ -360,8 +459,32 @@ export interface PowerHistoryEntry {
 export interface PlayerProgress {
   warriorName: string;
   raceId: WarriorRaceId;
+  alignment?: WarriorAlignment;
+  gender?: WarriorGender;
+  bodyType?: WarriorBodyType;
+  heightCm?: number;
+  weightLbs?: number;
+  nameMode?: WarriorNameMode;
+  firstName?: string;
+  lastName?: string;
+  customName?: string;
+  hairColor?: string;
+  eyeColor?: string;
+  outfitStyle?: string;
+  outfitPrimaryColor?: string;
+  outfitSecondaryColor?: string;
+  wristbandStyle?: string;
+  wristbandColor?: string;
+  bootStyle?: string;
+  bootColor?: string;
+  saiyanArmorStyle?: string;
+  saiyanArmorColor?: string;
+  scouterStyle?: string;
+  scouterColor?: string;
+  divineRank?: 'mortal' | 'godhood' | 'senior_god';
   saiyanClass?: SaiyanClassId;
   hasLegendaryBloodline?: boolean;
+  canAccessSuperSaiyan?: boolean;
   basePowerLevel: number;
   strength: number;
   kiControl: number;
@@ -382,6 +505,7 @@ export interface PlayerProgress {
   activeGravityId: string;
   customGravityMultiplier: number;
   unlockedGravityIds: string[];
+  gravityAcclimation?: Record<number, number>;
   ownedGearIds: string[];
   totalDrillsCompleted: number;
   maxWeightLifted: number;
@@ -390,10 +514,14 @@ export interface PlayerProgress {
   maxSpeedDrills: number;
   worldYear: number;
   birthWorldYear: number;
+  ageProgressMs?: number;
   hasImmortality: boolean;
   hasGodhood: boolean;
   isDead: boolean;
-  deathCause?: 'BATTLE' | 'NATURAL';
+  deathCause?: 'BATTLE' | 'NATURAL' | 'GRAVITY';
+  yemmaVerdict?: KingYemmaVerdict;
+  afterlifeLocation?: AfterlifeRealmZone;
+  snakeWayProgress?: number;
   afterlifeEndsAt: number | null;
   afterlifeFallenTo?: string;
   afterlifeDeathsCount: number;
@@ -403,6 +531,7 @@ export interface PlayerProgress {
   unlockedKaiPlanetIds: KaiPlanetId[];
   activeGalaxyPlanetId: string;
   unlockedGalaxyPlanetIds: string[];
+  planetStorylines?: Record<string, PlanetStoryProgress>;
   defeatedBossIds: string[];
   bossDefeatCounts: Record<string, number>;
   totalBattlesWon: number;
@@ -428,8 +557,51 @@ export interface PlayerProgress {
   superShenronWishesCount: number;
   wishHistory: WishHistoryEntry[];
   isGrandPriest: boolean;
+  isOmniKing?: boolean;
+  zenoDefeated?: boolean;
   formerGrandPriestOtherworldEndsAt: number | null;
   formerGrandPriestReadyToChallenge: boolean;
+  learnedTechniques?: KiTechniqueId[];
+  equippedTechniques?: KiTechniqueId[];
+  techniqueRanks?: Record<string, number>;
+  timeChamberVisits?: number;
+  timeChamberStreak?: number;
+  timeChamberCooldownUntil?: number | null;
+  claimedMilestoneIds?: string[];
+  activeMentorId?: LivingMentorId | null;
+  unlockedMentorIds?: LivingMentorId[];
+  mentorBondLevels?: Record<string, number>;
+  activeFusionMode?: FusionModeId | null;
+  fusionEndsAt?: number | null;
+  fusionCooldownUntil?: number | null;
+  ownedCapsuleTechIds?: CapsuleTechId[];
+  ownedSpaceshipIds?: SpaceshipId[];
+  activeSpaceshipId?: SpaceshipId;
+  spaceFlightsCompleted?: number;
+  lightYearsTraveled?: number;
   trainingActivityLog?: TrainingActivityEntry[];
   powerHistory: PowerHistoryEntry[];
 }
+
+export type RestMethod = 'SLEEP' | 'MEDITATE';
+
+export type WarriorTrainingPose =
+  | 'IDLE'
+  | 'STRIKE'
+  | 'KI_CHARGE'
+  | 'WEIGHTS'
+  | 'PUSHUPS'
+  | 'SITUPS'
+  | 'SPEED'
+  | 'MEDITATE'
+  | 'SLEEP'
+  | 'GRAVITY'
+  | 'TRANSFORMING';
+
+export interface WarriorVisualAction {
+  pose: WarriorTrainingPose;
+  label: string;
+  expiresAt: number;
+  weightLbs?: number;
+}
+

@@ -1,10 +1,14 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Compass,
   Crown,
   Flame,
+  Lock,
   Map,
+  Moon,
   Pause,
   Play,
+  Scale,
   Sparkles,
   Trophy,
   UserCheck,
@@ -17,23 +21,27 @@ import {
 } from '../data/afterlifeMapData';
 import {
   ASSETS,
-  KAI_PLANETS,
   formatDurationClock,
   formatPowerNumber,
+  getDefaultAlignmentForRace,
   getKaiPlanetById,
 } from '../data/gameData';
 import {
   OTHERWORLD_KAI_MASTERS,
   computeAfterlifeTickRates,
+  computeHfilTickRates,
   getKaiRankForXp,
   getOtherworldKaiMaster,
   sanitizeOtherworldTraining,
 } from '../data/otherworldTrainingData';
 import {
   ActiveTab,
+  AfterlifeAutoFocus,
+  AfterlifeRealmZone,
   KaiPlanetId,
   OtherworldKaiMasterId,
   PlayerProgress,
+  RestMethod,
 } from '../types/game';
 import { soundEngine } from '../utils/sound';
 
@@ -44,7 +52,15 @@ interface AfterlifeViewProps {
   onSelectOrUnlockKaiPlanet: (planetId: KaiPlanetId) => void;
   onTrainAtAfterlifeNode: (node: AfterlifeMapNode) => { summary: string } | void;
   onToggleAfterlifeAutoTrain: () => void;
+  onChangeAfterlifeAutoFocus: (focus: AfterlifeAutoFocus) => void;
+  onSelectAfterlifeAutoNode: (nodeId: string) => void;
   onEnterSpiritTrial: () => void;
+  onFaceKingYemmaJudgment: () => void;
+  onTravelAfterlifeZone: (
+    zone: AfterlifeRealmZone,
+    autoSelectMasterId?: OtherworldKaiMasterId
+  ) => void;
+  onRestRecover: (method: RestMethod) => void;
   onNavigateTab: (tab: ActiveTab) => void;
 }
 
@@ -184,23 +200,48 @@ export const AfterlifeView: React.FC<AfterlifeViewProps> = ({
   onSelectOrUnlockKaiPlanet,
   onTrainAtAfterlifeNode,
   onToggleAfterlifeAutoTrain,
+  onChangeAfterlifeAutoFocus,
+  onSelectAfterlifeAutoNode,
   onEnterSpiritTrial,
+  onFaceKingYemmaJudgment,
+  onTravelAfterlifeZone,
+  onRestRecover,
   onNavigateTab,
 }) => {
+  const isPendingYemma = player.isDead && player.yemmaVerdict === 'PENDING';
+  const isHfil = player.isDead && player.yemmaVerdict === 'HFIL';
+  const isOtherworldAllowed = player.isDead && player.yemmaVerdict === 'OTHERWORLD';
+  const soulAlignment = player.alignment ?? getDefaultAlignmentForRace(player.raceId);
+
   const [selectedNodeId, setSelectedNodeId] = useState<string>(
-    player.isDead ? 'grand_kai_palace' : 'north_kai_planet'
+    isPendingYemma
+      ? 'king_yemma'
+      : isHfil
+      ? 'hell_hfil'
+      : isOtherworldAllowed
+      ? 'grand_kai_palace'
+      : 'north_kai_planet'
   );
   const [heroImgFailed, setHeroImgFailed] = useState(false);
   const [lastDrillNotice, setLastDrillNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isPendingYemma) {
+      setSelectedNodeId('king_yemma');
+    } else if (isHfil) {
+      setSelectedNodeId('hell_hfil');
+    }
+  }, [isPendingYemma, isHfil]);
 
   const owState = sanitizeOtherworldTraining(player.otherworldTraining);
   const activeKai = getOtherworldKaiMaster(owState.activeMasterId);
   const activeKaiProgress = owState.masterProgress[activeKai.id];
   const activeKaiRank = getKaiRankForXp(activeKai.id, activeKaiProgress.xp);
   const tickRates = computeAfterlifeTickRates(player);
+  const hfilRates = computeHfilTickRates(player);
 
   const afterlifeSecondsLeft =
-    player.isDead && player.afterlifeEndsAt
+    isOtherworldAllowed && player.afterlifeEndsAt
       ? Math.max(0, Math.ceil((player.afterlifeEndsAt - nowMs) / 1000))
       : 0;
 
@@ -210,11 +251,15 @@ export const AfterlifeView: React.FC<AfterlifeViewProps> = ({
   );
   const selectedReward = computeAfterlifeNodeDrillReward(player, selectedNode);
   const canAffordStamina = player.stamina >= selectedReward.staminaCost;
-  const canTrainHere =
-    player.isDead ||
-    selectedNode.id === 'north_kai_planet' ||
-    selectedNode.id === 'snake_way' ||
-    selectedNode.id === 'king_yemma';
+  const canTrainHere = isPendingYemma
+    ? false
+    : isHfil
+    ? selectedNode.id === 'hell_hfil'
+    : isOtherworldAllowed
+    ? true
+    : selectedNode.id === 'north_kai_planet' ||
+      selectedNode.id === 'snake_way' ||
+      selectedNode.id === 'king_yemma';
 
   const selectedNodeKaiMaster = selectedNode.masterId
     ? getOtherworldKaiMaster(selectedNode.masterId)
@@ -234,10 +279,23 @@ export const AfterlifeView: React.FC<AfterlifeViewProps> = ({
     player.basePowerLevel >= selectedNodeKaiPlanet.requiredBasePL &&
     player.zeni >= selectedNodeKaiPlanet.costZeni;
 
+  const currentZoneLabel =
+    player.afterlifeLocation === 'HFIL'
+      ? 'HFIL / Hell'
+      : player.afterlifeLocation === 'SNAKE_WAY'
+      ? `Snake Way (${player.snakeWayProgress ?? 0}%)`
+      : player.afterlifeLocation === 'GRAND_KAI_PALACE'
+      ? "Grand Kai's Palace"
+      : player.afterlifeLocation === 'TRAINING_GROUNDS'
+      ? 'Otherworld Training Grounds'
+      : player.afterlifeLocation === 'KAI_REALM'
+      ? 'Kai Planet Sector'
+      : "King Yemma's Check-In Station";
+
   return (
     <div className="space-y-6">
       {/* Compact Otherworld Status Header */}
-      <section className="rounded-xl border border-slate-800 bg-[#111827] p-4 space-y-3">
+      <section className="rounded-xl border border-slate-800 bg-[#0D1320] p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-emerald-300">
@@ -246,26 +304,61 @@ export const AfterlifeView: React.FC<AfterlifeViewProps> = ({
               <span aria-hidden="true">·</span>
               <span
                 className={`font-mono-tabular font-bold ${
-                  player.isDead ? 'text-cyan-300' : 'text-emerald-300'
+                  isPendingYemma
+                    ? 'text-amber-300'
+                    : isHfil
+                    ? 'text-rose-300'
+                    : isOtherworldAllowed
+                    ? 'text-cyan-300'
+                    : 'text-emerald-300'
                 }`}
               >
-                {player.isDead
+                {isPendingYemma
+                  ? 'Check-In Station · Awaiting King Yemma Judgment'
+                  : isHfil
+                  ? 'Condemned to HFIL · Dragon Balls Required to Revive'
+                  : isOtherworldAllowed
                   ? `Otherworld Spirit · Returns in ${formatDurationClock(afterlifeSecondsLeft)}`
                   : 'Living Mortal Body (Alive)'}
               </span>
             </div>
             <h2 className="font-display text-2xl tracking-wide text-white [text-wrap:balance]">
-              Otherworld — Check-In Station, HFIL, Kai Planets &amp; Grand Kai Palace
+              Otherworld — Check-In Station, HFIL, Snake Way &amp; Grand Kai’s Palace
             </h2>
             <p className="text-xs text-slate-400">
-              {player.isDead
-                ? `Fallen${player.afterlifeFallenTo ? ` to ${player.afterlifeFallenTo}` : ''}. Wait 30 minutes to return to life—or resurrect early with the Dragon Balls—while training under ${activeKai.name}.`
-                : 'Explore every physical realm of Afterlife, pick which Kai trains you when you die, or cross into Afterlife for the Otherworld Tournament.'}
+              {isPendingYemma
+                ? `Fallen${player.afterlifeFallenTo ? ` to ${player.afterlifeFallenTo}` : ''}. King Yemma will stamp your soul (${soulAlignment === 'EVIL' ? 'Evil → HFIL' : 'Good → Otherworld'}).`
+                : isHfil
+                ? `King Yemma sent you straight to HFIL! Upper Otherworld is sealed and auto-revival is disabled — gather 7 Dragon Balls to return to the living world.`
+                : isOtherworldAllowed
+                ? `Allowed into Otherworld (${currentZoneLabel}). Travel Snake Way, visit Grand Kai’s Palace, drill in the Training Grounds, or train under ${activeKai.name}.`
+                : 'Explore every physical realm of Afterlife, pick your Kai mentor, or cross into Check-In Station to face King Yemma.'}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {player.isDead ? (
+            {isPendingYemma ? (
+              <button
+                type="button"
+                onClick={onFaceKingYemmaJudgment}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400 transition-colors whitespace-nowrap shrink-0"
+              >
+                <Scale className="h-3.5 w-3.5" />
+                Face King Yemma’s Judgment
+              </button>
+            ) : isHfil ? (
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  onNavigateTab('DRAGON_BALLS');
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-rose-500 px-4 py-2 text-xs font-bold text-white hover:bg-rose-400 transition-colors whitespace-nowrap shrink-0"
+              >
+                <Compass className="h-3.5 w-3.5" />
+                Hunt Dragon Balls to Revive
+              </button>
+            ) : isOtherworldAllowed ? (
               <>
                 <button
                   type="button"
@@ -305,10 +398,147 @@ export const AfterlifeView: React.FC<AfterlifeViewProps> = ({
           </div>
         </div>
 
-        {/* Spirit Auto-Training Strip (Active while Dead) */}
-        {player.isDead ? (
-          <div className="border-t border-slate-800/80 pt-3 flex flex-wrap items-center justify-between gap-3">
-            <div className="text-xs space-y-0.5">
+        {/* King Yemma Judgment Desk (When Pending) */}
+        {isPendingYemma && (
+          <div className="rounded-lg border border-amber-500/45 bg-amber-950/25 p-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-1 text-xs">
+              <p className="font-bold text-amber-200">
+                King Yemma’s Check-In Desk · Soul Record:{' '}
+                <span className={soulAlignment === 'EVIL' ? 'text-rose-300' : 'text-emerald-300'}>
+                  {soulAlignment === 'EVIL' ? 'Evil (Villain)' : 'Good (Hero)'}
+                </span>
+              </p>
+              <p className="text-slate-300">
+                {soulAlignment === 'EVIL'
+                  ? 'Verdict Preview: Evil souls are dropped straight into HFIL and cannot return to life without Dragon Balls.'
+                  : 'Verdict Preview: Good souls keep their bodies in Otherworld — travel Snake Way or head to Grand Kai’s Palace!'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onFaceKingYemmaJudgment}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400 transition-colors whitespace-nowrap shrink-0"
+            >
+              <Scale className="h-3.5 w-3.5" />
+              Receive Verdict
+            </button>
+          </div>
+        )}
+
+        {/* HFIL Confinement Panel (When Evil -> HFIL) */}
+        {isHfil && (
+          <div className="rounded-lg border border-rose-500/45 bg-rose-950/25 p-3.5 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-0.5 text-xs">
+                <p className="font-bold text-rose-200 flex items-center gap-1.5">
+                  <Lock className="h-3.5 w-3.5 text-rose-400" />
+                  Condemned to HFIL (No Auto-Revival)
+                </p>
+                <p className="text-slate-300">
+                  Snake Way, Grand Kai’s Palace, Training Grounds, and the Otherworld Tournament are sealed. Only wishing on the Dragon Balls can return you to the living world.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  onNavigateTab('DRAGON_BALLS');
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-3.5 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400 transition-colors whitespace-nowrap shrink-0"
+              >
+                <Compass className="h-3.5 w-3.5" />
+                Open Dragon Balls Radar
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Otherworld Travel & Grand Kai Quick Actions (When Allowed into Otherworld) */}
+        {isOtherworldAllowed && (
+          <div className="border-t border-slate-800/80 pt-3 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="font-semibold text-emerald-300">
+                  Location: {currentZoneLabel}
+                </span>
+                <span aria-hidden="true" className="text-slate-600">·</span>
+                <span className="font-mono-tabular text-amber-300">
+                  Snake Way: {player.snakeWayProgress ?? 0}%
+                </span>
+              </div>
+              {lastDrillNotice && (
+                <span className="font-mono-tabular text-xs font-semibold text-emerald-300">
+                  {lastDrillNotice}
+                </span>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  onTravelAfterlifeZone('SNAKE_WAY');
+                  setSelectedNodeId('snake_way');
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold transition-colors whitespace-nowrap ${
+                  player.afterlifeLocation === 'SNAKE_WAY'
+                    ? 'border-amber-400 bg-amber-500/20 text-amber-200'
+                    : 'border-slate-700 bg-slate-900 text-slate-200 hover:border-amber-400/60'
+                }`}
+              >
+                <Compass className="h-3.5 w-3.5 text-amber-400" />
+                Travel Snake Way
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onTravelAfterlifeZone('GRAND_KAI_PALACE');
+                  setSelectedNodeId('grand_kai_palace');
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold transition-colors whitespace-nowrap ${
+                  player.afterlifeLocation === 'GRAND_KAI_PALACE'
+                    ? 'border-yellow-400 bg-yellow-500/20 text-yellow-200'
+                    : 'border-slate-700 bg-slate-900 text-slate-200 hover:border-yellow-400/60'
+                }`}
+              >
+                <Crown className="h-3.5 w-3.5 text-yellow-300" />
+                Go to Grand Kai’s Palace
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onTravelAfterlifeZone('TRAINING_GROUNDS');
+                  setSelectedNodeId('otherworld_training_grounds');
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold transition-colors whitespace-nowrap ${
+                  player.afterlifeLocation === 'TRAINING_GROUNDS'
+                    ? 'border-emerald-400 bg-emerald-500/20 text-emerald-200'
+                    : 'border-slate-700 bg-slate-900 text-slate-200 hover:border-emerald-400/60'
+                }`}
+              >
+                <Flame className="h-3.5 w-3.5 text-emerald-300" />
+                Train in Training Grounds
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onTravelAfterlifeZone('GRAND_KAI_PALACE', 'grand_kai');
+                  setSelectedNodeId('grand_kai_palace');
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold transition-colors whitespace-nowrap ${
+                  owState.activeMasterId === 'grand_kai'
+                    ? 'border-emerald-400 bg-emerald-500 text-slate-950'
+                    : 'border-slate-700 bg-slate-900 text-slate-200 hover:border-yellow-400/60'
+                }`}
+              >
+                <UserCheck className="h-3.5 w-3.5" />
+                {owState.activeMasterId === 'grand_kai'
+                  ? 'Training Under Grand Kai'
+                  : 'Train Under Grand Kai'}
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800/70 pt-2.5 text-xs">
               <p className="font-semibold text-white">
                 Active Kai Mentor:{' '}
                 <span className={activeKai.accentText}>{activeKai.name}</span>{' '}
@@ -316,46 +546,172 @@ export const AfterlifeView: React.FC<AfterlifeViewProps> = ({
                   · Rank {activeKaiRank.rank} ({activeKaiRank.currentTier.title})
                 </span>
               </p>
-              <p className="font-mono-tabular text-slate-400">
-                Auto-Spirit (4.5s): +{formatPowerNumber(tickRates.powerGain)} PL · +
-                {tickRates.strengthGain} STR · +{tickRates.kiGain} KI · +
-                {tickRates.speedGain} SPD · +{tickRates.enduranceGain} END
-                {player.afterlifeTraining
-                  ? ` · Session: +${formatPowerNumber(player.afterlifeTraining.powerLevelGained)} PL`
-                  : ''}
-              </p>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.playClick();
-                onToggleAfterlifeAutoTrain();
-              }}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
-                player.afterlifeTraining?.enabled !== false
-                  ? 'border border-rose-500/50 bg-rose-500/20 text-rose-200 hover:bg-rose-500/30'
-                  : 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
-              }`}
-            >
-              {player.afterlifeTraining?.enabled !== false ? (
-                <>
-                  <Pause className="h-3.5 w-3.5" />
-                  Pause Spirit Training
-                </>
-              ) : (
-                <>
-                  <Play className="h-3.5 w-3.5" />
-                  Resume Spirit Training
-                </>
-              )}
-            </button>
           </div>
-        ) : (
+        )}
+
+        {/* Afterlife Auto-Train Control Cockpit (Otherworld Spirits, HFIL, & Living Kai Visitors) */}
+        {!isPendingYemma && (
+          <div className="rounded-lg border border-emerald-500/35 bg-[#070B14] p-3.5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-0.5 text-xs">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-bold text-emerald-300">
+                    Afterlife Auto-Training (Every 3s)
+                  </span>
+                  <span
+                    className={`font-mono-tabular font-semibold ${
+                      (player.isDead
+                        ? player.afterlifeTraining?.enabled !== false
+                        : player.afterlifeTraining?.enabled === true)
+                        ? 'text-emerald-400'
+                        : 'text-slate-400'
+                    }`}
+                  >
+                    {(player.isDead
+                      ? player.afterlifeTraining?.enabled !== false
+                      : player.afterlifeTraining?.enabled === true)
+                      ? '· RUNNING'
+                      : '· PAUSED'}
+                  </span>
+                  <span className="text-slate-400">
+                    · Realm:{' '}
+                    <strong className="text-slate-200">
+                      {isHfil ? 'HFIL / Hell' : tickRates.realmName}
+                    </strong>
+                  </span>
+                </div>
+                <p className="font-mono-tabular text-slate-400">
+                  Cycle Gain: +
+                  {formatPowerNumber(isHfil ? hfilRates.powerGain : tickRates.powerGain)} PL · +
+                  {isHfil ? hfilRates.strengthGain : tickRates.strengthGain} STR · +
+                  {isHfil ? hfilRates.kiGain : tickRates.kiGain} KI · +
+                  {isHfil ? hfilRates.speedGain : tickRates.speedGain} SPD · +
+                  {isHfil ? hfilRates.enduranceGain : tickRates.enduranceGain} END · +
+                  {isHfil ? hfilRates.masteryGain : tickRates.masteryGain} Mastery
+                  {!isHfil ? ` · +${tickRates.spiritXpGain} Spirit XP` : ''}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playVictory();
+                    onRestRecover('SLEEP');
+                  }}
+                  title="Sleep to recover 100% Stamina, +1 Endurance & +6% Zenkai Surge"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-semibold text-sky-300 hover:border-sky-400/60 hover:text-white transition-colors whitespace-nowrap"
+                >
+                  <Moon className="h-3.5 w-3.5" />
+                  Sleep (Rest)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playVictory();
+                    onRestRecover('MEDITATE');
+                  }}
+                  title="Meditate to recover 100% Stamina, +2 Ki Control & +6 Form Mastery XP"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-semibold text-amber-300 hover:border-amber-400/60 hover:text-white transition-colors whitespace-nowrap"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  Meditate (Rest)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    onToggleAfterlifeAutoTrain();
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
+                    (player.isDead
+                      ? player.afterlifeTraining?.enabled !== false
+                      : player.afterlifeTraining?.enabled === true)
+                      ? 'border border-rose-500/50 bg-rose-500/20 text-rose-200 hover:bg-rose-500/30'
+                      : 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
+                  }`}
+                >
+                  {(player.isDead
+                    ? player.afterlifeTraining?.enabled !== false
+                    : player.afterlifeTraining?.enabled === true) ? (
+                    <>
+                      <Pause className="h-3.5 w-3.5" />
+                      Pause Afterlife Auto-Train
+                    </>
+                  ) : (
+                    <>
+                      <Play className="h-3.5 w-3.5" />
+                      Start Afterlife Auto-Train
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 pt-2.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-medium text-slate-400 mr-1">Focus:</span>
+                {(
+                  [
+                    { id: 'BALANCED', label: 'Balanced' },
+                    { id: 'STRENGTH', label: 'Strength' },
+                    { id: 'KI', label: 'Ki Control' },
+                    { id: 'SPEED', label: 'Speed' },
+                    { id: 'ENDURANCE', label: 'Endurance' },
+                    { id: 'MASTERY', label: 'Form Mastery' },
+                  ] as Array<{ id: AfterlifeAutoFocus; label: string }>
+                ).map((item) => {
+                  const activeFocus = (player.afterlifeTraining?.focus ?? 'BALANCED') === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        onChangeAfterlifeAutoFocus(item.id);
+                      }}
+                      className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors whitespace-nowrap ${
+                        activeFocus
+                          ? 'bg-amber-500 text-slate-950'
+                          : 'border border-slate-800 bg-slate-900 text-slate-300 hover:border-amber-400/50 hover:text-white'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {player.afterlifeTraining && (
+                <div className="font-mono-tabular text-[11px] text-slate-300 flex flex-wrap items-center gap-2">
+                  <span>
+                    Session:{' '}
+                    <strong className="text-emerald-300">
+                      +{formatPowerNumber(player.afterlifeTraining.powerLevelGained)} PL
+                    </strong>
+                  </span>
+                  <span className="text-slate-600">·</span>
+                  <span>
+                    +{player.afterlifeTraining.masteryXpGained.toLocaleString()} Mastery
+                  </span>
+                  <span className="text-slate-600">·</span>
+                  <span>{player.afterlifeTraining.ticksCompleted.toLocaleString()} cycles</span>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {!player.isDead && (
           <div className="border-t border-slate-800/80 pt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
             <span>
-              Selected Mentor When You Die:{' '}
+              Selected Kai Mentor (If Allowed Into Otherworld):{' '}
               <strong className={activeKai.accentText}>{activeKai.name}</strong> (Rank{' '}
-              {activeKaiRank.rank} · {activeKaiRank.currentTier.title})
+              {activeKaiRank.rank} · {activeKaiRank.currentTier.title}) · Living Alignment:{' '}
+              <strong className={soulAlignment === 'EVIL' ? 'text-rose-300' : 'text-emerald-300'}>
+                {soulAlignment === 'EVIL' ? 'Evil (HFIL on Death)' : 'Good (Otherworld on Death)'}
+              </strong>
             </span>
             {lastDrillNotice && (
               <span className="font-mono-tabular font-semibold text-emerald-300">
@@ -369,7 +725,7 @@ export const AfterlifeView: React.FC<AfterlifeViewProps> = ({
       {/* Physical Map of Otherworld + Selected Realm Landmark Panel */}
       <div className="grid gap-5 lg:grid-cols-12 items-start">
         {/* Left 8 cols: Stratified Physical Map of Otherworld */}
-        <section className="lg:col-span-8 rounded-xl border border-slate-800 bg-[#080E1A] overflow-hidden">
+        <section className="lg:col-span-8 rounded-xl border border-slate-800 bg-[#070B14] overflow-hidden">
           <div className="overflow-x-auto">
             <div className="relative h-[580px] min-w-[680px] w-full select-none">
               {/* Subtle Otherworld atmosphere */}
@@ -557,7 +913,7 @@ export const AfterlifeView: React.FC<AfterlifeViewProps> = ({
             </div>
           </div>
 
-          <div className="border-t border-slate-800 bg-[#0B101B] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+          <div className="border-t border-slate-800 bg-[#070B14] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
             <span>
               Click Check-In Station, Snake Way, HFIL, any Kai Planet, Grand Kai Palace, Training Grounds, or Tournament Grounds.
             </span>
@@ -568,7 +924,7 @@ export const AfterlifeView: React.FC<AfterlifeViewProps> = ({
         </section>
 
         {/* Right 4 cols: Selected Otherworld Landmark Inspector */}
-        <aside className="lg:col-span-4 rounded-xl border border-slate-800 bg-[#111827] p-5 space-y-4">
+        <aside className="lg:col-span-4 rounded-xl border border-slate-800 bg-[#0D1320] p-5 space-y-4">
           <div className="border-b border-slate-800 pb-3 space-y-1">
             <p className="text-[11px] font-semibold text-slate-400">
               {selectedNode.coordinatesLabel}
@@ -588,13 +944,13 @@ export const AfterlifeView: React.FC<AfterlifeViewProps> = ({
           </p>
 
           <div className="grid grid-cols-2 gap-2 text-xs">
-            <div className="rounded-lg border border-slate-800 bg-[#0B101B] p-2.5">
+            <div className="rounded-lg border border-slate-800 bg-[#070B14] p-2.5">
               <p className="text-slate-400">Drill Yield</p>
               <p className="font-mono-tabular text-sm font-bold text-emerald-300">
                 +{formatPowerNumber(selectedReward.powerGain)} PL
               </p>
             </div>
-            <div className="rounded-lg border border-slate-800 bg-[#0B101B] p-2.5">
+            <div className="rounded-lg border border-slate-800 bg-[#070B14] p-2.5">
               <p className="text-slate-400">Mastery &amp; Spirit</p>
               <p className="font-mono-tabular text-sm font-bold text-sky-300">
                 +{selectedReward.masteryGain} XP · +{selectedReward.spiritXpGain} SP
@@ -609,6 +965,17 @@ export const AfterlifeView: React.FC<AfterlifeViewProps> = ({
           </div>
 
           <div className="space-y-2.5 border-t border-slate-800 pt-3">
+            {isPendingYemma && selectedNode.id === 'king_yemma' && (
+              <button
+                type="button"
+                onClick={onFaceKingYemmaJudgment}
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-amber-500 px-4 py-2.5 text-xs font-bold text-slate-950 hover:bg-amber-400 transition-colors"
+              >
+                <Scale className="h-3.5 w-3.5" />
+                Receive King Yemma’s Verdict ({soulAlignment === 'EVIL' ? 'Evil → HFIL' : 'Good → Otherworld'})
+              </button>
+            )}
+
             <button
               type="button"
               disabled={!canAffordStamina || !canTrainHere}
@@ -628,31 +995,64 @@ export const AfterlifeView: React.FC<AfterlifeViewProps> = ({
               }`}
             >
               <Flame className="h-3.5 w-3.5" />
-              {!canTrainHere
-                ? 'Requires Otherworld Spirit (Die or Enter Spirit Trial)'
+              {isPendingYemma
+                ? 'Face King Yemma’s Judgment First'
+                : isHfil && selectedNode.id !== 'hell_hfil'
+                ? 'Sealed in HFIL — Gather Dragon Balls to Revive'
+                : !canTrainHere
+                ? 'Requires Otherworld Access (Die as Good or Enter Spirit Trial)'
                 : canAffordStamina
                 ? `Train at ${selectedNode.shortName} (-${selectedReward.staminaCost} Stamina)`
-                : 'Low Stamina — Meditate'}
+                : 'Low Stamina — Sleep or Meditate'}
             </button>
 
-            {selectedNode.id === 'otherworld_tournament_grounds' && (
+            {canTrainHere && selectedNode.id !== 'king_yemma' && (
               <button
                 type="button"
                 onClick={() => {
                   soundEngine.playClick();
+                  onSelectAfterlifeAutoNode(selectedNode.id);
+                }}
+                className={`inline-flex w-full items-center justify-center gap-1.5 rounded-lg border px-4 py-2 text-xs font-bold transition-colors ${
+                  tickRates.targetNodeId === selectedNode.id &&
+                  (player.isDead
+                    ? player.afterlifeTraining?.enabled !== false
+                    : player.afterlifeTraining?.enabled === true)
+                    ? 'border-emerald-400 bg-emerald-500/20 text-emerald-200'
+                    : 'border-slate-700 bg-slate-800 text-slate-200 hover:border-emerald-400/60 hover:text-white'
+                }`}
+              >
+                <Play className="h-3.5 w-3.5 text-emerald-300" />
+                {tickRates.targetNodeId === selectedNode.id &&
+                (player.isDead
+                  ? player.afterlifeTraining?.enabled !== false
+                  : player.afterlifeTraining?.enabled === true)
+                  ? `Auto-Training at ${selectedNode.shortName}`
+                  : `Auto-Train at ${selectedNode.shortName}`}
+              </button>
+            )}
+
+            {selectedNode.id === 'otherworld_tournament_grounds' && (
+              <button
+                type="button"
+                disabled={isHfil || isPendingYemma}
+                onClick={() => {
+                  soundEngine.playClick();
                   onNavigateTab('TOURNAMENT');
                 }}
-                className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-amber-400/60 bg-amber-500/15 px-4 py-2 text-xs font-bold text-amber-200 hover:bg-amber-500/25 transition-colors"
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-amber-400/60 bg-amber-500/15 px-4 py-2 text-xs font-bold text-amber-200 hover:bg-amber-500/25 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               >
                 <Trophy className="h-3.5 w-3.5" />
-                Open Otherworld Tournament
+                {isHfil ? 'Tournament Sealed While in HFIL' : 'Open Otherworld Tournament'}
               </button>
             )}
 
             {selectedNodeKaiMaster && (
               <button
                 type="button"
-                disabled={owState.activeMasterId === selectedNodeKaiMaster.id}
+                disabled={
+                  owState.activeMasterId === selectedNodeKaiMaster.id || isHfil || isPendingYemma
+                }
                 onClick={() => {
                   soundEngine.playClick();
                   onSelectKaiMaster(selectedNodeKaiMaster.id);
@@ -660,18 +1060,22 @@ export const AfterlifeView: React.FC<AfterlifeViewProps> = ({
                 className={`inline-flex w-full items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-xs font-bold transition-colors ${
                   owState.activeMasterId === selectedNodeKaiMaster.id
                     ? 'bg-emerald-500 text-slate-950 cursor-default'
+                    : isHfil || isPendingYemma
+                    ? 'border border-slate-800 bg-slate-900 text-slate-500 cursor-not-allowed'
                     : 'border border-slate-700 bg-slate-800 text-slate-200 hover:border-amber-400/60 hover:text-white'
                 }`}
               >
                 <UserCheck className="h-3.5 w-3.5" />
-                {owState.activeMasterId === selectedNodeKaiMaster.id
-                  ? `Death Kai Mentor: ${selectedNodeKaiMaster.name.split(' (')[0]}`
-                  : `Pick ${selectedNodeKaiMaster.name.split(' (')[0]} as Death Mentor`}
+                {isHfil
+                  ? 'Kai Mentors Sealed in HFIL'
+                  : owState.activeMasterId === selectedNodeKaiMaster.id
+                  ? `Active Kai Mentor: ${selectedNodeKaiMaster.name.split(' (')[0]}`
+                  : `Train Under ${selectedNodeKaiMaster.name.split(' (')[0]}`}
               </button>
             )}
 
             {selectedNodeKaiPlanet && (
-              <div className="rounded-lg border border-slate-800 bg-[#0B101B] p-3 space-y-2">
+              <div className="rounded-lg border border-slate-800 bg-[#070B14] p-3 space-y-2">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-semibold text-slate-200">
                     Dojo Sanctuary: {selectedNodeKaiPlanet.name}
@@ -718,7 +1122,7 @@ export const AfterlifeView: React.FC<AfterlifeViewProps> = ({
       </div>
 
       {/* Pick Your Kai Mentor (When You Die) */}
-      <section className="rounded-xl border border-slate-800 bg-[#111827] p-5 space-y-4">
+      <section className="rounded-xl border border-slate-800 bg-[#0D1320] p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
           <div>
             <h3 className="font-display text-xl tracking-wide text-white">
@@ -752,8 +1156,8 @@ export const AfterlifeView: React.FC<AfterlifeViewProps> = ({
                 key={kai.id}
                 className={`flex flex-col justify-between rounded-xl border p-3.5 space-y-2.5 transition-colors ${
                   isSelected
-                    ? `${kai.borderColor} bg-[#162033]`
-                    : 'border-slate-800 bg-[#0B101B] hover:border-slate-700'
+                    ? `${kai.borderColor} bg-[#131C2E]`
+                    : 'border-slate-800 bg-[#070B14] hover:border-slate-700'
                 }`}
               >
                 <div className="space-y-1.5">
@@ -791,7 +1195,7 @@ export const AfterlifeView: React.FC<AfterlifeViewProps> = ({
 
                 <button
                   type="button"
-                  disabled={isSelected}
+                  disabled={isSelected || isHfil || isPendingYemma}
                   onClick={() => {
                     soundEngine.playClick();
                     onSelectKaiMaster(kai.id);
@@ -799,11 +1203,17 @@ export const AfterlifeView: React.FC<AfterlifeViewProps> = ({
                   className={`inline-flex w-full items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-colors whitespace-nowrap ${
                     isSelected
                       ? 'bg-emerald-500 text-slate-950 cursor-default'
+                      : isHfil || isPendingYemma
+                      ? 'border border-slate-800 bg-slate-900 text-slate-500 cursor-not-allowed'
                       : 'border border-slate-700 bg-slate-800 text-slate-200 hover:border-amber-400/60 hover:text-white'
                   }`}
                 >
                   <UserCheck className="h-3.5 w-3.5" />
-                  {isSelected ? 'Selected Kai Mentor' : `Pick ${kai.name.split(' (')[0]}`}
+                  {isHfil
+                    ? 'Sealed in HFIL'
+                    : isSelected
+                    ? 'Selected Kai Mentor'
+                    : `Train Under ${kai.name.split(' (')[0]}`}
                 </button>
               </article>
             );

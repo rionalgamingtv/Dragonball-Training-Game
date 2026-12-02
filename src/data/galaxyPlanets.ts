@@ -1,4 +1,5 @@
 import { GalaxyPlanet } from '../types/game';
+import { computeTrainingMomentumMultiplier } from './gameData';
 
 export const DEFAULT_UNLOCKED_GALAXY_PLANETS: string[] = ['dbz_earth'];
 
@@ -427,14 +428,17 @@ export function computePlanetaryTrainingReward(
     raceId: string;
     ownedGearIds: string[];
     saiyanClass?: string;
+    divineRank?: 'mortal' | 'godhood' | 'senior_god';
+    hasGodhood?: boolean;
   },
   planet: GalaxyPlanet
 ) {
-  const earlyDamping =
-    player.basePowerLevel < 15000
-      ? 0.45 + (player.basePowerLevel / 15000) * 0.55
-      : 1;
-  const gearScale = 1 + player.ownedGearIds.length * 0.25;
+  const momentumScale = computeTrainingMomentumMultiplier(
+    player.basePowerLevel,
+    player.divineRank,
+    player.hasGodhood
+  );
+  const gearScale = 1 + player.ownedGearIds.length * 0.22;
   const classScale =
     player.saiyanClass === 'elite_class'
       ? 0.72
@@ -445,13 +449,13 @@ export function computePlanetaryTrainingReward(
       : 1;
 
   const basePlGain = Math.max(
-    18,
+    14,
     Math.round(
-      (65 + Math.pow(Math.max(1500, player.basePowerLevel), 0.48) * 1.4) *
-        planet.powerMultiplier *
+      95 *
+        momentumScale *
+        Math.pow(planet.powerMultiplier, 1.05) *
         gearScale *
-        classScale *
-        earlyDamping
+        classScale
     )
   );
 
@@ -463,9 +467,9 @@ export function computePlanetaryTrainingReward(
     kiGain: statBase,
     speedGain: statBase,
     enduranceGain: statBase,
-    zeniGain: Math.round(140 * planet.zeniMultiplier),
+    zeniGain: Math.round(145 * planet.zeniMultiplier),
     zenkaiGain: player.raceId === 'saiyan' ? Math.round(10 + (planet.zenkaiBonusPct ?? 0) * 45) : 0,
     masteryGain: Math.max(3, Math.round(4 + Math.log2(planet.powerMultiplier + 1) * 2)),
-    staminaCost: 26,
+    staminaCost: 25,
   };
 }

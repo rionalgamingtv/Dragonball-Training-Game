@@ -11,6 +11,7 @@ import {
   getActiveKaiPlanet,
   getActivePlayerForm,
   getAvailableFormsForPlayer,
+  getDefaultAlignmentForRace,
   getEffectivePowerLevel,
   getEffectiveStats,
   getFormById,
@@ -24,13 +25,17 @@ import {
   isSaiyanBloodlineRace,
 } from '../data/gameData';
 import { getActiveGalaxyPlanet } from '../data/galaxyPlanets';
-import { ActiveTab, PlayerProgress, SaiyanFormId } from '../types/game';
+import { getActiveFusionConfig, getActiveMentorModifiers } from '../data/mentorsData';
+import { ActiveTab, PlayerProgress, SaiyanFormId, WarriorTrainingPose, WarriorVisualAction } from '../types/game';
+import { AnimatedWarriorSprite } from './AnimatedWarriorSprite';
 
 interface FighterStageProps {
   player: PlayerProgress;
   activeTab?: ActiveTab;
   transformFlashKey: number;
   shakeKey: number;
+  visualAction?: WarriorVisualAction | null;
+  autoTrainingActive?: boolean;
   onSelectForm: (formId: SaiyanFormId) => { ok: boolean; message: string } | void;
   onSelectKaiokenMultiplier: (multiplier: number) => void;
   onSetSuppressedPowerLevel: (targetPL: number | null) => void;
@@ -53,6 +58,8 @@ export const FighterStage: React.FC<FighterStageProps> = ({
   activeTab,
   transformFlashKey,
   shakeKey,
+  visualAction,
+  autoTrainingActive = false,
   onSelectForm,
   onSelectKaiokenMultiplier,
   onSetSuppressedPowerLevel,
@@ -60,6 +67,7 @@ export const FighterStage: React.FC<FighterStageProps> = ({
 }) => {
   const race = getRaceById(player.raceId);
   const raceForms = getAvailableFormsForPlayer(player);
+  const availableKaiokenMults = KAIOKEN_MULTIPLIERS;
   const isSaiyanBloodline = isSaiyanBloodlineRace(player.raceId);
   const saiyanClassMeta = isSaiyanBloodline
     ? getSaiyanClassMeta(player.saiyanClass ?? 'low_class')
@@ -99,7 +107,82 @@ export const FighterStage: React.FC<FighterStageProps> = ({
   const [bgFailed, setBgFailed] = useState(false);
   const [showShockwave, setShowShockwave] = useState(false);
   const [isShaking, setIsShaking] = useState(false);
+  const [stageViewMode, setStageViewMode] = useState<'ANIMATED' | 'PORTRAIT'>('ANIMATED');
+  const [stagePreview, setStagePreview] = useState<WarriorVisualAction | null>(null);
+  const previewCycleRef = useRef<number>(0);
+  const previewTimerRef = useRef<number | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (previewTimerRef.current !== null) {
+        window.clearTimeout(previewTimerRef.current);
+      }
+    };
+  }, []);
+
+  const triggerStagePreview = (pose: WarriorTrainingPose, label: string, durationMs = 3600, weightLbs?: number) => {
+    if (previewTimerRef.current !== null) {
+      window.clearTimeout(previewTimerRef.current);
+    }
+    setStageViewMode('ANIMATED');
+    setStagePreview({
+      pose,
+      label,
+      expiresAt: Date.now() + durationMs,
+      weightLbs,
+    });
+    if (pose === 'TRANSFORMING') {
+      setShowShockwave(true);
+      window.setTimeout(() => setShowShockwave(false), 750);
+    }
+    previewTimerRef.current = window.setTimeout(() => {
+      setStagePreview((curr) => (curr && curr.expiresAt <= Date.now() + 50 ? null : curr));
+    }, durationMs + 60);
+  };
+
+  const handleCycleTrainPreview = () => {
+    const sequence: Array<{ pose: WarriorTrainingPose; label: string; weightLbs?: number }> = [
+      { pose: 'STRIKE', label: 'Training · Gravity Combat Strikes' },
+      { pose: 'KI_CHARGE', label: 'Training · Charging Ki Surge' },
+      { pose: 'WEIGHTS', label: 'Training · Overhead Barbell Press', weightLbs: 10000 },
+      { pose: 'PUSHUPS', label: 'Training · 100 Gravity Pushups' },
+      { pose: 'SITUPS', label: 'Training · Core Situps' },
+      { pose: 'SPEED', label: 'Training · Afterimage Dash' },
+      { pose: 'MEDITATE', label: 'Meditating · Ki Rest' },
+      { pose: 'SLEEP', label: 'Sleeping · Deep Rest' },
+      { pose: 'GRAVITY', label: 'Enduring High Gravity Strain' },
+    ];
+    const next = sequence[previewCycleRef.current % sequence.length];
+    previewCycleRef.current += 1;
+    triggerStagePreview(next.pose, next.label, 4200, next.weightLbs);
+  };
+
+  const isVisualActionActive = Boolean(visualAction && visualAction.expiresAt > Date.now());
+  const isStagePreviewActive = Boolean(stagePreview && stagePreview.expiresAt > Date.now());
+  const resolvedPose: WarriorTrainingPose = isVisualActionActive
+    ? visualAction!.pose
+    : isStagePreviewActive
+    ? stagePreview!.pose
+    : showShockwave
+    ? 'TRANSFORMING'
+    : autoTrainingActive
+    ? 'GRAVITY'
+    : 'IDLE';
+  const resolvedPoseLabel = isVisualActionActive
+    ? visualAction!.label
+    : isStagePreviewActive
+    ? stagePreview!.label
+    : showShockwave
+    ? `Transforming · ${activeForm.shortName}`
+    : autoTrainingActive
+    ? 'Auto-Training Active'
+    : null;
+  const resolvedWeightLbs = isVisualActionActive
+    ? visualAction?.weightLbs
+    : isStagePreviewActive
+    ? stagePreview?.weightLbs
+    : undefined;
 
   const bgImage =
     activeTab === 'BATTLES'
@@ -216,37 +299,49 @@ export const FighterStage: React.FC<FighterStageProps> = ({
     return () => window.cancelAnimationFrame(rafId);
   }, [activeForm]);
 
-  // Status labels — Otherworld Spirit ONLY when isDead === true
+  // Status labels — reflect King Yemma / HFIL / Otherworld Spirit state
+  const soulAlignment = player.alignment ?? getDefaultAlignmentForRace(player.raceId);
+  const deadTitle = !player.isDead
+    ? null
+    : player.yemmaVerdict === 'PENDING'
+    ? 'Awaiting King Yemma'
+    : player.yemmaVerdict === 'HFIL'
+    ? 'Condemned to HFIL'
+    : 'Otherworld Spirit';
+  const activeMentorMods = getActiveMentorModifiers(player);
+  const activeFusion = getActiveFusionConfig(player);
   const activeTitles = [
+    activeFusion ? `${activeFusion.name} (${activeFusion.multiplier}x)` : null,
+    player.isOmniKing ? 'New Omni-King' : null,
     player.isGrandPriest ? 'New Grand Priest' : null,
     player.hasGodhood ? 'Godhood' : null,
     player.hasImmortality ? 'Immortal' : null,
-    player.isDead ? 'Otherworld Spirit' : null,
+    deadTitle,
     isSaiyanBloodline && player.hasLegendaryBloodline ? 'Legendary Bloodline' : null,
   ].filter(Boolean) as string[];
 
   return (
     <aside className="flex flex-col gap-4">
       <div
-        className={`relative overflow-hidden rounded-xl border bg-[#111827] ${activeForm.borderGlow} ${
+        className={`relative overflow-hidden rounded-xl border bg-[#0D1320] ${activeForm.borderGlow} ${
           isShaking ? 'animate-saiyan-shake' : ''
         }`}
       >
         {/* Background Chamber / Arena */}
-        <div className="relative h-64 sm:h-72 w-full overflow-hidden bg-slate-900">
+        <div className="relative h-72 sm:h-80 w-full overflow-hidden bg-[#070B14]">
           {!bgFailed ? (
             <img
               src={bgImage}
               alt="Warrior Training Background"
               referrerPolicy="no-referrer"
               onError={() => setBgFailed(true)}
-              className="h-full w-full object-cover opacity-35"
+              className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-55"
             />
           ) : (
-            <div className="h-full w-full bg-gradient-to-b from-slate-800 to-slate-950" />
+            <div className="pointer-events-none absolute inset-0 h-full w-full bg-gradient-to-b from-slate-800 to-slate-950" />
           )}
 
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0B101B] via-[#0B101B]/45 to-transparent" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#070B14] via-[#070B14]/25 to-[#070B14]/45" />
 
           <div
             className="pointer-events-none absolute inset-0 transition-opacity duration-300"
@@ -254,7 +349,7 @@ export const FighterStage: React.FC<FighterStageProps> = ({
               background:
                 activeForm.id === 'ssb_kaioken'
                   ? `radial-gradient(circle at 50% 62%, ${activeForm.auraColor}44 0%, ${activeForm.auraSecondary}38 36%, transparent 68%)`
-                  : `radial-gradient(circle at 50% 62%, ${activeForm.auraColor}33 0%, transparent 62%)`,
+                  : `radial-gradient(circle at 50% 62%, ${activeForm.auraColor}38 0%, transparent 62%)`,
             }}
           />
 
@@ -267,44 +362,99 @@ export const FighterStage: React.FC<FighterStageProps> = ({
 
           {showShockwave && (
             <div
-              className="pointer-events-none absolute left-1/2 top-1/2 h-44 w-44 -translate-x-1/2 -translate-y-1/2 rounded-full border-4 animate-shockwave"
+              className="pointer-events-none absolute left-1/2 top-1/2 h-48 w-48 -translate-x-1/2 -translate-y-1/2 rounded-full border-4 animate-shockwave"
               style={{ borderColor: activeForm.auraColor }}
             />
           )}
 
-          {/* Fighter Artwork */}
-          <div className="relative z-10 flex h-full items-center justify-center p-4">
-            <div className="relative h-52 w-52 sm:h-56 sm:w-56 overflow-hidden rounded-lg border border-slate-700/60 bg-slate-950/70 animate-aura-float">
-              {!imgFailed ? (
-                <img
-                  src={activeForm.imageSrc}
-                  alt={activeForm.name}
-                  referrerPolicy="no-referrer"
-                  onError={() => setImgFailed(true)}
-                  style={{ filter: activeForm.imageFilter }}
-                  className="h-full w-full object-cover transition-transform duration-300"
-                />
+          {/* Fighter Live Stage / Artwork */}
+          <div className="relative z-10 flex h-full w-full flex-col justify-between p-3">
+            <div className="flex items-center justify-between gap-2">
+              {resolvedPoseLabel ? (
+                <span className="text-[11px] font-semibold tracking-wide text-amber-300 drop-shadow truncate">
+                  {resolvedPoseLabel}
+                </span>
               ) : (
-                <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-b from-slate-800 to-slate-950 text-slate-300">
+                <span className="text-[11px] font-medium text-slate-300 drop-shadow">
+                  Live Training Stage
+                </span>
+              )}
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleCycleTrainPreview}
+                  className="rounded border border-slate-700/80 bg-slate-900/85 px-2 py-0.5 text-[10px] font-semibold text-sky-300 hover:border-sky-400/70 hover:text-white transition-colors whitespace-nowrap"
+                >
+                  Train
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    triggerStagePreview(
+                      'TRANSFORMING',
+                      `Transforming · ${activeForm.shortName}`,
+                      2600
+                    )
+                  }
+                  className="rounded border border-slate-700/80 bg-slate-900/85 px-2 py-0.5 text-[10px] font-semibold text-amber-300 hover:border-amber-400/70 hover:text-white transition-colors whitespace-nowrap"
+                >
+                  Transform
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setStageViewMode((m) => (m === 'ANIMATED' ? 'PORTRAIT' : 'ANIMATED'))
+                  }
+                  className="rounded border border-slate-700/80 bg-slate-900/85 px-2 py-0.5 text-[10px] font-semibold text-slate-300 hover:border-slate-500 hover:text-white transition-colors whitespace-nowrap"
+                >
+                  {stageViewMode === 'ANIMATED' ? 'Art' : 'Live'}
+                </button>
+              </div>
+            </div>
+
+            <div className="relative flex flex-1 items-end justify-center pb-0.5 min-h-0">
+              {stageViewMode === 'ANIMATED' ? (
+                <div className="h-56 w-64 sm:h-60 sm:w-72 flex items-center justify-center drop-shadow-[0_12px_20px_rgba(0,0,0,0.8)]">
+                  <AnimatedWarriorSprite
+                    player={player}
+                    form={activeForm}
+                    pose={resolvedPose}
+                    weightLbs={resolvedWeightLbs}
+                    compact
+                  />
+                </div>
+              ) : !imgFailed ? (
+                <div className="h-44 w-44 sm:h-48 sm:w-48 overflow-hidden rounded-lg border border-slate-700/70 bg-slate-950/75 shadow-lg">
+                  <img
+                    src={activeForm.imageSrc}
+                    alt={activeForm.name}
+                    referrerPolicy="no-referrer"
+                    onError={() => setImgFailed(true)}
+                    style={{ filter: activeForm.imageFilter }}
+                    className="h-full w-full object-cover transition-transform duration-300"
+                  />
+                </div>
+              ) : (
+                <div className="flex h-44 w-44 flex-col items-center justify-center gap-2 rounded-lg border border-slate-700/70 bg-slate-950/75 text-slate-300">
                   <Sparkles className="h-10 w-10 text-amber-400" />
                   <span className="font-display text-lg tracking-wide">{activeForm.name}</span>
                 </div>
               )}
-              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-slate-950/90 to-transparent" />
-              <div className="absolute bottom-2.5 left-3 right-3 flex items-baseline justify-between gap-2">
-                <span className={`font-display text-xl tracking-wide ${activeForm.accentText}`}>
-                  {activeForm.name}
-                </span>
-                <span className="font-mono-tabular text-xs font-semibold text-slate-200">
-                  {formatFormMultiplier(activeForm.multiplier)}
-                </span>
-              </div>
+            </div>
+
+            <div className="flex items-baseline justify-between gap-2 pt-1">
+              <span className={`font-display text-xl tracking-wide drop-shadow ${activeForm.accentText} truncate`}>
+                {activeForm.name}
+              </span>
+              <span className="font-mono-tabular text-xs font-semibold text-slate-100 drop-shadow whitespace-nowrap shrink-0">
+                {formatFormMultiplier(activeForm.multiplier)}
+              </span>
             </div>
           </div>
         </div>
 
         {/* Scouter Readout & Form Quick Switcher */}
-        <div className="border-t border-slate-800/90 bg-[#111827] p-4 space-y-4">
+        <div className="border-t border-slate-800/90 bg-[#0D1320] p-4 space-y-4">
           <div className="border-b border-slate-800/80 pb-2.5 space-y-1">
             <div className="flex items-center justify-between gap-2">
               <p className="font-display text-lg tracking-wide text-white truncate">
@@ -317,7 +467,10 @@ export const FighterStage: React.FC<FighterStageProps> = ({
             <p className={`text-xs font-medium ${race.accentText}`}>
               {race.name}
               {isSaiyanBloodline && saiyanClassMeta ? ` · ${saiyanClassMeta.shortLabel}` : ''} ·{' '}
-              {getPlayerAge(player)} yrs
+              <span className={soulAlignment === 'EVIL' ? 'text-rose-300' : 'text-emerald-300'}>
+                {soulAlignment === 'EVIL' ? 'Evil' : 'Good'}
+              </span>{' '}
+              · {getPlayerAge(player)} yrs
               {player.hasGodhood || player.hasImmortality
                 ? ' (Ageless)'
                 : effectiveStats.ageVitality.isTransformLockedByAge
@@ -333,6 +486,9 @@ export const FighterStage: React.FC<FighterStageProps> = ({
             )}
             <p className="text-[11px] text-slate-400">
               {activeGalaxyPlanet.name.split(' (')[0]} · {activeKaiPlanet.name.split(' (')[0]}
+              {activeMentorMods.mentor
+                ? ` · Master: ${activeMentorMods.mentor.name} (Lv ${activeMentorMods.bondLevel})`
+                : ''}
             </p>
           </div>
 
@@ -355,7 +511,7 @@ export const FighterStage: React.FC<FighterStageProps> = ({
               )}
               {effectivePL > ZENO_BOSS_POWER_LEVEL && (
                 <p className="text-[11px] font-semibold text-amber-300">
-                  Surpasses Zeno’s Power Level
+                  Surpasses Zeno (950T) · 990T Ceiling
                 </p>
               )}
             </div>
@@ -371,7 +527,7 @@ export const FighterStage: React.FC<FighterStageProps> = ({
           </div>
 
           {/* Ki Power Level Suppression Controls */}
-          <div className="rounded-lg border border-slate-800 bg-[#0B101B] p-3 space-y-2.5">
+          <div className="rounded-lg border border-slate-800 bg-[#070B14] p-3 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <span className="flex items-center gap-1.5 text-xs font-medium text-slate-300">
                 <EyeOff
@@ -595,8 +751,8 @@ export const FighterStage: React.FC<FighterStageProps> = ({
                     x{player.kaiokenMultiplier} ({(activeForm.hpDrainPerTurn * 100).toFixed(1)}% HP recoil)
                   </span>
                 </div>
-                <div className="grid grid-cols-5 gap-1">
-                  {KAIOKEN_MULTIPLIERS.map((mult) => {
+                <div className="grid grid-cols-4 gap-1">
+                  {availableKaiokenMults.map((mult) => {
                     const selected = player.kaiokenMultiplier === mult;
                     return (
                       <button
@@ -627,7 +783,7 @@ export const FighterStage: React.FC<FighterStageProps> = ({
               </p>
             )}
             <div className="grid grid-cols-2 gap-2">
-              <div className="flex items-center justify-between rounded-md bg-slate-900/80 px-2.5 py-1.5 text-xs">
+              <div className="flex items-center justify-between rounded-md border border-slate-800/80 bg-[#070B14] px-2.5 py-1.5 text-xs">
                 <span className="flex items-center gap-1.5 text-slate-300">
                   <Swords className="h-3.5 w-3.5 text-amber-400" />
                   Strength
@@ -636,7 +792,7 @@ export const FighterStage: React.FC<FighterStageProps> = ({
                   {effectiveStats.strength.toLocaleString()}
                 </span>
               </div>
-              <div className="flex items-center justify-between rounded-md bg-slate-900/80 px-2.5 py-1.5 text-xs">
+              <div className="flex items-center justify-between rounded-md border border-slate-800/80 bg-[#070B14] px-2.5 py-1.5 text-xs">
                 <span className="flex items-center gap-1.5 text-slate-300">
                   <Zap className="h-3.5 w-3.5 text-sky-400" />
                   Ki Control
@@ -645,7 +801,7 @@ export const FighterStage: React.FC<FighterStageProps> = ({
                   {effectiveStats.kiControl.toLocaleString()}
                 </span>
               </div>
-              <div className="flex items-center justify-between rounded-md bg-slate-900/80 px-2.5 py-1.5 text-xs">
+              <div className="flex items-center justify-between rounded-md border border-slate-800/80 bg-[#070B14] px-2.5 py-1.5 text-xs">
                 <span className="flex items-center gap-1.5 text-slate-300">
                   <Wind className="h-3.5 w-3.5 text-emerald-400" />
                   Speed
@@ -654,7 +810,7 @@ export const FighterStage: React.FC<FighterStageProps> = ({
                   {effectiveStats.speed.toLocaleString()}
                 </span>
               </div>
-              <div className="flex items-center justify-between rounded-md bg-slate-900/80 px-2.5 py-1.5 text-xs">
+              <div className="flex items-center justify-between rounded-md border border-slate-800/80 bg-[#070B14] px-2.5 py-1.5 text-xs">
                 <span className="flex items-center gap-1.5 text-slate-300">
                   <Shield className="h-3.5 w-3.5 text-rose-400" />
                   Endurance
@@ -665,28 +821,6 @@ export const FighterStage: React.FC<FighterStageProps> = ({
               </div>
             </div>
           </div>
-
-          {onNavigateTab && (
-            <div className="grid grid-cols-4 gap-1.5 border-t border-slate-800/80 pt-3">
-              {(
-                [
-                  { tab: 'DOJO', label: 'Dojo' },
-                  { tab: 'BATTLES', label: 'Battles' },
-                  { tab: 'PLANETS', label: 'Galaxy' },
-                  { tab: 'OTHERWORLD', label: 'Afterlife' },
-                ] as Array<{ tab: ActiveTab; label: string }>
-              ).map((item) => (
-                <button
-                  key={item.tab}
-                  type="button"
-                  onClick={() => onNavigateTab(item.tab)}
-                  className="rounded-lg border border-slate-800 bg-slate-900/80 px-2 py-1.5 text-xs font-semibold text-slate-200 hover:border-amber-400/60 hover:text-amber-200 transition-colors whitespace-nowrap"
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-          )}
         </div>
       </div>
     </aside>

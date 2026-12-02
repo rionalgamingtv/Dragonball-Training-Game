@@ -90,7 +90,7 @@ export const TournamentsView: React.FC<TournamentsViewProps> = ({
 
   const startTournament = (mode: TournamentSubTab) => {
     if (mode === 'WORLD' && !isWorldTournamentOpen) return;
-    if (mode === 'OTHERWORLD' && !player.isDead) return;
+    if (mode === 'OTHERWORLD' && (!player.isDead || player.yemmaVerdict !== 'OTHERWORLD')) return;
 
     soundEngine.playTransform();
     const playerMaxHp = Math.max(1000, Math.round(500 + effectiveStats.endurance * 35 + Math.sqrt(effectivePL) * 4));
@@ -201,10 +201,8 @@ export const TournamentsView: React.FC<TournamentsViewProps> = ({
     const currentEnemy = match.opponents[match.roundIndex];
     if (!currentEnemy) return;
 
-    const powerRatio = Math.max(
-      0.12,
-      Math.min(18, effectivePL / Math.max(1, currentEnemy.powerLevel))
-    );
+    const rawRatio = effectivePL / Math.max(1, currentEnemy.powerLevel);
+    const powerRatio = Math.max(0.02, Math.min(14, Math.pow(rawRatio, 0.34)));
 
     let dmg = 0;
     let nextKi = match.ki;
@@ -227,23 +225,27 @@ export const TournamentsView: React.FC<TournamentsViewProps> = ({
       }
       nextKi -= 25;
       dmg = Math.max(
-        60,
-        Math.round(match.enemyMaxHp * (0.28 + Math.min(0.75, powerRatio * 0.36)))
+        18,
+        Math.round(match.enemyMaxHp * Math.min(0.85, 0.28 * powerRatio))
       );
       actionMsg = `Unleashed Kamehameha Volley for ${dmg.toLocaleString()} impact!`;
       soundEngine.playKiBlast();
     } else if (action === 'RING_OUT') {
-      const ringOutFactor = match.mode === 'OTHERWORLD' ? 0.32 : 0.38;
+      const ringOutBase = match.mode === 'OTHERWORLD' ? 0.3 : 0.34;
+      const pushEffectiveness = Math.max(0.08, Math.min(1.6, powerRatio * 0.92));
       dmg = Math.max(
-        50,
-        Math.round(match.enemyMaxHp * (ringOutFactor * (0.7 + Math.min(1.4, powerRatio * 0.5))))
+        14,
+        Math.round(match.enemyMaxHp * ringOutBase * pushEffectiveness)
       );
-      actionMsg = `Drove ${currentEnemy.name} toward the boundary edge (${dmg.toLocaleString()} impact)!`;
-      soundEngine.playStrike(true);
+      actionMsg =
+        powerRatio < 0.35
+          ? `${currentEnemy.name} braced firmly against your Ring-Out push (${dmg.toLocaleString()} impact)!`
+          : `Drove ${currentEnemy.name} toward the boundary edge (${dmg.toLocaleString()} impact)!`;
+      soundEngine.playStrike(powerRatio >= 0.35);
     } else {
       dmg = Math.max(
-        45,
-        Math.round(match.enemyMaxHp * (0.2 + Math.min(0.65, powerRatio * 0.28)))
+        12,
+        Math.round(match.enemyMaxHp * Math.min(0.75, 0.21 * powerRatio))
       );
       nextKi = Math.min(100, match.ki + 10);
       actionMsg = `Landed rapid martial combo for ${dmg.toLocaleString()} damage!`;
@@ -346,7 +348,7 @@ export const TournamentsView: React.FC<TournamentsViewProps> = ({
 
     // Enemy counterattack
     const enemyBaseShare =
-      0.19 * Math.max(0.18, Math.min(2.6, 1 / Math.max(0.2, powerRatio)));
+      0.18 * Math.max(0.16, Math.min(3.4, 1 / Math.max(0.08, powerRatio)));
     const enemyDmg = Math.max(
       18,
       Math.round(match.playerMaxHp * enemyBaseShare * guardFactor)
@@ -446,76 +448,76 @@ export const TournamentsView: React.FC<TournamentsViewProps> = ({
       : ASSETS.worldTournamentArena;
 
   return (
-    <div className="space-y-6">
-      {/* Arena Hero */}
-      <section className="relative overflow-hidden rounded-xl border border-slate-800 bg-[#111827]">
-        <div className="relative h-52 sm:h-60 w-full bg-slate-950">
+    <div className="space-y-5">
+      {/* Editorial Split Tournament Header */}
+      <section className="grid overflow-hidden rounded-xl border border-slate-800 bg-[#0D1320] md:grid-cols-12">
+        <div className="md:col-span-8 p-5 flex flex-col justify-between gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-amber-300">
+              <Trophy className="h-4 w-4" />
+              Tenkaichi · Otherworld Budokai · Tournament of Power
+            </span>
+            <span className="font-mono-tabular text-slate-300">
+              Titles Won: {(player.tournamentsWon + player.otherworldWins + player.topWins).toLocaleString()}
+            </span>
+          </div>
+
+          <div className="space-y-2.5">
+            <h2 className="font-display text-2xl sm:text-3xl tracking-wide text-white [text-wrap:balance]">
+              Multiversal Tournaments
+            </h2>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { id: 'WORLD', label: 'World Martial Arts (5-Yr Gap)' },
+                  { id: 'OTHERWORLD', label: 'Otherworld Tournament (Dead Only)' },
+                  { id: 'TOP', label: 'Tournament of Power (All Universes)' },
+                ] as Array<{ id: TournamentSubTab; label: string }>
+              ).map((t) => {
+                const active = subTab === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    disabled={Boolean(match && !match.finished)}
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setSubTab(t.id);
+                      setHeroImgFailed(false);
+                    }}
+                    className={`rounded-lg px-3.5 py-2 text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
+                      active
+                        ? 'bg-amber-500 text-slate-950'
+                        : 'border border-slate-700 bg-[#070B14] text-slate-200 hover:border-amber-400/60'
+                    } disabled:opacity-50`}
+                  >
+                    {t.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        <div className="relative md:col-span-4 min-h-[140px] bg-slate-950 border-t md:border-t-0 md:border-l border-slate-800">
           {!heroImgFailed ? (
             <img
               src={bannerSrc}
               alt="Tournament Arena"
               referrerPolicy="no-referrer"
               onError={() => setHeroImgFailed(true)}
-              className="h-full w-full object-cover opacity-45"
+              className="h-full w-full object-cover opacity-70"
             />
           ) : (
             <div className="h-full w-full bg-gradient-to-br from-amber-950/50 via-slate-900 to-slate-950" />
           )}
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0B101B] via-[#0B101B]/65 to-transparent" />
-
-          <div className="absolute inset-0 flex flex-col justify-between p-5 sm:p-6">
-            <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
-              <span className="inline-flex items-center gap-1.5 font-semibold text-amber-300">
-                <Trophy className="h-4 w-4" />
-                Tenkaichi · Otherworld Budokai · Tournament of Power
-              </span>
-              <span className="font-mono-tabular text-slate-200">
-                Titles Won: {(player.tournamentsWon + player.otherworldWins + player.topWins).toLocaleString()}
-              </span>
-            </div>
-
-            <div className="space-y-2">
-              <h2 className="font-display text-3xl tracking-wide text-white [text-wrap:balance]">
-                Multiversal Tournaments
-              </h2>
-              <div className="flex flex-wrap items-center gap-1.5">
-                {(
-                  [
-                    { id: 'WORLD', label: 'World Martial Arts (5-Yr Gap)' },
-                    { id: 'OTHERWORLD', label: 'Otherworld Tournament (Dead Only)' },
-                    { id: 'TOP', label: 'Tournament of Power (All Universes)' },
-                  ] as Array<{ id: TournamentSubTab; label: string }>
-                ).map((t) => {
-                  const active = subTab === t.id;
-                  return (
-                    <button
-                      key={t.id}
-                      type="button"
-                      disabled={Boolean(match && !match.finished)}
-                      onClick={() => {
-                        soundEngine.playClick();
-                        setSubTab(t.id);
-                        setHeroImgFailed(false);
-                      }}
-                      className={`rounded-lg px-3.5 py-2 text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
-                        active
-                          ? 'bg-amber-500 text-slate-950'
-                          : 'border border-slate-700 bg-slate-900/90 text-slate-200 hover:border-amber-400/60'
-                      } disabled:opacity-50`}
-                    >
-                      {t.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0D1320] via-transparent to-transparent hidden md:block" />
         </div>
       </section>
 
       {/* Active Bracket Match */}
       {match && (
-        <section className="rounded-xl border border-amber-500/50 bg-[#111827] p-5 space-y-4">
+        <section className="rounded-xl border border-amber-500/50 bg-[#0D1320] p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
             <div>
               <p className="text-xs font-semibold text-amber-300">
@@ -552,7 +554,7 @@ export const TournamentsView: React.FC<TournamentsViewProps> = ({
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="rounded-lg border border-slate-800 bg-[#0B101B] p-3.5 space-y-2">
+            <div className="rounded-lg border border-slate-800 bg-[#070B14] p-3.5 space-y-2">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-semibold text-emerald-300">{player.warriorName}</span>
                 <span className="font-mono-tabular text-slate-200">
@@ -568,7 +570,7 @@ export const TournamentsView: React.FC<TournamentsViewProps> = ({
               </div>
             </div>
 
-            <div className="rounded-lg border border-slate-800 bg-[#0B101B] p-3.5 space-y-2">
+            <div className="rounded-lg border border-slate-800 bg-[#070B14] p-3.5 space-y-2">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-semibold text-rose-300">
                   {match.opponents[match.roundIndex]?.name}
@@ -624,7 +626,7 @@ export const TournamentsView: React.FC<TournamentsViewProps> = ({
             </div>
           )}
 
-          <div className="rounded-lg border border-slate-800 bg-[#0B101B] p-3 space-y-1">
+          <div className="rounded-lg border border-slate-800 bg-[#070B14] p-3 space-y-1">
             {match.log.map((line, i) => (
               <p
                 key={i}
@@ -639,7 +641,7 @@ export const TournamentsView: React.FC<TournamentsViewProps> = ({
 
       {/* World Martial Arts Tournament Tab */}
       {subTab === 'WORLD' && !match && (
-        <section className="rounded-xl border border-slate-800 bg-[#111827] p-5 space-y-5">
+        <section className="rounded-xl border border-slate-800 bg-[#0D1320] p-5 space-y-5">
           <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-800 pb-4">
             <div className="space-y-1">
               <h3 className="font-display text-2xl tracking-wide text-white">
@@ -689,7 +691,7 @@ export const TournamentsView: React.FC<TournamentsViewProps> = ({
             {WORLD_TOURNAMENT_FIGHTERS.map((f) => (
               <div
                 key={f.id}
-                className="rounded-lg border border-slate-800 bg-[#0B101B] p-3.5 space-y-1"
+                className="rounded-lg border border-slate-800 bg-[#070B14] p-3.5 space-y-1"
               >
                 <p className={`font-display text-lg ${f.accentText}`}>{f.name}</p>
                 <p className="text-[11px] text-slate-400">{f.title}</p>
@@ -708,7 +710,7 @@ export const TournamentsView: React.FC<TournamentsViewProps> = ({
                 {player.tournamentHistory.slice(0, 4).map((h, idx) => (
                   <div
                     key={idx}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-[#0B101B] px-3.5 py-2 text-xs"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-[#070B14] px-3.5 py-2 text-xs"
                   >
                     <span className="font-semibold text-slate-200">
                       #{h.edition} (Yr {h.year}) · {h.playerPlacement}
@@ -726,7 +728,7 @@ export const TournamentsView: React.FC<TournamentsViewProps> = ({
 
       {/* Otherworld Tournament Tab (Dead Fighters Only) */}
       {subTab === 'OTHERWORLD' && !match && (
-        <section className="rounded-xl border border-slate-800 bg-[#111827] p-5 space-y-5">
+        <section className="rounded-xl border border-slate-800 bg-[#0D1320] p-5 space-y-5">
           <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-800 pb-4">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
@@ -740,7 +742,7 @@ export const TournamentsView: React.FC<TournamentsViewProps> = ({
               </p>
             </div>
 
-            {player.isDead ? (
+            {player.isDead && player.yemmaVerdict === 'OTHERWORLD' ? (
               <button
                 type="button"
                 onClick={() => startTournament('OTHERWORLD')}
@@ -749,6 +751,24 @@ export const TournamentsView: React.FC<TournamentsViewProps> = ({
                 <Trophy className="h-4 w-4" />
                 Enter Otherworld Budokai
               </button>
+            ) : player.isDead && player.yemmaVerdict === 'HFIL' ? (
+              <button
+                type="button"
+                onClick={() => onNavigateTab('DRAGON_BALLS')}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/50 bg-rose-500/15 px-4 py-2.5 text-xs font-bold text-rose-200 hover:bg-rose-500/25 transition-colors whitespace-nowrap shrink-0"
+              >
+                <Lock className="h-3.5 w-3.5" />
+                Sealed in HFIL — Gather Dragon Balls to Revive
+              </button>
+            ) : player.isDead ? (
+              <button
+                type="button"
+                onClick={() => onNavigateTab('OTHERWORLD')}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/50 bg-amber-500/15 px-4 py-2.5 text-xs font-bold text-amber-200 hover:bg-amber-500/25 transition-colors whitespace-nowrap shrink-0"
+              >
+                <Lock className="h-3.5 w-3.5" />
+                Face King Yemma’s Judgment First
+              </button>
             ) : (
               <button
                 type="button"
@@ -756,7 +776,7 @@ export const TournamentsView: React.FC<TournamentsViewProps> = ({
                 className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-500/40 bg-cyan-500/15 px-4 py-2.5 text-xs font-bold text-cyan-200 hover:bg-cyan-500/25 transition-colors whitespace-nowrap shrink-0"
               >
                 <Lock className="h-3.5 w-3.5" />
-                Dead Fighters Only — Open Afterlife
+                Otherworld Spirits Only — Open Afterlife
               </button>
             )}
           </div>
@@ -765,7 +785,7 @@ export const TournamentsView: React.FC<TournamentsViewProps> = ({
             {OTHERWORLD_TOURNAMENT_FIGHTERS.map((f) => (
               <div
                 key={f.id}
-                className="rounded-lg border border-slate-800 bg-[#0B101B] p-3.5 space-y-1"
+                className="rounded-lg border border-slate-800 bg-[#070B14] p-3.5 space-y-1"
               >
                 <p className={`font-display text-lg ${f.accentText}`}>{f.name}</p>
                 <p className="text-[11px] text-slate-400">{f.quadrant}</p>
@@ -784,7 +804,7 @@ export const TournamentsView: React.FC<TournamentsViewProps> = ({
                 {player.otherworldHistory.slice(0, 4).map((h, idx) => (
                   <div
                     key={idx}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-[#0B101B] px-3.5 py-2 text-xs"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-[#070B14] px-3.5 py-2 text-xs"
                   >
                     <span className="font-semibold text-slate-200">
                       Edition #{h.edition} · {h.playerPlacement}
@@ -802,7 +822,7 @@ export const TournamentsView: React.FC<TournamentsViewProps> = ({
 
       {/* Tournament of Power Tab */}
       {subTab === 'TOP' && !match && (
-        <section className="rounded-xl border border-slate-800 bg-[#111827] p-5 space-y-5">
+        <section className="rounded-xl border border-slate-800 bg-[#0D1320] p-5 space-y-5">
           <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-800 pb-4">
             <div className="space-y-1">
               <h3 className="font-display text-2xl tracking-wide text-white">
@@ -827,7 +847,7 @@ export const TournamentsView: React.FC<TournamentsViewProps> = ({
             {TOURNAMENT_OF_POWER_ROSTER.map((f) => (
               <div
                 key={f.id}
-                className="rounded-lg border border-slate-800 bg-[#0B101B] p-3.5 space-y-1"
+                className="rounded-lg border border-slate-800 bg-[#070B14] p-3.5 space-y-1"
               >
                 <p className="text-[11px] font-semibold text-slate-400">Universe {f.universe}</p>
                 <p className={`font-display text-lg ${f.accentText}`}>{f.name}</p>
@@ -846,7 +866,7 @@ export const TournamentsView: React.FC<TournamentsViewProps> = ({
                 {player.topHistory.slice(0, 4).map((h, idx) => (
                   <div
                     key={idx}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-[#0B101B] px-3.5 py-2 text-xs"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-[#070B14] px-3.5 py-2 text-xs"
                   >
                     <span className="font-semibold text-slate-200">
                       ToP #{h.edition} · Universe {h.winningUniverse} Winner · {h.playerPlacement}

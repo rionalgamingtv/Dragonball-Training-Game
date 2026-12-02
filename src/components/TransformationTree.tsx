@@ -18,6 +18,7 @@ import {
 } from '../data/gameData';
 import { ActiveTab, PlayerProgress, SaiyanForm, SaiyanFormId } from '../types/game';
 import { soundEngine } from '../utils/sound';
+import { AnimatedWarriorSprite } from './AnimatedWarriorSprite';
 
 type FormFilter = 'ALL' | 'READY' | 'UNLOCKED' | 'LOCKED';
 
@@ -50,6 +51,7 @@ export const TransformationTree: React.FC<TransformationTreeProps> = ({
 
   const effectiveStats = getEffectiveStats(player);
   const { ageVitality } = effectiveStats;
+  const availableKaiokenMults = KAIOKEN_MULTIPLIERS;
 
   const checkFormRequirements = (form: SaiyanForm) => {
     const meetsAge = form.multiplier <= 1 || !ageVitality.isTransformLockedByAge;
@@ -98,7 +100,7 @@ export const TransformationTree: React.FC<TransformationTreeProps> = ({
 
   return (
     <section className="space-y-5">
-      <div className="rounded-xl border border-slate-800 bg-[#111827] p-5 space-y-4">
+      <div className="rounded-xl border border-slate-800 bg-[#0D1320] p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
@@ -208,8 +210,30 @@ export const TransformationTree: React.FC<TransformationTreeProps> = ({
         </div>
       )}
 
+      {isSaiyanBloodline && !player.canAccessSuperSaiyan && (
+        <div className="rounded-xl border border-amber-500/40 bg-amber-950/20 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-200">
+          <div>
+            <strong className="font-semibold text-amber-300">Kaioken Locked (Super Saiyan Potential Locked):</strong>{' '}
+            This warrior&apos;s lineage cannot naturally awaken Super Saiyan. You are locked to Kaioken (up to x20) and must gather the Dragon Balls to wish for the <strong className="text-white">&apos;Unlock Super Saiyan Awakening&apos;</strong> potential!
+          </div>
+          {onNavigateTab && (
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                onNavigateTab('DRAGON_BALLS');
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-3.5 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400 transition-colors whitespace-nowrap shrink-0"
+            >
+              Go to Dragon Balls
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Filter Bar */}
-      <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-800 bg-[#111827] p-1.5 w-fit">
+      <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-800 bg-[#0D1320] p-1.5 w-fit">
         {(
           [
             { id: 'ALL', label: `All Forms (${raceForms.length})` },
@@ -238,7 +262,7 @@ export const TransformationTree: React.FC<TransformationTreeProps> = ({
       </div>
 
       {filteredForms.length === 0 ? (
-        <div className="rounded-xl border border-slate-800 bg-[#111827] p-8 text-center text-xs text-slate-400">
+        <div className="rounded-xl border border-slate-800 bg-[#0D1320] p-8 text-center text-xs text-slate-400">
           No transformations match this filter yet.
         </div>
       ) : (
@@ -272,47 +296,57 @@ export const TransformationTree: React.FC<TransformationTreeProps> = ({
                 key={form.id}
                 className={`flex flex-col justify-between rounded-xl border p-4 transition-colors ${
                   isActive
-                    ? `${form.borderGlow} bg-[#162033]`
+                    ? `${form.borderGlow} bg-[#131C2E]`
                     : isUnlocked
-                    ? 'border-slate-700/80 bg-[#111827]'
+                    ? 'border-slate-700/80 bg-[#0D1320]'
                     : reqs.allMet
-                    ? 'border-amber-500/60 bg-[#141D2F]'
-                    : 'border-slate-800/80 bg-[#0D1320]'
+                    ? 'border-amber-500/60 bg-[#131C2E]'
+                    : 'border-slate-800/80 bg-[#070B14]'
                 }`}
               >
                 <div className="space-y-3">
-                  {/* Header */}
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <h3 className={`font-display text-xl tracking-wide ${form.accentText}`}>
-                        {form.name}
-                      </h3>
-                      <p className="text-xs text-slate-400 mt-0.5">
-                        <span>{formatFormMultiplier(form.multiplier)} Multiplier</span>
-                        <span aria-hidden="true"> · </span>
-                        <span>{form.kiDrainPerTurn} Ki/turn</span>
-                      </p>
+                  {/* Header with Visual Transformation Preview */}
+                  <div className="flex items-start gap-3">
+                    <div className="relative h-24 w-20 shrink-0 overflow-hidden rounded-lg border border-slate-800 bg-[#070B14] p-1">
+                      <AnimatedWarriorSprite
+                        player={player}
+                        form={form}
+                        pose={isActive ? 'TRANSFORMING' : 'IDLE'}
+                        compact
+                      />
                     </div>
+                    <div className="min-w-0 flex-1 flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <h3 className={`font-display text-xl tracking-wide ${form.accentText}`}>
+                          {form.name}
+                        </h3>
+                        <p className="text-xs text-slate-400 mt-0.5">
+                          <span>{formatFormMultiplier(form.multiplier)} Multiplier</span>
+                          <span aria-hidden="true"> · </span>
+                          <span>{form.kiDrainPerTurn} Ki/turn</span>
+                        </p>
+                      </div>
 
-                    <span
-                      className={`font-mono-tabular text-xs font-semibold whitespace-nowrap shrink-0 ${
-                        isActive
-                          ? 'text-amber-300'
+                      <span
+                        className={`font-mono-tabular text-xs font-semibold whitespace-nowrap shrink-0 ${
+                          isActive
+                            ? 'text-amber-300'
+                            : isUnlocked
+                            ? 'text-slate-300'
+                            : reqs.allMet
+                            ? 'text-emerald-300'
+                            : 'text-slate-400'
+                        }`}
+                      >
+                        {isActive
+                          ? 'ACTIVE'
                           : isUnlocked
-                          ? 'text-slate-300'
+                          ? `LV. ${masteryLv}`
                           : reqs.allMet
-                          ? 'text-emerald-300'
-                          : 'text-slate-400'
-                      }`}
-                    >
-                      {isActive
-                        ? 'ACTIVE'
-                        : isUnlocked
-                        ? `LV. ${masteryLv}`
-                        : reqs.allMet
-                        ? 'READY'
-                        : 'LOCKED'}
-                    </span>
+                          ? 'READY'
+                          : 'LOCKED'}
+                      </span>
+                    </div>
                   </div>
 
                   <p className="text-xs leading-relaxed text-slate-300">{form.description}</p>
@@ -397,14 +431,14 @@ export const TransformationTree: React.FC<TransformationTreeProps> = ({
                         <div className="rounded-lg border border-red-500/35 bg-red-950/20 p-2.5 space-y-2">
                           <div className="flex items-center justify-between text-xs">
                             <span className="font-semibold text-red-300">
-                              Kaioken Multiplier (x5 – x100)
+                              Kaioken Multiplier (x5 – x20)
                             </span>
                             <span className="font-mono-tabular text-red-200">
                               Active: x{player.kaiokenMultiplier}
                             </span>
                           </div>
-                          <div className="grid grid-cols-5 gap-1">
-                            {KAIOKEN_MULTIPLIERS.map((mult) => {
+                          <div className="grid grid-cols-4 gap-1">
+                            {availableKaiokenMults.map((mult) => {
                               const selected = player.kaiokenMultiplier === mult;
                               return (
                                 <button

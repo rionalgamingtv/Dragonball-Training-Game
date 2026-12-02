@@ -10,9 +10,15 @@ import {
   SaiyanForm,
   SaiyanFormId,
   TrainingActivityEntry,
+  WarriorAlignment,
   WarriorRace,
   WarriorRaceId,
 } from '../types/game';
+import {
+  getActiveFusionConfig,
+  getActiveMentorModifiers,
+  hasCapsuleTech,
+} from './mentorsData';
 
 export const ASSETS = {
   dojoChamber: '/src/assets/images/dojo_capsule_chamber_1795573600546.jpg',
@@ -22,6 +28,9 @@ export const ASSETS = {
   otherworldPalace: '/src/assets/images/otherworld_grand_kai_palace_1796027231244.jpg',
   galaxyCosmos: '/src/assets/images/dragon_galaxy_cosmos_1796027231577.jpg',
   shenronSky: '/src/assets/images/shenron_summon_sky_1796027231417.jpg',
+  shenronDragon: '/src/assets/images/shenron_earth_dragon_1796232604576.jpg',
+  porungaDragon: '/src/assets/images/porunga_namek_dragon_1796232606054.jpg',
+  superShenronDragon: '/src/assets/images/super_shenron_dragon_1796232606192.jpg',
   baseFighter: '/src/assets/images/saiyan_base_fighter_1795573601349.jpg',
   ssjFighter: '/src/assets/images/saiyan_ssj_fighter_1795573601744.jpg',
   blueFighter: '/src/assets/images/saiyan_blue_fighter_1795573601978.jpg',
@@ -72,9 +81,9 @@ export const WARRIOR_RACES: WarriorRace[] = [
     id: 'namekian',
     name: 'Namekian',
     shortName: 'Namekian',
-    tagline: 'Mystic Dragon Clan & Warrior Clan sages wielding Namekian fusion and Dragon forms.',
+    tagline: 'Mystic Dragon Clan & Warrior Clan sages wielding Namekian fusion and Orange Piccolo power.',
     passiveTitle: 'Namekian Resilience',
-    passiveDescription: '+15% Endurance gains from drills · Great Namekian, Orange & Dragon Ascendant forms.',
+    passiveDescription: '+15% Endurance gains from drills · Great Namekian, Power Awakening & Orange Piccolo forms.',
     accentColor: '#10B981',
     accentText: 'text-emerald-300',
     badgeBg: 'bg-emerald-950/70',
@@ -98,9 +107,9 @@ export const WARRIOR_RACES: WarriorRace[] = [
     id: 'majin',
     name: 'Majin',
     shortName: 'Majin',
-    tagline: 'Ancient chaotic beings with elastic bodies, boundless stamina, and cosmic evolution.',
+    tagline: 'Ancient chaotic beings with elastic bodies, boundless stamina, and absorption mastery.',
     passiveTitle: 'Elastic Stamina',
-    passiveDescription: '15% lower Dojo stamina cost · Pure, Dark & Cosmic Majin forms.',
+    passiveDescription: '15% lower Dojo stamina cost · Evil, Super, Absorbed & Kid Buu forms.',
     accentColor: '#F472B6',
     accentText: 'text-pink-300',
     badgeBg: 'bg-pink-950/70',
@@ -111,14 +120,27 @@ export const WARRIOR_RACES: WarriorRace[] = [
     id: 'android',
     name: 'Bio-Android',
     shortName: 'Bio-Android',
-    tagline: 'Engineered apex combatants powered by perpetual Ki reactors and quantum perfection.',
+    tagline: 'Engineered apex combatants powered by perpetual Ki reactors and Cell evolution.',
     passiveTitle: 'Perpetual Reactor',
-    passiveDescription: '+12% Power Level & Zeni gains from drills · Infinite Reactor & Singularity forms.',
+    passiveDescription: '+12% Power Level & Zeni gains from drills · Imperfect, Semi-Perfect, Perfect & Super Perfect forms.',
     accentColor: '#22D3EE',
     accentText: 'text-cyan-300',
     badgeBg: 'bg-cyan-950/70',
     borderColor: 'border-cyan-500/60',
     baseFormId: 'and_imperfect',
+  },
+  {
+    id: 'god_of_destruction',
+    name: 'God of Destruction',
+    shortName: 'Destroyer',
+    tagline: 'Divine deities of universal erasure wielding Hakai and absolute celestial authority.',
+    passiveTitle: 'Hakai Authority',
+    passiveDescription: '+30% battle damage, +15% HP regeneration per turn, & divine erasure. Ultra Instinct is their only transformation.',
+    accentColor: '#F43F5E',
+    accentText: 'text-rose-400',
+    badgeBg: 'bg-rose-950/70',
+    borderColor: 'border-rose-500/60',
+    baseFormId: 'destroyer_base',
   },
 ];
 
@@ -159,8 +181,8 @@ export const SAIYAN_FORMS: SaiyanForm[] = [
     imageSrc: ASSETS.baseFighter,
     imageFilter: 'saturate(1.35) contrast(1.08) drop-shadow(0 0 18px rgba(239,68,68,0.65))',
     hasLightning: false,
-    description: 'King Kai’s crimson amplification technique unlocked Over 8,000! Scalable from x5 up to x100.',
-    perkSummary: '5x–100x Power · +13–30% Strike damage · Scaling HP recoil',
+    description: 'King Kai’s crimson amplification technique unlocked Over 8,000! Scalable from x5 up to x20.',
+    perkSummary: '5x–20x Power · +17–30% Strike damage · Scaling HP recoil',
   },
   {
     id: 'ssj1',
@@ -205,16 +227,37 @@ export const SAIYAN_FORMS: SaiyanForm[] = [
     perkSummary: "125x Power · Broly Legendary Bloodline exclusive",
   },
   {
+    id: 'ussj2',
+    name: 'Super Saiyan Grade 2 (Super Vegeta)',
+    shortName: 'SSJ Grade 2',
+    multiplier: 75,
+    kiDrainPerTurn: 17,
+    hpDrainPerTurn: 0,
+    evadeBonus: 0.14,
+    unlockPowerLevel: 5500000,
+    unlockStat: { stat: 'strength', value: 48, label: '48 Strength' },
+    unlockPriorFormMastery: { formId: 'ssj1', level: 1, label: 'SSJ Mastery Lv. 1' },
+    auraColor: '#FACC15',
+    auraSecondary: '#60A5FA',
+    accentText: 'text-amber-200',
+    borderGlow: 'border-amber-300/75',
+    imageSrc: ASSETS.ssjFighter,
+    imageFilter: 'contrast(1.15) brightness(1.08) drop-shadow(0 0 18px rgba(250,204,21,0.65))',
+    hasLightning: false,
+    description: 'Super Vegeta’s Grade 2 ascended state balancing increased power and speed.',
+    perkSummary: '75x Power · Balanced power & speed · +14% Evade',
+  },
+  {
     id: 'ussj',
-    name: 'Ultra Super Saiyan (Grade 3)',
-    shortName: 'USSJ',
-    multiplier: 80,
-    kiDrainPerTurn: 18,
+    name: 'Super Saiyan Grade 3 (Ultra Trunks)',
+    shortName: 'SSJ Grade 3',
+    multiplier: 90,
+    kiDrainPerTurn: 20,
     hpDrainPerTurn: 0,
     evadeBonus: 0.04,
-    unlockPowerLevel: 6000000,
-    unlockStat: { stat: 'strength', value: 55, label: '55 Strength' },
-    unlockPriorFormMastery: { formId: 'ssj1', level: 1, label: 'SSJ Mastery Lv. 1' },
+    unlockPowerLevel: 8500000,
+    unlockStat: { stat: 'endurance', value: 65, label: '65 Endurance' },
+    unlockPriorFormMastery: { formId: 'ussj2', level: 1, label: 'SSJ Grade 2 Lv. 1' },
     auraColor: '#EAB308',
     auraSecondary: '#FEF08A',
     accentText: 'text-yellow-400',
@@ -223,28 +266,7 @@ export const SAIYAN_FORMS: SaiyanForm[] = [
     imageFilter: 'contrast(1.2) brightness(0.95) drop-shadow(0 0 20px rgba(234,179,8,0.7))',
     hasLightning: false,
     description: 'Grade 3 muscular bulk-up pushing raw physical strength to its limit at the cost of agility.',
-    perkSummary: '80x Power · Massive Strike damage · Lowered evade',
-  },
-  {
-    id: 'ussj2',
-    name: 'Super Saiyan Grade 2 (Ascended)',
-    shortName: 'USSJ2',
-    multiplier: 95,
-    kiDrainPerTurn: 19,
-    hpDrainPerTurn: 0,
-    evadeBonus: 0.14,
-    unlockPowerLevel: 9000000,
-    unlockStat: { stat: 'endurance', value: 70, label: '70 Endurance' },
-    unlockPriorFormMastery: { formId: 'ussj', level: 1, label: 'USSJ Mastery Lv. 1' },
-    auraColor: '#FACC15',
-    auraSecondary: '#60A5FA',
-    accentText: 'text-amber-200',
-    borderGlow: 'border-amber-300/75',
-    imageSrc: ASSETS.ssjFighter,
-    imageFilter: 'contrast(1.15) brightness(1.08) drop-shadow(0 0 18px rgba(250,204,21,0.65))',
-    hasLightning: false,
-    description: 'Grade 2 balanced power and speed expansion without sacrificing reflexes.',
-    perkSummary: '95x Power · Balanced bulk & speed · +14% Evade',
+    perkSummary: '90x Power · Massive Strike damage · Lowered evade',
   },
   {
     id: 'ssj2',
@@ -256,7 +278,7 @@ export const SAIYAN_FORMS: SaiyanForm[] = [
     evadeBonus: 0.16,
     unlockPowerLevel: 15000000,
     unlockStat: { stat: 'speed', value: 75, label: '75 Speed' },
-    unlockPriorFormMastery: { formId: 'ussj2', level: 1, label: 'USSJ2 Mastery Lv. 1' },
+    unlockPriorFormMastery: { formId: 'ussj', level: 1, label: 'SSJ Grade 3 Lv. 1' },
     auraColor: '#FDE047',
     auraSecondary: '#60A5FA',
     accentText: 'text-yellow-300',
@@ -427,141 +449,6 @@ export const SAIYAN_FORMS: SaiyanForm[] = [
     description: 'The pinnacle state (250M Base → 125T PL) where body and mind react independently of thought.',
     perkSummary: '500,000x Power · 48% Autonomous Dodge',
   },
-  {
-    id: 'ssj5',
-    name: 'Mythical Super Saiyan 5',
-    shortName: 'Mythical SSJ5',
-    multiplier: 1000000,
-    kiDrainPerTurn: 42,
-    hpDrainPerTurn: 0,
-    evadeBonus: 0.45,
-    unlockPowerLevel: 350000000,
-    unlockStats: [
-      { stat: 'strength', value: 380, label: '380 Strength' },
-      { stat: 'kiControl', value: 380, label: '380 Ki Control' },
-      { stat: 'speed', value: 380, label: '380 Speed' },
-      { stat: 'endurance', value: 420, label: '420 Endurance' },
-    ],
-    unlockPriorFormMastery: { formId: 'ui', level: 2, label: 'Ultra Instinct Mastery Lv. 2' },
-    auraColor: '#E2E8F0',
-    auraSecondary: '#FDE68A',
-    accentText: 'text-slate-100',
-    borderGlow: 'border-slate-200/85',
-    imageSrc: ASSETS.mythicalSsj5Fighter,
-    imageFilter: 'drop-shadow(0 0 24px rgba(226,232,240,0.75))',
-    hasLightning: true,
-    description:
-      'A mythical primal evolution uniting silver Oozaru fur, transcendent cosmic Ki, and mythic white-gold lightning.',
-    perkSummary: '1,000,000x Power · Mythic primal surge · 45% Evade',
-  },
-  {
-    id: 'ui_ssj5',
-    name: 'Ultra Instinct Super Saiyan 5',
-    shortName: 'UI SSJ5',
-    multiplier: 5000000,
-    kiDrainPerTurn: 46,
-    hpDrainPerTurn: 0,
-    evadeBonus: 0.55,
-    unlockPowerLevel: 500000000,
-    unlockStats: [
-      { stat: 'strength', value: 460, label: '460 Strength' },
-      { stat: 'kiControl', value: 460, label: '460 Ki Control' },
-      { stat: 'speed', value: 460, label: '460 Speed' },
-      { stat: 'endurance', value: 520, label: '520 Endurance' },
-    ],
-    unlockPriorFormMastery: { formId: 'ssj5', level: 2, label: 'Mythical SSJ5 Mastery Lv. 2' },
-    auraColor: '#38BDF8',
-    auraSecondary: '#E2E8F0',
-    accentText: 'text-cyan-300',
-    borderGlow: 'border-cyan-300/90',
-    imageSrc: ASSETS.mythicalSsj5Fighter,
-    imageFilter: 'saturate(0.3) brightness(1.35) drop-shadow(0 0 28px rgba(56,189,248,0.85))',
-    hasLightning: true,
-    description: 'Autonomous divine instinct merged with transcendent primal SSJ5 power (5,000,000x multiplier).',
-    perkSummary: '5,000,000x Power · Undefeatable against mortal rivals · 55% Evade',
-  },
-  {
-    id: 'ssj6',
-    name: 'Super Saiyan 6',
-    shortName: 'SSJ6',
-    multiplier: 50000000,
-    kiDrainPerTurn: 52,
-    hpDrainPerTurn: 0,
-    evadeBonus: 0.6,
-    unlockPowerLevel: 2000000000,
-    unlockStats: [
-      { stat: 'strength', value: 650, label: '650 Strength' },
-      { stat: 'kiControl', value: 650, label: '650 Ki Control' },
-      { stat: 'speed', value: 650, label: '650 Speed' },
-      { stat: 'endurance', value: 720, label: '720 Endurance' },
-    ],
-    unlockPriorFormMastery: { formId: 'ui_ssj5', level: 2, label: 'UI SSJ5 Mastery Lv. 2' },
-    auraColor: '#C084FC',
-    auraSecondary: '#F472B6',
-    accentText: 'text-purple-300',
-    borderGlow: 'border-purple-400/90',
-    imageSrc: ASSETS.mythicalSsj5Fighter,
-    imageFilter: 'hue-rotate(270deg) saturate(1.7) drop-shadow(0 0 30px rgba(192,132,252,0.9))',
-    hasLightning: true,
-    description: 'Legendary Super Saiyan 6 dimensional transcendence (50,000,000x multiplier).',
-    perkSummary: '50,000,000x Power · Cosmic void aura · 60% Evade',
-  },
-  {
-    id: 'ui2',
-    name: 'Ultra Instinct 2',
-    shortName: 'UI 2',
-    multiplier: 500000000,
-    kiDrainPerTurn: 56,
-    hpDrainPerTurn: 0,
-    evadeBonus: 0.7,
-    unlockPowerLevel: 12000000000,
-    unlockStats: [
-      { stat: 'strength', value: 900, label: '900 Strength' },
-      { stat: 'kiControl', value: 900, label: '900 Ki Control' },
-      { stat: 'speed', value: 1050, label: '1,050 Speed' },
-      { stat: 'endurance', value: 1100, label: '1,100 Endurance' },
-    ],
-    unlockPriorFormMastery: { formId: 'ssj6', level: 3, label: 'SSJ6 Mastery Lv. 3' },
-    auraColor: '#E0F2FE',
-    auraSecondary: '#818CF8',
-    accentText: 'text-sky-200',
-    borderGlow: 'border-sky-300',
-    imageSrc: ASSETS.blueFighter,
-    imageFilter:
-      'saturate(0.12) brightness(1.42) contrast(1.2) drop-shadow(0 0 34px rgba(186,230,253,0.95))',
-    hasLightning: true,
-    description:
-      'Perfected Ultra Instinct 2 surpassing Super Saiyan 6—pure silver divine autonomy at 500,000,000x multiplier.',
-    perkSummary: '500,000,000x Power · Perfected Autonomous Dodge · 70% Evade',
-  },
-  {
-    id: 'divine_ssj',
-    name: 'Divine Super Saiyan',
-    shortName: 'Divine SSJ',
-    multiplier: 20_000_000_000_000,
-    kiDrainPerTurn: 60,
-    hpDrainPerTurn: 0,
-    evadeBonus: 0.78,
-    unlockPowerLevel: 30_000_000_000,
-    unlockStats: [
-      { stat: 'strength', value: 1200, label: '1,200 Strength' },
-      { stat: 'kiControl', value: 1200, label: '1,200 Ki Control' },
-      { stat: 'speed', value: 1250, label: '1,250 Speed' },
-      { stat: 'endurance', value: 1300, label: '1,300 Endurance' },
-    ],
-    unlockPriorFormMastery: { formId: 'ui2', level: 3, label: 'UI 2 Mastery Lv. 3' },
-    auraColor: '#FDE047',
-    auraSecondary: '#38BDF8',
-    accentText: 'text-amber-200',
-    borderGlow: 'border-amber-300',
-    imageSrc: ASSETS.mythicalSsj5Fighter,
-    imageFilter:
-      'saturate(1.25) brightness(1.38) contrast(1.18) drop-shadow(0 0 36px rgba(253,224,71,0.95)) drop-shadow(0 0 22px rgba(56,189,248,0.8))',
-    hasLightning: true,
-    description:
-      'Absolute apex of Saiyan divinity unlocked through transcendent training and UI 2 Mastery Lv. 3. Celestial golden-prism Ki multiplying combat power by 20 trillion.',
-    perkSummary: '20,000,000,000,000x Power · Celestial apex · 78% Evade',
-  },
 ];
 
 export const HALF_SAIYAN_FORMS: SaiyanForm[] = [
@@ -601,8 +488,8 @@ export const HALF_SAIYAN_FORMS: SaiyanForm[] = [
     imageSrc: ASSETS.baseFighter,
     imageFilter: 'saturate(1.35) contrast(1.08) drop-shadow(0 0 18px rgba(239,68,68,0.65))',
     hasLightning: false,
-    description: 'King Kai’s crimson amplification technique unlocked Over 8,000! Scalable from x5 up to x100.',
-    perkSummary: '5x–100x Power · +13–30% Strike damage · Scaling HP recoil',
+    description: 'King Kai’s crimson amplification technique unlocked Over 8,000! Scalable from x5 up to x20.',
+    perkSummary: '5x–20x Power · +17–30% Strike damage · Scaling HP recoil',
   },
   {
     id: 'half_ssj1',
@@ -646,37 +533,16 @@ export const HALF_SAIYAN_FORMS: SaiyanForm[] = [
     perkSummary: "125x Power · Broly Legendary Bloodline exclusive",
   },
   {
-    id: 'half_ussj',
-    name: 'Ultra Super Saiyan (Grade 3)',
-    shortName: 'USSJ',
-    multiplier: 80,
-    kiDrainPerTurn: 18,
-    hpDrainPerTurn: 0,
-    evadeBonus: 0.04,
-    unlockPowerLevel: 5500000,
-    unlockStat: { stat: 'strength', value: 50, label: '50 Strength' },
-    unlockPriorFormMastery: { formId: 'half_ssj1', level: 1, label: 'SSJ Mastery Lv. 1' },
-    auraColor: '#EAB308',
-    auraSecondary: '#FEF08A',
-    accentText: 'text-yellow-400',
-    borderGlow: 'border-yellow-500/70',
-    imageSrc: ASSETS.ssjFighter,
-    imageFilter: 'contrast(1.2) brightness(0.95) drop-shadow(0 0 20px rgba(234,179,8,0.7))',
-    hasLightning: false,
-    description: 'Grade 3 muscular bulk-up pushing raw hybrid strength to its peak.',
-    perkSummary: '80x Power · Massive Strike damage',
-  },
-  {
     id: 'half_ussj2',
     name: 'Super Saiyan Grade 2 (Ascended)',
-    shortName: 'USSJ2',
-    multiplier: 95,
-    kiDrainPerTurn: 19,
+    shortName: 'SSJ Grade 2',
+    multiplier: 75,
+    kiDrainPerTurn: 17,
     hpDrainPerTurn: 0,
     evadeBonus: 0.14,
-    unlockPowerLevel: 8500000,
-    unlockStat: { stat: 'endurance', value: 65, label: '65 Endurance' },
-    unlockPriorFormMastery: { formId: 'half_ussj', level: 1, label: 'USSJ Mastery Lv. 1' },
+    unlockPowerLevel: 5500000,
+    unlockStat: { stat: 'strength', value: 46, label: '46 Strength' },
+    unlockPriorFormMastery: { formId: 'half_ssj1', level: 1, label: 'SSJ Mastery Lv. 1' },
     auraColor: '#FACC15',
     auraSecondary: '#60A5FA',
     accentText: 'text-amber-200',
@@ -685,7 +551,28 @@ export const HALF_SAIYAN_FORMS: SaiyanForm[] = [
     imageFilter: 'contrast(1.15) brightness(1.08) drop-shadow(0 0 18px rgba(250,204,21,0.65))',
     hasLightning: false,
     description: 'Grade 2 balanced hybrid power and speed expansion.',
-    perkSummary: '95x Power · Balanced bulk & speed · +14% Evade',
+    perkSummary: '75x Power · Balanced bulk & speed · +14% Evade',
+  },
+  {
+    id: 'half_ussj',
+    name: 'Super Saiyan Grade 3 (Ultra)',
+    shortName: 'SSJ Grade 3',
+    multiplier: 90,
+    kiDrainPerTurn: 19,
+    hpDrainPerTurn: 0,
+    evadeBonus: 0.04,
+    unlockPowerLevel: 8500000,
+    unlockStat: { stat: 'endurance', value: 65, label: '65 Endurance' },
+    unlockPriorFormMastery: { formId: 'half_ussj2', level: 1, label: 'SSJ Grade 2 Lv. 1' },
+    auraColor: '#EAB308',
+    auraSecondary: '#FEF08A',
+    accentText: 'text-yellow-400',
+    borderGlow: 'border-yellow-500/70',
+    imageSrc: ASSETS.ssjFighter,
+    imageFilter: 'contrast(1.2) brightness(0.95) drop-shadow(0 0 20px rgba(234,179,8,0.7))',
+    hasLightning: false,
+    description: 'Grade 3 muscular bulk-up pushing raw hybrid strength to its peak.',
+    perkSummary: '90x Power · Massive Strike damage · Lowered evade',
   },
   {
     id: 'half_ssj2',
@@ -697,7 +584,7 @@ export const HALF_SAIYAN_FORMS: SaiyanForm[] = [
     evadeBonus: 0.18,
     unlockPowerLevel: 14000000,
     unlockStat: { stat: 'speed', value: 70, label: '70 Speed' },
-    unlockPriorFormMastery: { formId: 'half_ussj2', level: 1, label: 'USSJ2 Mastery Lv. 1' },
+    unlockPriorFormMastery: { formId: 'half_ussj', level: 1, label: 'SSJ Grade 3 Lv. 1' },
     auraColor: '#FDE047',
     auraSecondary: '#60A5FA',
     accentText: 'text-yellow-300',
@@ -710,8 +597,8 @@ export const HALF_SAIYAN_FORMS: SaiyanForm[] = [
   },
   {
     id: 'half_mystic',
-    name: 'Mystic Potential Unleashed',
-    shortName: 'Mystic',
+    name: 'Ultimate (Potential Unleashed)',
+    shortName: 'Ultimate',
     multiplier: 25000,
     kiDrainPerTurn: 24,
     hpDrainPerTurn: 0,
@@ -726,50 +613,8 @@ export const HALF_SAIYAN_FORMS: SaiyanForm[] = [
     imageSrc: ASSETS.blueFighter,
     imageFilter: 'saturate(1.3) contrast(1.12) drop-shadow(0 0 22px rgba(59,130,246,0.75))',
     hasLightning: true,
-    description: 'Elder Kai ritual unlocking 100% of a half-breed’s dormant latent power without transforming.',
-    perkSummary: '25,000x Power · Mystic blue aura · +28% Evade',
-  },
-  {
-    id: 'half_ultimate',
-    name: 'Ultimate Half-Breed',
-    shortName: 'Ultimate',
-    multiplier: 200000,
-    kiDrainPerTurn: 32,
-    hpDrainPerTurn: 0,
-    evadeBonus: 0.35,
-    unlockPowerLevel: 150000000,
-    unlockStat: { stat: 'strength', value: 310, label: '310 Strength' },
-    unlockPriorFormMastery: { formId: 'half_mystic', level: 2, label: 'Mystic Mastery Lv. 2' },
-    auraColor: '#F59E0B',
-    auraSecondary: '#3B82F6',
-    accentText: 'text-amber-300',
-    borderGlow: 'border-amber-400/85',
-    imageSrc: ASSETS.blueFighter,
-    imageFilter: 'saturate(1.5) contrast(1.2) drop-shadow(0 0 25px rgba(245,158,11,0.8))',
-    hasLightning: true,
-    description: 'The supreme hybrid zenith combining Super Saiyan lineage with Elder Kai mystic awakening (200,000x multiplier).',
-    perkSummary: '200,000x Power · Supreme hybrid zenith · +35% Evade',
-  },
-  {
-    id: 'half_beast',
-    name: 'Beast Awakening',
-    shortName: 'Beast',
-    multiplier: 500000,
-    kiDrainPerTurn: 32,
-    hpDrainPerTurn: 0,
-    evadeBonus: 0.48,
-    unlockPowerLevel: 250000000,
-    unlockStat: { stat: 'strength', value: 330, label: '330 Strength' },
-    unlockPriorFormMastery: { formId: 'half_ultimate', level: 3, label: 'Ultimate Mastery Lv. 3' },
-    auraColor: '#E2E8F0',
-    auraSecondary: '#A855F7',
-    accentText: 'text-fuchsia-200',
-    borderGlow: 'border-fuchsia-400/85',
-    imageSrc: ASSETS.blueFighter,
-    imageFilter: 'saturate(0.35) brightness(1.25) contrast(1.2) drop-shadow(0 0 26px rgba(192,132,252,0.85))',
-    hasLightning: true,
-    description: 'A dormant hybrid beast roaring past human and Saiyan bounds with piercing silver-violet lightning.',
-    perkSummary: '500,000x Power · 48% Autonomous Dodge · Crimson-violet aura',
+    description: 'Elder Kai’s ritual unlocking 100% of a half-breed’s dormant latent power without Super Saiyan strain.',
+    perkSummary: '25,000x Power · Mystic aura · +28% Evade',
   },
   {
     id: 'half_lssj_fp',
@@ -794,70 +639,25 @@ export const HALF_SAIYAN_FORMS: SaiyanForm[] = [
     perkSummary: "650,000x Power · Broly Legendary Bloodline exclusive · +36% Evade",
   },
   {
-    id: 'half_true_beast',
-    name: 'True Beast Perfection',
-    shortName: 'True Beast',
-    multiplier: 5000000,
-    kiDrainPerTurn: 38,
+    id: 'half_beast',
+    name: 'Gohan Beast',
+    shortName: 'Beast',
+    multiplier: 500000,
+    kiDrainPerTurn: 32,
     hpDrainPerTurn: 0,
-    evadeBonus: 0.55,
-    unlockPowerLevel: 450000000,
-    unlockStat: { stat: 'strength', value: 460, label: '460 Strength' },
-    unlockPriorFormMastery: { formId: 'half_beast', level: 2, label: 'Beast Lv. 2' },
-    auraColor: '#C084FC',
-    auraSecondary: '#E2E8F0',
-    accentText: 'text-purple-200',
-    borderGlow: 'border-purple-300/90',
-    imageSrc: ASSETS.mythicalSsj5Fighter,
-    imageFilter: 'hue-rotate(245deg) brightness(1.22) saturate(1.35) drop-shadow(0 0 30px rgba(192,132,252,0.9))',
+    evadeBonus: 0.48,
+    unlockPowerLevel: 220000000,
+    unlockStat: { stat: 'strength', value: 320, label: '320 Strength' },
+    unlockPriorFormMastery: { formId: 'half_mystic', level: 3, label: 'Ultimate Mastery Lv. 3' },
+    auraColor: '#E2E8F0',
+    auraSecondary: '#A855F7',
+    accentText: 'text-fuchsia-200',
+    borderGlow: 'border-fuchsia-400/85',
+    imageSrc: ASSETS.blueFighter,
+    imageFilter: 'saturate(0.35) brightness(1.25) contrast(1.2) drop-shadow(0 0 26px rgba(192,132,252,0.85))',
     hasLightning: true,
-    description: 'Harnessing razor Beast fury at total emotional clarity without losing a shred of speed.',
-    perkSummary: '5,000,000x Power · 55% Dodge · Perfected Beast focus',
-  },
-  {
-    id: 'half_astral_beast',
-    name: 'Astral Hybrid Apex',
-    shortName: 'Astral Hybrid',
-    multiplier: 60000000,
-    kiDrainPerTurn: 46,
-    hpDrainPerTurn: 0,
-    evadeBonus: 0.61,
-    unlockPowerLevel: 1800000000,
-    unlockStat: { stat: 'kiControl', value: 650, label: '650 Ki Control' },
-    unlockPriorFormMastery: { formId: 'half_true_beast', level: 2, label: 'True Beast Lv. 2' },
-    auraColor: '#38BDF8',
-    auraSecondary: '#C084FC',
-    accentText: 'text-cyan-200',
-    borderGlow: 'border-cyan-300/90',
-    imageSrc: ASSETS.mythicalSsj5Fighter,
-    imageFilter: 'hue-rotate(205deg) brightness(1.25) saturate(1.4) drop-shadow(0 0 34px rgba(56,189,248,0.92))',
-    hasLightning: true,
-    description: 'Fusing mystic spirit harmony and primal hybrid rage across cosmic dimensions.',
-    perkSummary: '60,000,000x Power · 61% Dodge · Astral hybrid surge',
-  },
-  {
-    id: 'half_celestial_zenith',
-    name: 'Celestial Hybrid Zenith',
-    shortName: 'Celestial Zenith',
-    multiplier: 500000000,
-    kiDrainPerTurn: 54,
-    hpDrainPerTurn: 0,
-    evadeBonus: 0.68,
-    unlockPowerLevel: 12000000000,
-    unlockStats: [
-      { stat: 'strength', value: 920, label: '920 Strength' },
-      { stat: 'speed', value: 920, label: '920 Speed' },
-    ],
-    unlockPriorFormMastery: { formId: 'half_astral_beast', level: 3, label: 'Astral Hybrid Lv. 3' },
-    auraColor: '#FDE047',
-    auraSecondary: '#C084FC',
-    accentText: 'text-amber-200',
-    borderGlow: 'border-amber-300',
-    imageSrc: ASSETS.mythicalSsj5Fighter,
-    imageFilter: 'saturate(0.45) brightness(1.38) contrast(1.2) drop-shadow(0 0 40px rgba(253,224,71,0.96))',
-    hasLightning: true,
-    description: 'The ultimate Half-Breed destiny—unlimited potential crystallized into sovereign autonomous perfection.',
-    perkSummary: '500,000,000x Power · 68% Autonomous Dodge',
+    description: 'The ultimate hybrid awakening erupting beyond Ultimate Gohan with piercing silver hair and crimson-violet lightning.',
+    perkSummary: '500,000x Power · 48% Autonomous Dodge · Crimson-violet aura',
   },
 ];
 
@@ -898,8 +698,8 @@ export const HUMAN_FORMS: SaiyanForm[] = [
     imageSrc: ASSETS.baseFighter,
     imageFilter: 'saturate(1.35) contrast(1.08) drop-shadow(0 0 18px rgba(239,68,68,0.65))',
     hasLightning: false,
-    description: 'King Kai’s crimson amplification mastered by Earth’s finest warriors, scalable from x5 up to x100.',
-    perkSummary: '5x–100x Power · Crisp crimson strikes · Scaling HP recoil',
+    description: 'King Kai’s crimson amplification mastered by Earth’s finest warriors, scalable from x5 up to x20.',
+    perkSummary: '5x–20x Power · Crisp crimson strikes · Scaling HP recoil',
   },
   {
     id: 'human_buff',
@@ -946,7 +746,7 @@ export const HUMAN_FORMS: SaiyanForm[] = [
     id: 'human_potential',
     name: 'Guru’s Potential Unleashed',
     shortName: 'Potential',
-    multiplier: 140,
+    multiplier: 180,
     kiDrainPerTurn: 16,
     hpDrainPerTurn: 0,
     evadeBonus: 0.18,
@@ -961,18 +761,18 @@ export const HUMAN_FORMS: SaiyanForm[] = [
     imageFilter: 'hue-rotate(-14deg) saturate(1.2) drop-shadow(0 0 18px rgba(251,146,60,0.65))',
     hasLightning: true,
     description: 'Grand Elder Guru’s dormant potential awakening surging with pure Earthling spirit.',
-    perkSummary: '140x Power · Balanced Ki & Reflexes · +18% Evade',
+    perkSummary: '180x Power · Balanced Ki & Reflexes · +18% Evade',
   },
   {
     id: 'human_no_ego',
-    name: 'No Ego Zone',
+    name: 'No Ego Zone (Selflessness State)',
     shortName: 'No Ego',
-    multiplier: 450,
+    multiplier: 20000,
     kiDrainPerTurn: 20,
     hpDrainPerTurn: 0,
-    evadeBonus: 0.22,
-    unlockPowerLevel: 45000000,
-    unlockStat: { stat: 'kiControl', value: 145, label: '145 Ki Control' },
+    evadeBonus: 0.28,
+    unlockPowerLevel: 65000000,
+    unlockStat: { stat: 'kiControl', value: 200, label: '200 Ki Control' },
     unlockPriorFormMastery: { formId: 'human_potential', level: 2, label: 'Potential Mastery Lv. 2' },
     auraColor: '#60A5FA',
     auraSecondary: '#E0F2FE',
@@ -981,62 +781,20 @@ export const HUMAN_FORMS: SaiyanForm[] = [
     imageSrc: ASSETS.blueFighter,
     imageFilter: 'saturate(0.9) brightness(1.08) drop-shadow(0 0 20px rgba(96,165,250,0.7))',
     hasLightning: true,
-    description: 'Serene Ki containment eliminating wasted energy and sharpening battle awareness.',
-    perkSummary: '450x Power · Calm Ki containment · +22% Evade',
-  },
-  {
-    id: 'human_ultimate',
-    name: 'Ultimate Earthling',
-    shortName: 'Ultimate',
-    multiplier: 18000,
-    kiDrainPerTurn: 22,
-    hpDrainPerTurn: 0,
-    evadeBonus: 0.26,
-    unlockPowerLevel: 75000000,
-    unlockStat: { stat: 'kiControl', value: 220, label: '220 Ki Control' },
-    unlockPriorFormMastery: { formId: 'human_no_ego', level: 2, label: 'No Ego Mastery Lv. 2' },
-    auraColor: '#E2E8F0',
-    auraSecondary: '#93C5FD',
-    accentText: 'text-slate-100',
-    borderGlow: 'border-slate-300/80',
-    imageSrc: ASSETS.baseFighter,
-    imageFilter: 'contrast(1.15) brightness(1.15) saturate(0.65) drop-shadow(0 0 22px rgba(226,232,240,0.75))',
-    hasLightning: true,
-    description: 'Elder Kai’s mystic ritual drawing 100% of an Earthling’s latent might without strain.',
-    perkSummary: '18,000x Power · Mystic silver aura · +26% Evade',
-  },
-  {
-    id: 'human_god_ki',
-    name: 'Divine Ki Disciple',
-    shortName: 'Divine Ki',
-    multiplier: 95000,
-    kiDrainPerTurn: 26,
-    hpDrainPerTurn: 0,
-    evadeBonus: 0.3,
-    unlockPowerLevel: 120000000,
-    unlockStat: { stat: 'kiControl', value: 260, label: '260 Ki Control' },
-    unlockPriorFormMastery: { formId: 'human_ultimate', level: 2, label: 'Ultimate Mastery Lv. 2' },
-    auraColor: '#38BDF8',
-    auraSecondary: '#BAE6FD',
-    accentText: 'text-sky-400',
-    borderGlow: 'border-sky-400/80',
-    imageSrc: ASSETS.blueFighter,
-    imageFilter: 'none',
-    hasLightning: true,
-    description: 'Mortal discipline elevated by Angel-tier God Ki mastery.',
-    perkSummary: '95,000x Power · +25% Ki Blast damage',
+    description: 'Krillin’s serene Ki containment eliminating energy leakage and sharpening battle awareness.',
+    perkSummary: '20,000x Power · Calm Ki containment · +28% Evade',
   },
   {
     id: 'human_ui',
-    name: 'Autonomous Ultra Instinct',
+    name: 'Autonomous Movement (Martial Instinct)',
     shortName: 'Ultra Instinct',
     multiplier: 500000,
     kiDrainPerTurn: 30,
     hpDrainPerTurn: 0,
     evadeBonus: 0.5,
-    unlockPowerLevel: 250000000,
-    unlockStat: { stat: 'speed', value: 320, label: '320 Speed' },
-    unlockPriorFormMastery: { formId: 'human_god_ki', level: 3, label: 'Divine Ki Mastery Lv. 3' },
+    unlockPowerLevel: 220000000,
+    unlockStat: { stat: 'speed', value: 310, label: '310 Speed' },
+    unlockPriorFormMastery: { formId: 'human_no_ego', level: 3, label: 'No Ego Mastery Lv. 3' },
     auraColor: '#E2E8F0',
     auraSecondary: '#7DD3FC',
     accentText: 'text-cyan-200',
@@ -1044,74 +802,8 @@ export const HUMAN_FORMS: SaiyanForm[] = [
     imageSrc: ASSETS.blueFighter,
     imageFilter: 'saturate(0.18) brightness(1.22) contrast(1.15) drop-shadow(0 0 22px rgba(186,230,253,0.75))',
     hasLightning: true,
-    description: 'Master Roshi’s & Angels’ ultimate martial pinnacle: moving purely on instinct.',
+    description: 'Master Roshi’s lifelong martial arts pinnacle against Jiren: evading effortlessly on pure instinct.',
     perkSummary: '500,000x Power · 50% Autonomous Dodge',
-  },
-  {
-    id: 'human_seraphic',
-    name: 'Seraphic Martial Zen',
-    shortName: 'Seraphic Zen',
-    multiplier: 5000000,
-    kiDrainPerTurn: 38,
-    hpDrainPerTurn: 0,
-    evadeBonus: 0.56,
-    unlockPowerLevel: 450000000,
-    unlockStat: { stat: 'kiControl', value: 460, label: '460 Ki Control' },
-    unlockPriorFormMastery: { formId: 'human_ui', level: 2, label: 'Ultra Instinct Lv. 2' },
-    auraColor: '#38BDF8',
-    auraSecondary: '#FEF08A',
-    accentText: 'text-sky-200',
-    borderGlow: 'border-sky-300/90',
-    imageSrc: ASSETS.blueFighter,
-    imageFilter: 'brightness(1.25) saturate(1.1) drop-shadow(0 0 28px rgba(56,189,248,0.9))',
-    hasLightning: true,
-    description: 'Mortal martial zen elevated to celestial harmony, matching mythic Saiyan realms.',
-    perkSummary: '5,000,000x Power · 56% Dodge · Seraphic Ki focus',
-  },
-  {
-    id: 'human_astral_apex',
-    name: 'Astral Ki Transcendence',
-    shortName: 'Astral Apex',
-    multiplier: 60000000,
-    kiDrainPerTurn: 46,
-    hpDrainPerTurn: 0,
-    evadeBonus: 0.62,
-    unlockPowerLevel: 1800000000,
-    unlockStat: { stat: 'speed', value: 650, label: '650 Speed' },
-    unlockPriorFormMastery: { formId: 'human_seraphic', level: 2, label: 'Seraphic Zen Lv. 2' },
-    auraColor: '#C084FC',
-    auraSecondary: '#38BDF8',
-    accentText: 'text-indigo-200',
-    borderGlow: 'border-indigo-300/90',
-    imageSrc: ASSETS.mythicalSsj5Fighter,
-    imageFilter: 'hue-rotate(195deg) brightness(1.18) saturate(1.25) drop-shadow(0 0 32px rgba(192,132,252,0.9))',
-    hasLightning: true,
-    description: 'Pure spirit energy forged into an astral warrior state surpassing mortal cosmos limits.',
-    perkSummary: '60,000,000x Power · 62% Dodge · Astral spirit edge',
-  },
-  {
-    id: 'human_eternal_zen',
-    name: 'Eternal Earthling Sovereign',
-    shortName: 'Eternal Zen',
-    multiplier: 500000000,
-    kiDrainPerTurn: 55,
-    hpDrainPerTurn: 0,
-    evadeBonus: 0.68,
-    unlockPowerLevel: 12000000000,
-    unlockStats: [
-      { stat: 'kiControl', value: 920, label: '920 Ki Control' },
-      { stat: 'speed', value: 920, label: '920 Speed' },
-    ],
-    unlockPriorFormMastery: { formId: 'human_astral_apex', level: 3, label: 'Astral Apex Lv. 3' },
-    auraColor: '#FDE047',
-    auraSecondary: '#E0F2FE',
-    accentText: 'text-amber-200',
-    borderGlow: 'border-amber-300',
-    imageSrc: ASSETS.mythicalSsj5Fighter,
-    imageFilter: 'saturate(0.35) brightness(1.38) contrast(1.18) drop-shadow(0 0 38px rgba(253,224,71,0.95))',
-    hasLightning: true,
-    description: 'The absolute pinnacle of Earthling martial discipline—flawless stillness and limitless output.',
-    perkSummary: '500,000,000x Power · 68% Autonomous Dodge',
   },
 ];
 
@@ -1152,8 +844,8 @@ export const NAMEKIAN_FORMS: SaiyanForm[] = [
     imageSrc: ASSETS.baseFighter,
     imageFilter: 'hue-rotate(30deg) saturate(1.4) drop-shadow(0 0 18px rgba(239,68,68,0.65))',
     hasLightning: false,
-    description: 'King Kai’s amplification balanced by Namekian cellular resilience, scalable from x5 up to x100.',
-    perkSummary: '5x–100x Power · Offset recoil with Namekian regen',
+    description: 'King Kai’s amplification balanced by Namekian cellular resilience, scalable from x5 up to x20.',
+    perkSummary: '5x–20x Power · Offset recoil with Namekian regen',
   },
   {
     id: 'nam_giant',
@@ -1177,7 +869,7 @@ export const NAMEKIAN_FORMS: SaiyanForm[] = [
   },
   {
     id: 'nam_nail',
-    name: 'Warrior Assimilation',
+    name: 'Warrior Assimilation (Nail)',
     shortName: 'Nail Fusion',
     multiplier: 95,
     kiDrainPerTurn: 16,
@@ -1200,7 +892,7 @@ export const NAMEKIAN_FORMS: SaiyanForm[] = [
     id: 'nam_kami',
     name: 'Kamiccolo (Super Namekian)',
     shortName: 'Super Namekian',
-    multiplier: 160,
+    multiplier: 450,
     kiDrainPerTurn: 18,
     hpDrainPerTurn: 0,
     evadeBonus: 0.18,
@@ -1215,40 +907,19 @@ export const NAMEKIAN_FORMS: SaiyanForm[] = [
     imageFilter: 'hue-rotate(65deg) contrast(1.15) drop-shadow(0 0 20px rgba(163,230,53,0.7))',
     hasLightning: true,
     description: 'The Nameless Namekian reunited—ancient wisdom and explosive Special Beam power.',
-    perkSummary: '160x Power · Bio-electric aura · +18% Evade',
-  },
-  {
-    id: 'nam_red_eye',
-    name: 'Red-Eyed Namekian',
-    shortName: 'Red-Eyed',
-    multiplier: 460,
-    kiDrainPerTurn: 24,
-    hpDrainPerTurn: 0,
-    evadeBonus: 0.2,
-    unlockPowerLevel: 45000000,
-    unlockStat: { stat: 'endurance', value: 140, label: '140 Endurance' },
-    unlockPriorFormMastery: { formId: 'nam_kami', level: 2, label: 'Super Namekian Lv. 2' },
-    auraColor: '#EF4444',
-    auraSecondary: '#10B981',
-    accentText: 'text-red-400',
-    borderGlow: 'border-red-500/80',
-    imageSrc: ASSETS.ssjFighter,
-    imageFilter: 'hue-rotate(-25deg) contrast(1.25) saturate(1.5) drop-shadow(0 0 20px rgba(239,68,68,0.7))',
-    hasLightning: true,
-    description: 'Ancient Namekian bloodline fury radiating crimson lightning and ferocity.',
-    perkSummary: '460x Power · Piercing Demon-Clan strikes',
+    perkSummary: '450x Power · Bio-electric aura · +18% Evade',
   },
   {
     id: 'nam_potential',
-    name: 'Power Awakening',
-    shortName: 'Awakened',
-    multiplier: 19000,
+    name: 'Power Awakening (Potential Unleashed)',
+    shortName: 'Power Awakening',
+    multiplier: 20000,
     kiDrainPerTurn: 22,
     hpDrainPerTurn: 0,
     evadeBonus: 0.25,
-    unlockPowerLevel: 75000000,
-    unlockStat: { stat: 'endurance', value: 215, label: '215 Endurance' },
-    unlockPriorFormMastery: { formId: 'nam_red_eye', level: 2, label: 'Red-Eyed Lv. 2' },
+    unlockPowerLevel: 65000000,
+    unlockStat: { stat: 'endurance', value: 200, label: '200 Endurance' },
+    unlockPriorFormMastery: { formId: 'nam_kami', level: 2, label: 'Super Namekian Lv. 2' },
     auraColor: '#FACC15',
     auraSecondary: '#A3E635',
     accentText: 'text-lime-200',
@@ -1256,20 +927,20 @@ export const NAMEKIAN_FORMS: SaiyanForm[] = [
     imageSrc: ASSETS.ssjFighter,
     imageFilter: 'hue-rotate(35deg) brightness(1.1) saturate(1.15) drop-shadow(0 0 20px rgba(250,204,21,0.7))',
     hasLightning: false,
-    description: 'Shenron’s latent unlock smoothing out Namekian power with radiant emerald-gold Ki.',
-    perkSummary: '19,000x Power · Smooth Ki flow · +25% Evade',
+    description: 'Shenron’s latent unlock smoothing out Namekian power with radiant yellow-green Ki.',
+    perkSummary: '20,000x Power · Smooth Ki flow · +25% Evade',
   },
   {
     id: 'nam_orange',
-    name: 'Orange Namekian',
-    shortName: 'Orange',
-    multiplier: 105000,
+    name: 'Orange Piccolo (Orange Namekian)',
+    shortName: 'Orange Namekian',
+    multiplier: 500000,
     kiDrainPerTurn: 28,
     hpDrainPerTurn: 0,
-    evadeBonus: 0.29,
-    unlockPowerLevel: 120000000,
-    unlockStat: { stat: 'strength', value: 255, label: '255 Strength' },
-    unlockPriorFormMastery: { formId: 'nam_potential', level: 2, label: 'Awakened Lv. 2' },
+    evadeBonus: 0.42,
+    unlockPowerLevel: 220000000,
+    unlockStat: { stat: 'strength', value: 310, label: '310 Strength' },
+    unlockPriorFormMastery: { formId: 'nam_potential', level: 3, label: 'Power Awakening Lv. 3' },
     auraColor: '#F97316',
     auraSecondary: '#FED7AA',
     accentText: 'text-orange-400',
@@ -1277,95 +948,8 @@ export const NAMEKIAN_FORMS: SaiyanForm[] = [
     imageSrc: ASSETS.ssjFighter,
     imageFilter: 'hue-rotate(-18deg) saturate(1.65) contrast(1.2) drop-shadow(0 0 24px rgba(249,115,22,0.8))',
     hasLightning: true,
-    description: 'Shenron’s "bit extra" evolution—massive amber frame rivaling Super Saiyan Blue.',
-    perkSummary: '105,000x Power · Colossal Orange aura',
-  },
-  {
-    id: 'nam_god',
-    name: 'Dragon God Ascendant',
-    shortName: 'Dragon God',
-    multiplier: 500000,
-    kiDrainPerTurn: 32,
-    hpDrainPerTurn: 0,
-    evadeBonus: 0.46,
-    unlockPowerLevel: 250000000,
-    unlockStat: { stat: 'endurance', value: 320, label: '320 Endurance' },
-    unlockPriorFormMastery: { formId: 'nam_orange', level: 3, label: 'Orange Namekian Lv. 3' },
-    auraColor: '#34D399',
-    auraSecondary: '#FDE047',
-    accentText: 'text-emerald-200',
-    borderGlow: 'border-emerald-300/85',
-    imageSrc: ASSETS.blueFighter,
-    imageFilter: 'hue-rotate(-55deg) brightness(1.18) saturate(1.25) drop-shadow(0 0 24px rgba(52,211,153,0.8))',
-    hasLightning: true,
-    description: 'Supreme Namekian pinnacle resonating directly with the Eternal Dragon’s celestial Ki.',
-    perkSummary: '500,000x Power · 46% Dodge · Eternal Dragon Ki',
-  },
-  {
-    id: 'nam_namek_sage',
-    name: 'Divine Dragon Sage',
-    shortName: 'Dragon Sage',
-    multiplier: 5000000,
-    kiDrainPerTurn: 38,
-    hpDrainPerTurn: 0,
-    evadeBonus: 0.52,
-    unlockPowerLevel: 450000000,
-    unlockStat: { stat: 'endurance', value: 460, label: '460 Endurance' },
-    unlockPriorFormMastery: { formId: 'nam_god', level: 2, label: 'Dragon God Lv. 2' },
-    auraColor: '#10B981',
-    auraSecondary: '#FEF08A',
-    accentText: 'text-emerald-200',
-    borderGlow: 'border-emerald-300/90',
-    imageSrc: ASSETS.blueFighter,
-    imageFilter: 'hue-rotate(-45deg) brightness(1.22) saturate(1.45) drop-shadow(0 0 28px rgba(16,185,129,0.9))',
-    hasLightning: true,
-    description: 'Ancient Namekian sage mastery fusing Porunga’s emerald resonance with limitless Ki regeneration.',
-    perkSummary: '5,000,000x Power · 52% Dodge · Sacred sage regen',
-  },
-  {
-    id: 'nam_eternal_emerald',
-    name: 'Eternal Emerald Avatar',
-    shortName: 'Emerald Avatar',
-    multiplier: 60000000,
-    kiDrainPerTurn: 46,
-    hpDrainPerTurn: 0,
-    evadeBonus: 0.58,
-    unlockPowerLevel: 1800000000,
-    unlockStat: { stat: 'kiControl', value: 650, label: '650 Ki Control' },
-    unlockPriorFormMastery: { formId: 'nam_namek_sage', level: 2, label: 'Dragon Sage Lv. 2' },
-    auraColor: '#34D399',
-    auraSecondary: '#38BDF8',
-    accentText: 'text-teal-200',
-    borderGlow: 'border-teal-300/90',
-    imageSrc: ASSETS.mythicalSsj5Fighter,
-    imageFilter: 'hue-rotate(115deg) brightness(1.18) saturate(1.4) drop-shadow(0 0 34px rgba(52,211,153,0.9))',
-    hasLightning: true,
-    description: 'Cosmic manifestation of the Namekian Guardian Spirit wielding overwhelming Special Beam power.',
-    perkSummary: '60,000,000x Power · 58% Dodge · Emerald avatar aura',
-  },
-  {
-    id: 'nam_zalama_heir',
-    name: 'Zalama’s Cosmic Heir',
-    shortName: 'Zalama Heir',
-    multiplier: 500000000,
-    kiDrainPerTurn: 55,
-    hpDrainPerTurn: 0,
-    evadeBonus: 0.65,
-    unlockPowerLevel: 12000000000,
-    unlockStats: [
-      { stat: 'endurance', value: 920, label: '920 Endurance' },
-      { stat: 'kiControl', value: 920, label: '920 Ki Control' },
-    ],
-    unlockPriorFormMastery: { formId: 'nam_eternal_emerald', level: 3, label: 'Emerald Avatar Lv. 3' },
-    auraColor: '#FDE047',
-    auraSecondary: '#10B981',
-    accentText: 'text-lime-200',
-    borderGlow: 'border-lime-300',
-    imageSrc: ASSETS.mythicalSsj5Fighter,
-    imageFilter: 'hue-rotate(75deg) brightness(1.35) saturate(1.45) drop-shadow(0 0 40px rgba(163,230,53,0.95))',
-    hasLightning: true,
-    description: 'Inheriting Dragon God Zalama’s Super Dragon Ball essence for transcendent cosmic might.',
-    perkSummary: '500,000,000x Power · 65% Dodge · Zalama essence',
+    description: 'Shenron’s "bit extra" evolution—colossal amber frame rivaling God-tier Saiyans.',
+    perkSummary: '500,000x Power · Colossal Orange aura · +42% Evade',
   },
 ];
 
@@ -1555,72 +1139,6 @@ export const FRIEZA_FORMS: SaiyanForm[] = [
     description: 'Ten years of dimensional training distilled into obsidian-black supremacy.',
     perkSummary: '520,000x Power · 45% Dodge · Obsidian apex aura',
   },
-  {
-    id: 'fr_true_black',
-    name: 'Absolute Obsidian Overlord',
-    shortName: 'True Black',
-    multiplier: 5200000,
-    kiDrainPerTurn: 38,
-    hpDrainPerTurn: 0,
-    evadeBonus: 0.52,
-    unlockPowerLevel: 450000000,
-    unlockStat: { stat: 'strength', value: 460, label: '460 Strength' },
-    unlockPriorFormMastery: { formId: 'fr_black', level: 2, label: 'Black Form Lv. 2' },
-    auraColor: '#7C3AED',
-    auraSecondary: '#E2E8F0',
-    accentText: 'text-purple-200',
-    borderGlow: 'border-purple-400/90',
-    imageSrc: ASSETS.blueFighter,
-    imageFilter: 'grayscale(0.65) contrast(1.45) brightness(0.95) drop-shadow(0 0 28px rgba(124,58,237,0.9))',
-    hasLightning: true,
-    description: 'Refining Black Evolution into pure dark-star compression without an ounce of wasted Ki.',
-    perkSummary: '5,200,000x Power · 52% Dodge · Dark-star compression',
-  },
-  {
-    id: 'fr_cosmic_emperor',
-    name: 'Cosmic Void Emperor',
-    shortName: 'Void Emperor',
-    multiplier: 65000000,
-    kiDrainPerTurn: 46,
-    hpDrainPerTurn: 0,
-    evadeBonus: 0.58,
-    unlockPowerLevel: 1800000000,
-    unlockStat: { stat: 'kiControl', value: 650, label: '650 Ki Control' },
-    unlockPriorFormMastery: { formId: 'fr_true_black', level: 2, label: 'True Black Lv. 2' },
-    auraColor: '#C084FC',
-    auraSecondary: '#FDE047',
-    accentText: 'text-fuchsia-200',
-    borderGlow: 'border-fuchsia-400/90',
-    imageSrc: ASSETS.mythicalSsj5Fighter,
-    imageFilter: 'hue-rotate(250deg) contrast(1.32) saturate(1.45) drop-shadow(0 0 34px rgba(192,132,252,0.92))',
-    hasLightning: true,
-    description: 'Sovereign of cosmic darkness fusing golden brilliance with obsidian destruction.',
-    perkSummary: '65,000,000x Power · 58% Dodge · Void Sovereign aura',
-  },
-  {
-    id: 'fr_astral_tyrant',
-    name: 'Astral Singularity Tyrant',
-    shortName: 'Astral Tyrant',
-    multiplier: 520000000,
-    kiDrainPerTurn: 55,
-    hpDrainPerTurn: 0,
-    evadeBonus: 0.65,
-    unlockPowerLevel: 12000000000,
-    unlockStats: [
-      { stat: 'strength', value: 920, label: '920 Strength' },
-      { stat: 'kiControl', value: 920, label: '920 Ki Control' },
-    ],
-    unlockPriorFormMastery: { formId: 'fr_cosmic_emperor', level: 3, label: 'Void Emperor Lv. 3' },
-    auraColor: '#0F172A',
-    auraSecondary: '#A855F7',
-    accentText: 'text-violet-200',
-    borderGlow: 'border-violet-300',
-    imageSrc: ASSETS.mythicalSsj5Fighter,
-    imageFilter: 'grayscale(0.55) contrast(1.5) brightness(1.1) drop-shadow(0 0 40px rgba(168,85,247,0.98))',
-    hasLightning: true,
-    description: 'Apex mutation of the Frieza clan warping space around a zero-gravity singularity core.',
-    perkSummary: '520,000,000x Power · 65% Dodge · Singularity core',
-  },
 ];
 
 export const MAJIN_FORMS: SaiyanForm[] = [
@@ -1727,15 +1245,15 @@ export const MAJIN_FORMS: SaiyanForm[] = [
   },
   {
     id: 'maj_kid',
-    name: 'Pure Majin (Kid Form)',
-    shortName: 'Pure Majin',
-    multiplier: 4200,
-    kiDrainPerTurn: 24,
+    name: 'Kid Buu (Pure Majin)',
+    shortName: 'Kid Buu',
+    multiplier: 450000,
+    kiDrainPerTurn: 28,
     hpDrainPerTurn: 0,
-    evadeBonus: 0.26,
-    unlockPowerLevel: 55000000,
-    unlockStat: { stat: 'speed', value: 195, label: '195 Speed' },
-    unlockPriorFormMastery: { formId: 'maj_gohan', level: 2, label: 'Buuhan Lv. 2' },
+    evadeBonus: 0.42,
+    unlockPowerLevel: 120000000,
+    unlockStat: { stat: 'speed', value: 260, label: '260 Speed' },
+    unlockPriorFormMastery: { formId: 'maj_gohan', level: 3, label: 'Buuhan Lv. 3' },
     auraColor: '#F472B6',
     auraSecondary: '#EF4444',
     accentText: 'text-rose-400',
@@ -1743,137 +1261,8 @@ export const MAJIN_FORMS: SaiyanForm[] = [
     imageSrc: ASSETS.baseFighter,
     imageFilter: 'hue-rotate(290deg) saturate(1.65) contrast(1.22) drop-shadow(0 0 22px rgba(244,114,182,0.8))',
     hasLightning: true,
-    description: 'Unfiltered primordial chaos capable of Planet Burst devastation and erratic dodges.',
-    perkSummary: '4,200x Power · Primal Planet Burst · +26% Evade',
-  },
-  {
-    id: 'maj_dark',
-    name: 'Demon Realm Majin',
-    shortName: 'Demon Majin',
-    multiplier: 21000,
-    kiDrainPerTurn: 25,
-    hpDrainPerTurn: 0,
-    evadeBonus: 0.28,
-    unlockPowerLevel: 80000000,
-    unlockStat: { stat: 'kiControl', value: 215, label: '215 Ki Control' },
-    unlockPriorFormMastery: { formId: 'maj_kid', level: 2, label: 'Pure Majin Lv. 2' },
-    auraColor: '#9333EA',
-    auraSecondary: '#F472B6',
-    accentText: 'text-purple-300',
-    borderGlow: 'border-purple-500/80',
-    imageSrc: ASSETS.blueFighter,
-    imageFilter: 'hue-rotate(55deg) saturate(1.5) contrast(1.2) drop-shadow(0 0 22px rgba(147,51,234,0.8))',
-    hasLightning: true,
-    description: 'Void Ki extracted from the Demon Realm amplifying every elastic blow.',
-    perkSummary: '21,000x Power · Demon Void Ki · +28% Evade',
-  },
-  {
-    id: 'maj_grand',
-    name: 'Grand Supreme Awakening',
-    shortName: 'Grand Kai',
-    multiplier: 105000,
-    kiDrainPerTurn: 24,
-    hpDrainPerTurn: 0,
-    evadeBonus: 0.31,
-    unlockPowerLevel: 120000000,
-    unlockStat: { stat: 'kiControl', value: 260, label: '260 Ki Control' },
-    unlockPriorFormMastery: { formId: 'maj_dark', level: 2, label: 'Demon Majin Lv. 2' },
-    auraColor: '#38BDF8',
-    auraSecondary: '#F9A8D4',
-    accentText: 'text-sky-300',
-    borderGlow: 'border-sky-400/80',
-    imageSrc: ASSETS.blueFighter,
-    imageFilter: 'hue-rotate(105deg) brightness(1.12) saturate(1.25) drop-shadow(0 0 24px rgba(56,189,248,0.8))',
-    hasLightning: true,
-    description: 'Awakening the dormant sacred God Ki of the Grand Supreme Kai within Majin.',
-    perkSummary: '105,000x Power · Sacred Kai divinity',
-  },
-  {
-    id: 'maj_ultra',
-    name: 'Ultra Majin',
-    shortName: 'Ultra Majin',
-    multiplier: 500000,
-    kiDrainPerTurn: 30,
-    hpDrainPerTurn: 0,
-    evadeBonus: 0.46,
-    unlockPowerLevel: 250000000,
-    unlockStat: { stat: 'endurance', value: 320, label: '320 Endurance' },
-    unlockPriorFormMastery: { formId: 'maj_grand', level: 3, label: 'Grand Kai Lv. 3' },
-    auraColor: '#F472B6',
-    auraSecondary: '#BAE6FD',
-    accentText: 'text-pink-200',
-    borderGlow: 'border-pink-300/90',
-    imageSrc: ASSETS.blueFighter,
-    imageFilter: 'hue-rotate(90deg) brightness(1.2) contrast(1.18) drop-shadow(0 0 26px rgba(244,114,182,0.85))',
-    hasLightning: true,
-    description: 'Pure cosmic Majin perfection blending autonomous reflexes with boundless regeneration.',
-    perkSummary: '500,000x Power · 46% Dodge · Cosmic chaos',
-  },
-  {
-    id: 'maj_primordial',
-    name: 'Primordial Star Majin',
-    shortName: 'Star Majin',
-    multiplier: 5000000,
-    kiDrainPerTurn: 38,
-    hpDrainPerTurn: 0,
-    evadeBonus: 0.52,
-    unlockPowerLevel: 450000000,
-    unlockStat: { stat: 'endurance', value: 460, label: '460 Endurance' },
-    unlockPriorFormMastery: { formId: 'maj_ultra', level: 2, label: 'Ultra Majin Lv. 2' },
-    auraColor: '#EC4899',
-    auraSecondary: '#38BDF8',
-    accentText: 'text-pink-200',
-    borderGlow: 'border-pink-300/90',
-    imageSrc: ASSETS.blueFighter,
-    imageFilter: 'hue-rotate(115deg) brightness(1.22) saturate(1.5) drop-shadow(0 0 28px rgba(236,72,153,0.9))',
-    hasLightning: true,
-    description: 'Awakening the ancient star-forged Majin essence existing since the dawn of the cosmos.',
-    perkSummary: '5,000,000x Power · 52% Dodge · Primordial regen',
-  },
-  {
-    id: 'maj_astral_chaos',
-    name: 'Astral Chaos Incarnate',
-    shortName: 'Astral Chaos',
-    multiplier: 60000000,
-    kiDrainPerTurn: 46,
-    hpDrainPerTurn: 0,
-    evadeBonus: 0.58,
-    unlockPowerLevel: 1800000000,
-    unlockStat: { stat: 'speed', value: 650, label: '650 Speed' },
-    unlockPriorFormMastery: { formId: 'maj_primordial', level: 2, label: 'Star Majin Lv. 2' },
-    auraColor: '#F472B6',
-    auraSecondary: '#FDE047',
-    accentText: 'text-rose-200',
-    borderGlow: 'border-rose-300/90',
-    imageSrc: ASSETS.mythicalSsj5Fighter,
-    imageFilter: 'hue-rotate(285deg) brightness(1.2) saturate(1.6) drop-shadow(0 0 34px rgba(244,114,182,0.92))',
-    hasLightning: true,
-    description: 'Unpredictable dimensional Majin form bending reality with every elastic strike.',
-    perkSummary: '60,000,000x Power · 58% Dodge · Dimensional chaos',
-  },
-  {
-    id: 'maj_eternal_majin',
-    name: 'Eternal Cosmic Majin',
-    shortName: 'Eternal Majin',
-    multiplier: 500000000,
-    kiDrainPerTurn: 55,
-    hpDrainPerTurn: 0,
-    evadeBonus: 0.65,
-    unlockPowerLevel: 12000000000,
-    unlockStats: [
-      { stat: 'endurance', value: 920, label: '920 Endurance' },
-      { stat: 'speed', value: 920, label: '920 Speed' },
-    ],
-    unlockPriorFormMastery: { formId: 'maj_astral_chaos', level: 3, label: 'Astral Chaos Lv. 3' },
-    auraColor: '#F9A8D4',
-    auraSecondary: '#FFFFFF',
-    accentText: 'text-pink-100',
-    borderGlow: 'border-pink-200',
-    imageSrc: ASSETS.mythicalSsj5Fighter,
-    imageFilter: 'hue-rotate(295deg) brightness(1.38) contrast(1.2) drop-shadow(0 0 40px rgba(249,168,212,0.95))',
-    hasLightning: true,
-    description: 'Supreme synthesis of Sacred Grand Kai wisdom and primordial Majin vitality.',
-    perkSummary: '500,000,000x Power · 65% Dodge · Eternal cosmic aura',
+    description: 'Buu’s original, unfiltered primordial form unleashing Planet Burst devastation and erratic dodges.',
+    perkSummary: '450,000x Power · Primal Planet Burst · +42% Evade',
   },
 ];
 
@@ -1899,9 +1288,9 @@ export const ANDROID_FORMS: SaiyanForm[] = [
   },
   {
     id: 'and_semi',
-    name: 'Semi-Perfect Reactor',
+    name: 'Semi-Perfect Cell',
     shortName: 'Semi-Perfect',
-    multiplier: 10,
+    multiplier: 25,
     kiDrainPerTurn: 6,
     hpDrainPerTurn: 0,
     evadeBonus: 0.09,
@@ -1914,40 +1303,20 @@ export const ANDROID_FORMS: SaiyanForm[] = [
     imageSrc: ASSETS.baseFighter,
     imageFilter: 'hue-rotate(125deg) contrast(1.2) saturate(1.3) drop-shadow(0 0 18px rgba(16,185,129,0.65))',
     hasLightning: false,
-    description: 'Upgraded bio-reactor outputting booming physical power and rapid Big Bang Crash blasts.',
-    perkSummary: '10x Power · Reinforced reactor plating',
-  },
-  {
-    id: 'and_super',
-    name: 'Infinite Reactor Overclock',
-    shortName: 'Overclock',
-    multiplier: 55,
-    kiDrainPerTurn: 10,
-    hpDrainPerTurn: 0,
-    evadeBonus: 0.14,
-    unlockPowerLevel: 3000000,
-    unlockStat: { stat: 'kiControl', value: 32, label: '32 Ki Control' },
-    auraColor: '#06B6D4',
-    auraSecondary: '#A5F3FC',
-    accentText: 'text-cyan-300',
-    borderGlow: 'border-cyan-400/75',
-    imageSrc: ASSETS.ssjFighter,
-    imageFilter: 'hue-rotate(130deg) saturate(1.35) drop-shadow(0 0 18px rgba(6,182,212,0.7))',
-    hasLightning: false,
-    description: 'Dual infinite energy engines spinning beyond maximum tolerance.',
-    perkSummary: '55x Power · Perpetual energy surge',
+    description: 'Absorbed bio-reactor outputting booming physical power and rapid Big Bang Crash blasts.',
+    perkSummary: '25x Power · Reinforced reactor plating',
   },
   {
     id: 'and_perfect',
-    name: 'Perfect Form',
+    name: 'Perfect Cell',
     shortName: 'Perfect',
-    multiplier: 130,
+    multiplier: 1500,
     kiDrainPerTurn: 14,
     hpDrainPerTurn: 0,
-    evadeBonus: 0.19,
+    evadeBonus: 0.22,
     unlockPowerLevel: 12000000,
     unlockStat: { stat: 'endurance', value: 70, label: '70 Endurance' },
-    unlockPriorFormMastery: { formId: 'and_super', level: 1, label: 'Overclock Lv. 1' },
+    unlockPriorFormMastery: { formId: 'and_semi', level: 1, label: 'Semi-Perfect Lv. 1' },
     auraColor: '#FACC15',
     auraSecondary: '#34D399',
     accentText: 'text-emerald-200',
@@ -1956,19 +1325,19 @@ export const ANDROID_FORMS: SaiyanForm[] = [
     imageFilter: 'hue-rotate(40deg) contrast(1.15) saturate(1.2) drop-shadow(0 0 20px rgba(52,211,153,0.75))',
     hasLightning: true,
     description: 'Flawless golden-emerald aura uniting Saiyan, Namekian, and Frieza combat cells.',
-    perkSummary: '130x Power · Flawless martial execution · +19% Evade',
+    perkSummary: '1,500x Power · Flawless martial execution · +22% Evade',
   },
   {
     id: 'and_super_perfect',
-    name: 'Super Perfect Form',
+    name: 'Super Perfect Cell',
     shortName: 'Super Perfect',
-    multiplier: 460,
+    multiplier: 450000,
     kiDrainPerTurn: 20,
     hpDrainPerTurn: 0,
-    evadeBonus: 0.22,
-    unlockPowerLevel: 45000000,
-    unlockStat: { stat: 'kiControl', value: 140, label: '140 Ki Control' },
-    unlockPriorFormMastery: { formId: 'and_perfect', level: 2, label: 'Perfect Form Lv. 2' },
+    evadeBonus: 0.4,
+    unlockPowerLevel: 80000000,
+    unlockStat: { stat: 'kiControl', value: 210, label: '210 Ki Control' },
+    unlockPriorFormMastery: { formId: 'and_perfect', level: 3, label: 'Perfect Form Lv. 3' },
     auraColor: '#FDE047',
     auraSecondary: '#38BDF8',
     accentText: 'text-yellow-300',
@@ -1976,137 +1345,50 @@ export const ANDROID_FORMS: SaiyanForm[] = [
     imageSrc: ASSETS.ssjFighter,
     imageFilter: 'contrast(1.2) brightness(1.08) drop-shadow(0 0 22px rgba(96,165,250,0.75))',
     hasLightning: true,
-    description: 'Hyper-charged perfection crackling with electric arcs for Solar Kamehameha domination.',
-    perkSummary: '460x Power · Bio-electric overdrive arcs',
+    description: 'Zenkai-reborn perfection crackling with SSJ2-grade electric arcs and Solar Kamehameha power.',
+    perkSummary: '450,000x Power · Bio-electric overdrive arcs · +40% Evade',
   },
+];
+
+export const DESTROYER_FORMS: SaiyanForm[] = [
   {
-    id: 'and_x',
-    name: 'Cell-X Evolution',
-    shortName: 'Cell-X',
-    multiplier: 20000,
-    kiDrainPerTurn: 22,
+    id: 'destroyer_base',
+    name: 'Base Destroyer',
+    shortName: 'Destroyer Base',
+    multiplier: 1,
+    kiDrainPerTurn: 0,
     hpDrainPerTurn: 0,
-    evadeBonus: 0.25,
-    unlockPowerLevel: 75000000,
-    unlockStat: { stat: 'strength', value: 215, label: '215 Strength' },
-    unlockPriorFormMastery: { formId: 'and_super_perfect', level: 2, label: 'Super Perfect Lv. 2' },
-    auraColor: '#EF4444',
-    auraSecondary: '#22D3EE',
-    accentText: 'text-rose-300',
-    borderGlow: 'border-rose-500/80',
-    imageSrc: ASSETS.blueFighter,
-    imageFilter: 'hue-rotate(155deg) contrast(1.25) saturate(1.4) drop-shadow(0 0 22px rgba(239,68,68,0.75))',
-    hasLightning: true,
-    description: 'Dark-matter bio-core pushing synthetic evolution past mortal limits.',
-    perkSummary: '20,000x Power · Hyper-evolved dark reactor',
+    evadeBonus: 0.1,
+    unlockPowerLevel: 0,
+    auraColor: '#F43F5E',
+    auraSecondary: '#FDA4AF',
+    accentText: 'text-rose-400',
+    borderGlow: 'border-rose-500/60',
+    imageSrc: ASSETS.baseFighter,
+    imageFilter: 'saturate(1.2) contrast(1.1) drop-shadow(0 0 16px rgba(244,63,94,0.5))',
+    hasLightning: false,
+    description: 'Foundation of a God of Destruction wielding divine Hakai energy and universal authority.',
+    perkSummary: 'Zero Ki drain · Divine Hakai presence',
   },
   {
-    id: 'and_max',
-    name: 'Max Overload Core',
-    shortName: 'Max Core',
-    multiplier: 105000,
-    kiDrainPerTurn: 24,
-    hpDrainPerTurn: 0,
-    evadeBonus: 0.28,
-    unlockPowerLevel: 120000000,
-    unlockStat: { stat: 'strength', value: 255, label: '255 Strength' },
-    unlockPriorFormMastery: { formId: 'and_x', level: 2, label: 'Cell-X Lv. 2' },
-    auraColor: '#DC2626',
-    auraSecondary: '#FB923C',
-    accentText: 'text-red-400',
-    borderGlow: 'border-red-500/85',
-    imageSrc: ASSETS.ssjFighter,
-    imageFilter: 'hue-rotate(-22deg) saturate(1.75) contrast(1.28) drop-shadow(0 0 24px rgba(220,38,38,0.85))',
-    hasLightning: true,
-    description: 'Colossal crimson bio-reactor outputting planet-splitting Disaster Waves.',
-    perkSummary: '105,000x Power · Crimson reactor fury',
-  },
-  {
-    id: 'and_god',
-    name: 'Omega Quantum Core',
-    shortName: 'Omega Core',
+    id: 'ui',
+    name: 'Ultra Instinct',
+    shortName: 'Ultra Instinct',
     multiplier: 500000,
-    kiDrainPerTurn: 26,
+    kiDrainPerTurn: 36,
     hpDrainPerTurn: 0,
-    evadeBonus: 0.46,
+    evadeBonus: 0.48,
     unlockPowerLevel: 250000000,
-    unlockStat: { stat: 'kiControl', value: 320, label: '320 Ki Control' },
-    unlockPriorFormMastery: { formId: 'and_max', level: 3, label: 'Max Core Lv. 3' },
-    auraColor: '#22D3EE',
-    auraSecondary: '#FFFFFF',
+    unlockStat: { stat: 'speed', value: 320, label: '320 Speed' },
+    auraColor: '#E2E8F0',
+    auraSecondary: '#7DD3FC',
     accentText: 'text-cyan-200',
-    borderGlow: 'border-cyan-300/90',
+    borderGlow: 'border-cyan-200/80',
     imageSrc: ASSETS.blueFighter,
-    imageFilter: 'brightness(1.18) contrast(1.18) drop-shadow(0 0 26px rgba(34,211,238,0.85))',
+    imageFilter: 'saturate(0.18) brightness(1.22) contrast(1.15) drop-shadow(0 0 22px rgba(186,230,253,0.75))',
     hasLightning: true,
-    description: 'Self-sustaining quantum singularity predicting every rival strike before it lands.',
-    perkSummary: '500,000x Power · 46% Predictive Dodge',
-  },
-  {
-    id: 'and_singularity',
-    name: 'Quantum Singularity Frame',
-    shortName: 'Singularity',
-    multiplier: 5000000,
-    kiDrainPerTurn: 34,
-    hpDrainPerTurn: 0,
-    evadeBonus: 0.54,
-    unlockPowerLevel: 450000000,
-    unlockStat: { stat: 'kiControl', value: 460, label: '460 Ki Control' },
-    unlockPriorFormMastery: { formId: 'and_god', level: 2, label: 'Omega Core Lv. 2' },
-    auraColor: '#06B6D4',
-    auraSecondary: '#A5F3FC',
-    accentText: 'text-cyan-200',
-    borderGlow: 'border-cyan-300/90',
-    imageSrc: ASSETS.blueFighter,
-    imageFilter: 'hue-rotate(15deg) brightness(1.25) contrast(1.2) drop-shadow(0 0 28px rgba(6,182,212,0.92))',
-    hasLightning: true,
-    description: 'Infinite reactor matrix drawing zero-point cosmic energy for relentless precision.',
-    perkSummary: '5,000,000x Power · 54% Predictive Dodge',
-  },
-  {
-    id: 'and_infinite_god',
-    name: 'Infinite Omni-Reactor',
-    shortName: 'Omni-Reactor',
-    multiplier: 60000000,
-    kiDrainPerTurn: 42,
-    hpDrainPerTurn: 0,
-    evadeBonus: 0.6,
-    unlockPowerLevel: 1800000000,
-    unlockStat: { stat: 'strength', value: 650, label: '650 Strength' },
-    unlockPriorFormMastery: { formId: 'and_singularity', level: 2, label: 'Singularity Lv. 2' },
-    auraColor: '#38BDF8',
-    auraSecondary: '#34D399',
-    accentText: 'text-sky-200',
-    borderGlow: 'border-sky-300/90',
-    imageSrc: ASSETS.mythicalSsj5Fighter,
-    imageFilter: 'hue-rotate(165deg) brightness(1.22) saturate(1.4) drop-shadow(0 0 34px rgba(56,189,248,0.92))',
-    hasLightning: true,
-    description: 'Hyper-evolved bio-chassis synchronizing Saiyan, Namekian, and God DNA at peak harmony.',
-    perkSummary: '60,000,000x Power · 60% Predictive Dodge',
-  },
-  {
-    id: 'and_celestial_core',
-    name: 'Celestial Hyper-Core',
-    shortName: 'Celestial Core',
-    multiplier: 500000000,
-    kiDrainPerTurn: 50,
-    hpDrainPerTurn: 0,
-    evadeBonus: 0.66,
-    unlockPowerLevel: 12000000000,
-    unlockStats: [
-      { stat: 'kiControl', value: 920, label: '920 Ki Control' },
-      { stat: 'strength', value: 920, label: '920 Strength' },
-    ],
-    unlockPriorFormMastery: { formId: 'and_infinite_god', level: 3, label: 'Omni-Reactor Lv. 3' },
-    auraColor: '#67E8F9',
-    auraSecondary: '#FFFFFF',
-    accentText: 'text-cyan-100',
-    borderGlow: 'border-cyan-200',
-    imageSrc: ASSETS.mythicalSsj5Fighter,
-    imageFilter: 'hue-rotate(180deg) brightness(1.38) contrast(1.22) drop-shadow(0 0 40px rgba(103,232,249,0.96))',
-    hasLightning: true,
-    description: 'The ultimate synthetic perfection—perpetual quantum calculation with godlike battle instincts.',
-    perkSummary: '500,000,000x Power · 66% Predictive Dodge',
+    description: 'The pinnacle state where body and mind react independently of thought—the sole and exclusive transformation of Gods of Destruction.',
+    perkSummary: '500,000x Power · 48% Autonomous Dodge · Exclusive Destroyer Form',
   },
 ];
 
@@ -2118,60 +1400,90 @@ export const RACE_FORMS: Record<WarriorRaceId, SaiyanForm[]> = {
   frieza: FRIEZA_FORMS,
   majin: MAJIN_FORMS,
   android: ANDROID_FORMS,
+  god_of_destruction: DESTROYER_FORMS,
 };
 
-export const GRAVITY_TIERS: GravityTier[] = [
-  {
-    id: 'g1',
-    name: '1x Earth Dojo',
-    multiplier: 1,
-    gainBoost: 1,
-    staminaCost: 20,
-    costZeni: 0,
-    requiredBasePL: 0,
-    description: 'Standard planetary gravity ideal for building crisp foundational form.',
-  },
-  {
-    id: 'g10',
-    name: '10x King Kai Planet',
-    multiplier: 10,
-    gainBoost: 18,
-    staminaCost: 24,
-    costZeni: 550,
-    requiredBasePL: 3500,
-    description: 'Dense miniature planet gravity that accelerates muscular & Ki conditioning.',
-  },
-  {
-    id: 'g100',
-    name: '100x Capsule Gravity Room',
-    multiplier: 100,
-    gainBoost: 320,
-    staminaCost: 28,
-    costZeni: 3500,
-    requiredBasePL: 50000,
-    description: 'Bulma’s reinforced gravity simulator built to forge Super Saiyans.',
-  },
-  {
-    id: 'g300',
-    name: '300x Hyperbolic Chamber',
-    multiplier: 300,
-    gainBoost: 2800,
-    staminaCost: 34,
-    costZeni: 28000,
-    requiredBasePL: 2500000,
-    description: 'A year of intense training compressed into a single day beyond time.',
-  },
-  {
-    id: 'g500',
-    name: '500x Divine Beerus Realm',
-    multiplier: 500,
-    gainBoost: 18000,
-    staminaCost: 40,
-    costZeni: 200000,
-    requiredBasePL: 25000000,
-    description: 'Celestial training dimension supervised for mastering God Ki and Ultra Instinct.',
-  },
-];
+export const MAX_GRAVITY_MULTIPLIER = 100;
+
+export function computeGravityTierMetrics(mult: number): {
+  gainBoost: number;
+  staminaCost: number;
+  chamberLabel: string;
+} {
+  const clamped = Math.max(1, Math.min(MAX_GRAVITY_MULTIPLIER, Math.round(mult)));
+  const anchors: Array<{ g: number; boost: number }> = [
+    { g: 1, boost: 1 },
+    { g: 5, boost: 4 },
+    { g: 10, boost: 12 },
+    { g: 25, boost: 45 },
+    { g: 50, boost: 145 },
+    { g: 100, boost: 500 },
+  ];
+
+  let gainBoost = 1;
+  for (let i = 0; i < anchors.length - 1; i++) {
+    const a = anchors[i];
+    const b = anchors[i + 1];
+    if (clamped >= a.g && clamped <= b.g) {
+      const t = (clamped - a.g) / (b.g - a.g);
+      gainBoost = Math.round((a.boost + (b.boost - a.boost) * Math.pow(t, 1.2)) * 10) / 10;
+      break;
+    }
+  }
+  if (clamped >= 100) gainBoost = 500;
+
+  const staminaCost = Math.round(18 + Math.sqrt((clamped - 1) / 99) * 22);
+  const chamberLabel =
+    clamped >= 100
+      ? 'Extreme Gravity Room'
+      : clamped >= 50
+      ? 'Heavy Gravity Simulator'
+      : clamped >= 10
+      ? 'High-Gravity Chamber'
+      : clamped >= 2
+      ? 'Stepped Gravity Pod'
+      : 'Earth Dojo Gravity';
+
+  return { gainBoost, staminaCost, chamberLabel };
+}
+
+export const GRAVITY_TIERS: GravityTier[] = Array.from(
+  { length: MAX_GRAVITY_MULTIPLIER },
+  (_, index) => {
+    const mult = index + 1;
+    const id = `g${mult}`;
+    let name = `${mult}x Gravity Chamber`;
+    let desc = `Training chamber calibrated to ${mult}x normal gravity. Body must acclimate before stepping to ${Math.min(MAX_GRAVITY_MULTIPLIER, mult + 1)}x.`;
+    if (mult === 1) {
+      name = '1x Earth Dojo (Standard)';
+      desc = 'Standard planetary gravity ideal for building slow foundational form.';
+    } else if (mult === 10) {
+      name = '10x King Kai Planet Gravity';
+      desc = 'Dense miniature planet gravity that accelerates muscular & Ki conditioning.';
+    } else if (mult === 50) {
+      name = '50x Heavy Gravity Simulator';
+      desc = 'Advanced high-pressure training chamber.';
+    } else if (mult === 100) {
+      name = '100x Extreme Gravity Room';
+      desc = 'Reinforced extreme gravity simulator built to forge elite Super Saiyans.';
+    }
+
+    const { gainBoost, staminaCost } = computeGravityTierMetrics(mult);
+    const costZeni = mult === 1 ? 0 : Math.round(Math.pow(mult, 1.28) * 32);
+    const requiredBasePL = mult === 1 ? 0 : Math.round(Math.pow(mult, 1.42) * 18);
+
+    return {
+      id,
+      name,
+      multiplier: mult,
+      gainBoost,
+      staminaCost,
+      costZeni,
+      requiredBasePL,
+      description: desc,
+    };
+  }
+);
 
 export const TRAINING_GEAR: GearItem[] = [
   {
@@ -2309,12 +1621,14 @@ export const TRAINING_GEAR: GearItem[] = [
 ];
 
 export const DEFAULT_PLAYER_BIRTH_YEAR = 732;
+export const AGE_INTERVAL_MS = 10 * 60 * 1000; // 1 year of age per 10 minutes
 export const AFTERLIFE_DURATION_MS = 30 * 60 * 1000; // 30 minutes
 export const GRAND_PRIEST_EXILE_MS = 7 * 24 * 60 * 60 * 1000; // 1 week (7 days)
 export const EARTH_DRAGON_BALL_MAX_USES_BEFORE_STONE = 5;
 export const EARTH_DRAGON_BALL_STONE_DURATION_MS = 15 * 60 * 1000; // 15 minutes
-export const GRAND_PRIEST_POWER_LEVEL = 1.5e22;
-export const ZENO_BOSS_POWER_LEVEL = 9.99e24;
+export const MAX_POWER_LEVEL = 990_000_000_000_000; // 990 Trillion cap
+export const GRAND_PRIEST_POWER_LEVEL = 800_000_000_000_000; // 800 Trillion
+export const ZENO_BOSS_POWER_LEVEL = 950_000_000_000_000; // 950 Trillion
 
 export const INITIAL_AFTERLIFE_TRAINING: AfterlifeTrainingState = {
   enabled: true,
@@ -2356,7 +1670,7 @@ export const KAI_PLANETS: KaiPlanet[] = [
     dragonDropBonus: 0.05,
     costZeni: 0,
     requiredBasePL: 0,
-    description: 'King Kai’s miniature planet at the end of Snake Way.',
+    description: 'King Kai’s miniature planet at the end of Snake Way with 10x gravity.',
     accentText: 'text-emerald-300',
     borderColor: 'border-emerald-500/50',
   },
@@ -2364,14 +1678,14 @@ export const KAI_PLANETS: KaiPlanet[] = [
     id: 'west_kai',
     name: 'West Kai’s Planet',
     kaiMaster: 'West Kai',
-    gravityLabel: 'Sonic Gale Track',
-    powerMultiplier: 1.85,
-    statMultiplier: 1.6,
+    gravityLabel: '10x Spirit Gravity',
+    powerMultiplier: 1.38,
+    statMultiplier: 1.28,
     masteryBonusXp: 8,
     dragonDropBonus: 0.06,
     costZeni: 3500,
     requiredBasePL: 18000,
-    description: 'Home of Pikkon’s mentor, built for blinding speed and reflex conditioning.',
+    description: 'West Kai’s training world calibrated to 10x spirit gravity.',
     accentText: 'text-cyan-300',
     borderColor: 'border-cyan-500/55',
   },
@@ -2379,14 +1693,14 @@ export const KAI_PLANETS: KaiPlanet[] = [
     id: 'east_kai',
     name: 'East Kai’s Planet',
     kaiMaster: 'East Kai',
-    gravityLabel: 'Precision Circuit',
-    powerMultiplier: 2.35,
-    statMultiplier: 1.9,
+    gravityLabel: '10x Spirit Gravity',
+    powerMultiplier: 1.42,
+    statMultiplier: 1.32,
     masteryBonusXp: 10,
     dragonDropBonus: 0.07,
     costZeni: 12000,
     requiredBasePL: 120000,
-    description: 'High-speed celestial track sharpening Ki efficiency and form retention.',
+    description: 'East Kai’s celestial planet operating under 10x gravity conditioning.',
     accentText: 'text-indigo-300',
     borderColor: 'border-indigo-500/55',
   },
@@ -2394,14 +1708,14 @@ export const KAI_PLANETS: KaiPlanet[] = [
     id: 'south_kai',
     name: 'South Kai’s Planet',
     kaiMaster: 'South Kai',
-    gravityLabel: '40-Ton Spirit Arena',
-    powerMultiplier: 2.9,
-    statMultiplier: 2.4,
+    gravityLabel: '10x Spirit Gravity',
+    powerMultiplier: 1.46,
+    statMultiplier: 1.36,
     masteryBonusXp: 12,
     dragonDropBonus: 0.08,
     costZeni: 35000,
     requiredBasePL: 1500000,
-    description: 'Heavy-tonnage world forging raw Strength and physical resilience.',
+    description: 'South Kai’s heavy-tonnage world with 10x spirit gravity.',
     accentText: 'text-orange-300',
     borderColor: 'border-orange-500/60',
   },
@@ -2409,14 +1723,14 @@ export const KAI_PLANETS: KaiPlanet[] = [
     id: 'grand_kai',
     name: 'Grand Kai’s Planet & Palace',
     kaiMaster: 'Grand Kai',
-    gravityLabel: 'Heavenly Zenith',
+    gravityLabel: '50x Heavenly Zenith',
     powerMultiplier: 4.2,
     statMultiplier: 3.1,
     masteryBonusXp: 18,
     dragonDropBonus: 0.1,
     costZeni: 95000,
     requiredBasePL: 18000000,
-    description: 'Palace overlooking all four galaxies and host to the Otherworld Tournament.',
+    description: 'Palace overlooking all four galaxies operating under magnificent 50x grand gravity.',
     accentText: 'text-yellow-300',
     borderColor: 'border-yellow-500/65',
   },
@@ -2424,14 +1738,14 @@ export const KAI_PLANETS: KaiPlanet[] = [
     id: 'sacred_kai',
     name: 'Sacred World of the Kai',
     kaiMaster: 'Supreme Kai & Elder Kai',
-    gravityLabel: 'Kaioshin Sanctuary',
-    powerMultiplier: 6.5,
-    statMultiplier: 4.4,
+    gravityLabel: '10x Spirit Gravity',
+    powerMultiplier: 1.52,
+    statMultiplier: 1.42,
     masteryBonusXp: 25,
     dragonDropBonus: 0.14,
     costZeni: 320000,
     requiredBasePL: 120000000,
-    description: 'Ancient Kaioshin realm of the Z-Sword and dormant potential awakening.',
+    description: 'Ancient Kaioshin realm operating under 10x spirit gravity and dormant potential awakening.',
     accentText: 'text-fuchsia-300',
     borderColor: 'border-fuchsia-500/70',
   },
@@ -2860,12 +2174,12 @@ export const SAGA_BOSSES: SagaBoss[] = [
     title: 'Strongest Blade of Imecka',
     saga: 'DBGT · Planet Imecka Saga',
     era: 'DBGT',
-    powerLevel: 72000000000,
-    maxHp: 2900000000,
-    attack: 36000000,
-    defense: 15500000,
-    speed: 14500000,
-    rewardPowerBoost: 26000000000,
+    powerLevel: 65000000000,
+    maxHp: 2600000000,
+    attack: 32000000,
+    defense: 14000000,
+    speed: 13000000,
+    rewardPowerBoost: 22000000000,
     rewardZeni: 640000,
     rewardSenzu: 2,
     description: 'Honorable mercenary hired by Don Kee on Planet Imecka who manifests twin energy blades.',
@@ -2881,12 +2195,12 @@ export const SAGA_BOSSES: SagaBoss[] = [
     title: 'Machine Mutant Supreme',
     saga: 'DBGT · Planet M2 Saga',
     era: 'DBGT',
-    powerLevel: 180000000000,
-    maxHp: 6800000000,
-    attack: 82000000,
-    defense: 36000000,
-    speed: 31000000,
-    rewardPowerBoost: 65000000000,
+    powerLevel: 140000000000,
+    maxHp: 5200000000,
+    attack: 64000000,
+    defense: 28000000,
+    speed: 25000000,
+    rewardPowerBoost: 45000000000,
     rewardZeni: 850000,
     rewardSenzu: 2,
     description: 'Dr. Myuu’s strongest cybernetic commander turning entire cities into liquid metal.',
@@ -2902,12 +2216,12 @@ export const SAGA_BOSSES: SagaBoss[] = [
     title: 'Colossal Machine Idol',
     saga: 'DBGT · Planet Luud Saga',
     era: 'DBGT',
-    powerLevel: 540000000000,
-    maxHp: 18000000000,
-    attack: 210000000,
-    defense: 92000000,
-    speed: 74000000,
-    rewardPowerBoost: 185000000000,
+    powerLevel: 320000000000,
+    maxHp: 11000000000,
+    attack: 130000000,
+    defense: 58000000,
+    speed: 48000000,
+    rewardPowerBoost: 100000000000,
     rewardZeni: 1150000,
     rewardSenzu: 2,
     description: 'Towering mechanical deity fueled by absorbed cultists inside the crystalline Planet Luud temple.',
@@ -2923,12 +2237,12 @@ export const SAGA_BOSSES: SagaBoss[] = [
     title: 'Tuffle Parasite Sovereign',
     saga: 'DBGT · Baby Saga',
     era: 'DBGT',
-    powerLevel: 1200000000000,
-    maxHp: 38000000000,
-    attack: 440000000,
-    defense: 180000000,
-    speed: 165000000,
-    rewardPowerBoost: 420000000000,
+    powerLevel: 750000000000,
+    maxHp: 24000000000,
+    attack: 280000000,
+    defense: 120000000,
+    speed: 110000000,
+    rewardPowerBoost: 240000000000,
     rewardZeni: 1500000,
     rewardSenzu: 2,
     description: 'Tuffle vengeance incarnate channeling Revenge Death Ball from New Planet Plant.',
@@ -2944,12 +2258,12 @@ export const SAGA_BOSSES: SagaBoss[] = [
     title: 'Ultimate Hell Fighter Fusion',
     saga: 'DBGT · Super 17 Saga',
     era: 'DBGT',
-    powerLevel: 8500000000000,
-    maxHp: 220000000000,
-    attack: 2600000000,
-    defense: 1100000000,
-    speed: 980000000,
-    rewardPowerBoost: 3000000000000,
+    powerLevel: 2000000000000,
+    maxHp: 62000000000,
+    attack: 720000000,
+    defense: 310000000,
+    speed: 280000000,
+    rewardPowerBoost: 650000000000,
     rewardZeni: 2600000,
     rewardSenzu: 2,
     description: 'Dual-reactor Android fusion absorbing energy attacks to unleash Shocking Death Ball.',
@@ -2965,12 +2279,12 @@ export const SAGA_BOSSES: SagaBoss[] = [
     title: 'Four-Star Solar Dragon',
     saga: 'DBGT · Shadow Dragon Saga',
     era: 'DBGT',
-    powerLevel: 38000000000000,
-    maxHp: 900000000000,
-    attack: 10500000000,
-    defense: 4500000000,
-    speed: 4800000000,
-    rewardPowerBoost: 14000000000000,
+    powerLevel: 4500000000000,
+    maxHp: 135000000000,
+    attack: 1600000000,
+    defense: 680000000,
+    speed: 720000000,
+    rewardPowerBoost: 1500000000000,
     rewardZeni: 4200000,
     rewardSenzu: 2,
     description: 'Honorable golden flame dragon burning hotter than the core of the sun.',
@@ -2986,12 +2300,12 @@ export const SAGA_BOSSES: SagaBoss[] = [
     title: 'Shadow Dragon of Minus Energy',
     saga: 'DBGT · Shadow Dragon Saga',
     era: 'DBGT',
-    powerLevel: 240000000000000,
-    maxHp: 5200000000000,
-    attack: 58000000000,
-    defense: 25000000000,
-    speed: 22000000000,
-    rewardPowerBoost: 85000000000000,
+    powerLevel: 10000000000000,
+    maxHp: 280000000000,
+    attack: 3200000000,
+    defense: 1400000000,
+    speed: 1300000000,
+    rewardPowerBoost: 3200000000000,
     rewardZeni: 7500000,
     rewardSenzu: 3,
     description: 'All seven Shadow Dragons absorbed into one cataclysmic Minus Energy Karma Ball.',
@@ -3009,12 +2323,12 @@ export const SAGA_BOSSES: SagaBoss[] = [
     title: 'Destroyer of Universe 7',
     saga: 'DBS · Battle of Gods',
     era: 'DBS',
-    powerLevel: 1800000000000000,
-    maxHp: 36000000000000,
-    attack: 420000000000,
-    defense: 190000000000,
-    speed: 175000000000,
-    rewardPowerBoost: 650000000000000,
+    powerLevel: 25000000000000,
+    maxHp: 680000000000,
+    attack: 7800000000,
+    defense: 3500000000,
+    speed: 3300000000,
+    rewardPowerBoost: 8000000000000,
     rewardZeni: 15000000,
     rewardSenzu: 3,
     description: 'Feline God of Destruction wielding Hakai erasure and Beerus Balls.',
@@ -3030,12 +2344,12 @@ export const SAGA_BOSSES: SagaBoss[] = [
     title: 'Legendary Assassin of U6',
     saga: 'DBS · Universe 6 Saga',
     era: 'DBS',
-    powerLevel: 12000000000000000,
-    maxHp: 210000000000000,
-    attack: 2400000000000,
-    defense: 1100000000000,
-    speed: 1450000000000,
-    rewardPowerBoost: 4500000000000000,
+    powerLevel: 55000000000000,
+    maxHp: 1450000000000,
+    attack: 16000000000,
+    defense: 7200000000,
+    speed: 9000000000,
+    rewardPowerBoost: 16000000000000,
     rewardZeni: 28000000,
     rewardSenzu: 3,
     description: 'Master of Time-Skip who stores skipped moments in a parallel dimension.',
@@ -3051,12 +2365,12 @@ export const SAGA_BOSSES: SagaBoss[] = [
     title: 'Immortal Divine Halo',
     saga: 'DBS · Future Trunks Saga',
     era: 'DBS',
-    powerLevel: 75000000000000000,
-    maxHp: 1200000000000000,
-    attack: 13500000000000,
-    defense: 6200000000000,
-    speed: 5800000000000,
-    rewardPowerBoost: 28000000000000000,
+    powerLevel: 110000000000000,
+    maxHp: 2800000000000,
+    attack: 31000000000,
+    defense: 14000000000,
+    speed: 13000000000,
+    rewardPowerBoost: 32000000000000,
     rewardZeni: 48000000,
     rewardSenzu: 3,
     description: 'Potara fusion radiating Holy Wrath and Blades of Judgment.',
@@ -3072,12 +2386,12 @@ export const SAGA_BOSSES: SagaBoss[] = [
     title: 'Strongest Mortal of U11',
     saga: 'DBS · Tournament of Power',
     era: 'DBS',
-    powerLevel: 1200000000000000000,
-    maxHp: 18000000000000000,
-    attack: 195000000000000,
-    defense: 92000000000000,
-    speed: 88000000000000,
-    rewardPowerBoost: 450000000000000000,
+    powerLevel: 210000000000000,
+    maxHp: 5200000000000,
+    attack: 58000000000,
+    defense: 26000000000,
+    speed: 25000000000,
+    rewardPowerBoost: 60000000000000,
     rewardZeni: 95000000,
     rewardSenzu: 4,
     description: 'Pride Trooper titan whose sheer glare deflects Spirit Bombs.',
@@ -3093,12 +2407,12 @@ export const SAGA_BOSSES: SagaBoss[] = [
     title: 'Legendary Beast of Vampa',
     saga: 'DBS · Broly Movie',
     era: 'DBS',
-    powerLevel: 6500000000000000000,
-    maxHp: 85000000000000000,
-    attack: 920000000000000,
-    defense: 410000000000000,
-    speed: 390000000000000,
-    rewardPowerBoost: 2400000000000000000,
+    powerLevel: 340000000000000,
+    maxHp: 8200000000000,
+    attack: 92000000000,
+    defense: 41000000000,
+    speed: 39000000000,
+    rewardPowerBoost: 90000000000000,
     rewardZeni: 165000000,
     rewardSenzu: 4,
     description: 'Shatters dimensions with Gigantic Omegas as his power climbs endlessly.',
@@ -3114,12 +2428,12 @@ export const SAGA_BOSSES: SagaBoss[] = [
     title: 'Ten-Year Hyperbolic Apex',
     saga: 'DBS · Granolah / Black Frieza',
     era: 'DBS',
-    powerLevel: 45000000000000000000,
-    maxHp: 520000000000000000,
-    attack: 5800000000000000,
-    defense: 2600000000000000,
-    speed: 2500000000000000,
-    rewardPowerBoost: 16000000000000000000,
+    powerLevel: 480000000000000,
+    maxHp: 11500000000000,
+    attack: 125000000000,
+    defense: 58000000000,
+    speed: 55000000000,
+    rewardPowerBoost: 130000000000000,
     rewardZeni: 320000000,
     rewardSenzu: 4,
     description: 'Obsidian-chrome emperor forged inside a hidden Time Chamber.',
@@ -3135,12 +2449,12 @@ export const SAGA_BOSSES: SagaBoss[] = [
     title: 'Master of Autonomous Ultra Instinct',
     saga: 'DBS · Angel Realm',
     era: 'DBS',
-    powerLevel: 320000000000000000000,
-    maxHp: 3400000000000000000,
-    attack: 38000000000000000,
-    defense: 19000000000000000,
-    speed: 22000000000000000,
-    rewardPowerBoost: 110000000000000000000,
+    powerLevel: 640000000000000,
+    maxHp: 14500000000000,
+    attack: 155000000000,
+    defense: 75000000000,
+    speed: 85000000000,
+    rewardPowerBoost: 180000000000000,
     rewardZeni: 750000000,
     rewardSenzu: 5,
     description: 'Universe 7 Angel teacher dodging nearly every strike effortlessly.',
@@ -3157,11 +2471,11 @@ export const SAGA_BOSSES: SagaBoss[] = [
     saga: 'DBS · Zeno’s Palace',
     era: 'DBS',
     powerLevel: GRAND_PRIEST_POWER_LEVEL,
-    maxHp: 140000000000000000000,
-    attack: 1600000000000000000,
-    defense: 950000000000000000,
-    speed: 1200000000000000000,
-    rewardPowerBoost: 4000000000000000000000,
+    maxHp: 18000000000000,
+    attack: 185000000000,
+    defense: 92000000000,
+    speed: 100000000000,
+    rewardPowerBoost: 250000000000000,
     rewardZeni: 5000000000,
     rewardSenzu: 8,
     description: 'The supreme angelic sovereign—almost unbeatable. Defeating him makes you the New Grand Priest while he vanishes into Otherworld for 1 week.',
@@ -3176,24 +2490,24 @@ export const SAGA_BOSSES: SagaBoss[] = [
   {
     id: 'grand_zeno',
     name: 'Grand Zeno (Omni-King)',
-    title: 'Undefeatable Ruler of All Universes',
+    title: 'Supreme Ruler of All Universes',
     saga: 'DBS · Omni-King Throne',
     era: 'DBS',
     powerLevel: ZENO_BOSS_POWER_LEVEL,
-    maxHp: 999999999999999999999,
-    attack: 999999999999999999999,
-    defense: 999999999999999999999,
-    speed: 999999999999999999999,
-    rewardPowerBoost: 0,
-    rewardZeni: 0,
-    rewardSenzu: 0,
-    description: 'Absolute Omni-King who can NEVER be defeated in combat. Use Earth, Namek, or Super Dragon Balls to surpass his Power Level!',
+    maxHp: 22000000000000,
+    attack: 220000000000,
+    defense: 110000000000,
+    speed: 120000000000,
+    rewardPowerBoost: 300000000000000,
+    rewardZeni: 10000000000,
+    rewardSenzu: 10,
+    description: 'Supreme Omni-King above all twelve universes. Defeating Zeno ends his reign and crowns you the New Omni-King (if you are Grand Priest, the original Grand Priest returns automatically).',
     specialAttack: 'Multiversal Erase',
-    taunt: '“Bye-bye! You’re fun, so let’s play—but nobody can beat Zeno!”',
+    taunt: '“Squish! Let’s see if you can really take the Omni-King’s throne!”',
     imageSrc: ASSETS.mythicalSsj5Fighter,
     imageFilter: 'saturate(1.45) brightness(1.38) drop-shadow(0 0 28px rgba(253,224,71,0.9))',
     auraColor: '#FDE047',
-    isUndefeatable: true,
+    isZeno: true,
   },
 ];
 
@@ -3201,12 +2515,39 @@ export function getSagaBossById(id: string): SagaBoss {
   return SAGA_BOSSES.find((b) => b.id === id) ?? SAGA_BOSSES[0];
 }
 
+export function getDefaultAlignmentForRace(raceId: WarriorRaceId): WarriorAlignment {
+  return raceId === 'frieza' || raceId === 'majin' ? 'EVIL' : 'GOOD';
+}
+
 export const INITIAL_PLAYER_PROGRESS: PlayerProgress = {
   warriorName: 'Kakarot',
   raceId: 'saiyan',
+  alignment: 'GOOD',
+  gender: 'MALE',
+  bodyType: 'MEDIUM',
+  heightCm: 175,
+  weightLbs: 158,
+  nameMode: 'CUSTOM',
+  firstName: 'Son',
+  lastName: 'Goku',
+  customName: 'Kakarot',
+  hairColor: '#171923',
+  eyeColor: '#111827',
+  outfitStyle: 'turtle_gi',
+  outfitPrimaryColor: '#EA580C',
+  outfitSecondaryColor: '#1D4ED8',
+  wristbandStyle: 'turtle_bands',
+  wristbandColor: '#1D4ED8',
+  bootStyle: 'martial_boots',
+  bootColor: '#1D4ED8',
+  saiyanArmorStyle: 'armor_classic',
+  saiyanArmorColor: '#F8FAFC',
+  scouterStyle: 'scouter_classic',
+  scouterColor: '#EF4444',
+  divineRank: 'mortal',
   saiyanClass: 'low_class',
   hasLegendaryBloodline: false,
-  basePowerLevel: 1500,
+  basePowerLevel: 50,
   strength: 10,
   kiControl: 10,
   speed: 10,
@@ -3230,10 +2571,12 @@ export const INITIAL_PLAYER_PROGRESS: PlayerProgress = {
     fr_first: 100,
     maj_fat: 100,
     and_imperfect: 100,
+    destroyer_base: 100,
   },
   activeGravityId: 'g1',
   customGravityMultiplier: 1,
   unlockedGravityIds: ['g1'],
+  gravityAcclimation: { 1: 100 },
   ownedGearIds: [],
   totalDrillsCompleted: 0,
   maxWeightLifted: 0,
@@ -3242,15 +2585,18 @@ export const INITIAL_PLAYER_PROGRESS: PlayerProgress = {
   maxSpeedDrills: 0,
   worldYear: 750,
   birthWorldYear: DEFAULT_PLAYER_BIRTH_YEAR,
+  ageProgressMs: 0,
   hasImmortality: false,
   hasGodhood: false,
   isDead: false,
   afterlifeEndsAt: null,
+  snakeWayProgress: 0,
   afterlifeDeathsCount: 0,
   activeKaiPlanetId: 'earth',
   unlockedKaiPlanetIds: [...DEFAULT_UNLOCKED_KAI_PLANETS],
   activeGalaxyPlanetId: 'dbz_earth',
   unlockedGalaxyPlanetIds: ['dbz_earth'],
+  planetStorylines: {},
   defeatedBossIds: [],
   bossDefeatCounts: {},
   totalBattlesWon: 0,
@@ -3276,8 +2622,28 @@ export const INITIAL_PLAYER_PROGRESS: PlayerProgress = {
   superShenronWishesCount: 0,
   wishHistory: [],
   isGrandPriest: false,
+  isOmniKing: false,
+  zenoDefeated: false,
   formerGrandPriestOtherworldEndsAt: null,
   formerGrandPriestReadyToChallenge: false,
+  learnedTechniques: ['kamehameha'],
+  equippedTechniques: ['kamehameha'],
+  techniqueRanks: { kamehameha: 1 },
+  timeChamberVisits: 0,
+  timeChamberStreak: 0,
+  timeChamberCooldownUntil: null,
+  claimedMilestoneIds: [],
+  activeMentorId: null,
+  unlockedMentorIds: [],
+  mentorBondLevels: {},
+  activeFusionMode: null,
+  fusionEndsAt: null,
+  fusionCooldownUntil: null,
+  ownedCapsuleTechIds: [],
+  ownedSpaceshipIds: ['saiyan_pod'],
+  activeSpaceshipId: 'saiyan_pod',
+  spaceFlightsCompleted: 0,
+  lightYearsTraveled: 0,
   trainingActivityLog: [],
   powerHistory: [{ year: 750, basePowerLevel: 1500, effectivePL: 1500 }],
 };
@@ -3321,14 +2687,116 @@ export function getMaxUnlockedGravity(player: PlayerProgress): number {
   return Math.max(...unlocked.map((g) => g.multiplier));
 }
 
+export function getGravityAcclimationPct(
+  player: Pick<PlayerProgress, 'gravityAcclimation'>,
+  multiplier: number
+): number {
+  const clamped = Math.max(1, Math.min(MAX_GRAVITY_MULTIPLIER, Math.round(multiplier)));
+  if (clamped <= 1) return 100;
+  const raw = player.gravityAcclimation?.[clamped];
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return 0;
+  return Math.max(0, Math.min(100, Math.round(raw)));
+}
+
+export function getNextSequentialGravityTier(player: PlayerProgress): GravityTier | null {
+  const maxUnlocked = getMaxUnlockedGravity(player);
+  if (maxUnlocked >= MAX_GRAVITY_MULTIPLIER) return null;
+  return GRAVITY_TIERS.find((g) => g.multiplier === maxUnlocked + 1) ?? null;
+}
+
+export function computeGravityAcclimationGain(
+  player: PlayerProgress,
+  multiplier: number,
+  isManualDrill: boolean
+): number {
+  if (multiplier <= 1) return 0;
+  const effectiveStats = getEffectiveStats(player);
+  const enduranceBonus = Math.min(12, Math.floor(effectiveStats.endurance / 25));
+  const baseGain = isManualDrill ? 34 : 24;
+  const stabilizerMult = hasCapsuleTech(player, 'gravity_stabilizer') ? 1.25 : 1;
+  return Math.round((baseGain + enduranceBonus) * stabilizerMult);
+}
+
+export function computeGravityStrainRisk(
+  player: PlayerProgress,
+  multiplier: number,
+  projectedPostStamina: number
+): {
+  deathRiskPct: number;
+  riskLevel: 'SAFE' | 'MODERATE' | 'HIGH' | 'CRITICAL';
+  reason: string;
+} {
+  if (multiplier <= 1) {
+    return {
+      deathRiskPct: 0,
+      riskLevel: 'SAFE',
+      reason: '1x Earth baseline gravity — safe for all training.',
+    };
+  }
+  if (player.isDead || player.hasImmortality) {
+    return {
+      deathRiskPct: 0,
+      riskLevel: 'SAFE',
+      reason: player.hasImmortality
+        ? 'Immortal body endures gravity strain without fatal collapse.'
+        : 'Spirit bodies cannot suffer mortal collapse.',
+    };
+  }
+
+  const acclimationPct = getGravityAcclimationPct(player, multiplier);
+  const unacclimatedRatio = Math.max(0, (100 - acclimationPct) / 100);
+  const effectiveStats = getEffectiveStats(player);
+  const enduranceMitigation = Math.min(0.45, effectiveStats.endurance / 300);
+
+  let risk = 0;
+  if (unacclimatedRatio > 0) {
+    const gravitySeverity = 4 + Math.min(12, Math.sqrt(multiplier) * 1.15);
+    risk += gravitySeverity * unacclimatedRatio * (1 - enduranceMitigation);
+  }
+
+  const lowStaminaThreshold = multiplier >= 5 ? 12 : 5;
+  if (projectedPostStamina <= lowStaminaThreshold) {
+    const fatigueRisk = multiplier >= 20 ? 14 : multiplier >= 5 ? 9 : 4;
+    risk += fatigueRisk * (1 - enduranceMitigation * 0.5);
+  }
+
+  const stabilizerFactor = hasCapsuleTech(player, 'gravity_stabilizer') ? 0.7 : 1;
+  const deathRiskPct = Math.min(32, Math.round(risk * stabilizerFactor));
+  if (deathRiskPct <= 0) {
+    return {
+      deathRiskPct: 0,
+      riskLevel: 'SAFE',
+      reason: `Body is 100% used to ${multiplier}x gravity with healthy stamina.`,
+    };
+  }
+
+  const riskLevel =
+    deathRiskPct >= 18 ? 'CRITICAL' : deathRiskPct >= 9 ? 'HIGH' : 'MODERATE';
+
+  const parts: string[] = [];
+  if (acclimationPct < 100) {
+    parts.push(`Body only ${acclimationPct}% used to ${multiplier}x gravity`);
+  }
+  if (projectedPostStamina <= lowStaminaThreshold) {
+    parts.push('dangerously low stamina');
+  }
+
+  return {
+    deathRiskPct,
+    riskLevel,
+    reason: `${parts.join(' + ')} — ${deathRiskPct}% fatal collapse risk per session.`,
+  };
+}
+
 export function getEffectiveGravityConfig(player: PlayerProgress): {
   multiplier: number;
   maxUnlocked: number;
   gainBoost: number;
   staminaCost: number;
   name: string;
+  acclimationPct: number;
 } {
-  const maxUnlocked = getMaxUnlockedGravity(player);
+  const maxUnlocked = Math.min(MAX_GRAVITY_MULTIPLIER, getMaxUnlockedGravity(player));
   const activeTier =
     GRAVITY_TIERS.find((g) => g.id === player.activeGravityId) ?? GRAVITY_TIERS[0];
   const rawMult =
@@ -3336,39 +2804,8 @@ export function getEffectiveGravityConfig(player: PlayerProgress): {
       ? player.customGravityMultiplier
       : activeTier.multiplier;
   const multiplier = Math.max(1, Math.min(maxUnlocked, Math.round(rawMult)));
-
-  // Piecewise smooth curve across canonical gravity tier anchors (1, 10, 100, 300, 500)
-  const anchors: Array<{ g: number; boost: number }> = [
-    { g: 1, boost: 1 },
-    { g: 10, boost: 18 },
-    { g: 100, boost: 320 },
-    { g: 300, boost: 2800 },
-    { g: 500, boost: 18000 },
-  ];
-
-  let gainBoost = 1;
-  for (let i = 0; i < anchors.length - 1; i++) {
-    const a = anchors[i];
-    const b = anchors[i + 1];
-    if (multiplier >= a.g && multiplier <= b.g) {
-      const t = (multiplier - a.g) / (b.g - a.g);
-      gainBoost = Math.round((a.boost + (b.boost - a.boost) * Math.pow(t, 1.35)) * 10) / 10;
-      break;
-    }
-  }
-  if (multiplier >= 500) gainBoost = 18000;
-
-  const staminaCost = Math.round(20 + Math.sqrt(multiplier / 500) * 20);
-  const chamberLabel =
-    multiplier >= 500
-      ? 'Divine Beerus Realm'
-      : multiplier >= 300
-      ? 'Hyperbolic Gravity'
-      : multiplier >= 100
-      ? 'Capsule Gravity Chamber'
-      : multiplier >= 10
-      ? 'High-Gravity Pod'
-      : 'Earth Dojo Gravity';
+  const { gainBoost, staminaCost, chamberLabel } = computeGravityTierMetrics(multiplier);
+  const acclimationPct = getGravityAcclimationPct(player, multiplier);
 
   return {
     multiplier,
@@ -3376,7 +2813,26 @@ export function getEffectiveGravityConfig(player: PlayerProgress): {
     gainBoost,
     staminaCost,
     name: `${multiplier}x ${chamberLabel}`,
+    acclimationPct,
   };
+}
+
+/**
+ * Shared progression curve: slow, grounded early gains around 1,500 PL,
+ * accelerating smoothly through mid-game DBZ and late-game DBGT/DBS thresholds.
+ */
+export function computeTrainingMomentumMultiplier(
+  basePowerLevel: number,
+  divineRank?: 'mortal' | 'godhood' | 'senior_god',
+  hasGodhood?: boolean
+): number {
+  const safePL = Math.max(50, Number.isFinite(basePowerLevel) ? basePowerLevel : 50);
+  const baseMult =
+    safePL < 15000
+      ? 0.16 + (safePL / 15000) * 0.84
+      : 1 + Math.pow((safePL - 15000) / 10000, 0.36) * 0.32;
+  const rankFactor = divineRank === 'senior_god' ? 5.0 : (divineRank === 'godhood' || hasGodhood ? 2.5 : 1.0);
+  return baseMult * rankFactor;
 }
 
 export type AutoTrainFocus = 'BALANCED' | 'STRENGTH' | 'KI' | 'SPEED' | 'ENDURANCE';
@@ -3406,24 +2862,27 @@ export function computeDojoAutoCycleReward(player: PlayerProgress, focus: AutoTr
   const humanKiSpdBonus = player.raceId === 'human' ? 1.15 : 1;
   const namekEndBonus = player.raceId === 'namekian' ? 1.15 : 1;
 
-  const earlyDamping =
-    player.basePowerLevel < 15000
-      ? 0.35 + (player.basePowerLevel / 15000) * 0.65
-      : 1;
+  const momentumScale = computeTrainingMomentumMultiplier(player.basePowerLevel);
+  const activeKai = getKaiPlanetById(player.activeKaiPlanetId);
+  const sanctuaryScale = 1 + (activeKai.powerMultiplier - 1) * 0.16;
   const afterlifeMultiplier = player.isDead ? 1.25 : 1;
 
+  const mentorMods = getActiveMentorModifiers(player);
+
   const powerGain = Math.max(
-    5,
+    4,
     Math.round(
-      24 *
+      32 *
         activeGravity.gainBoost *
         gearMultiplier *
         formBoost *
         androidPowerBonus *
         saiyanTraining.gainMultiplier *
+        sanctuaryScale *
         afterlifeMultiplier *
-        earlyDamping *
-        0.45
+        momentumScale *
+        mentorMods.drillPLMultiplier *
+        0.55
     )
   );
   const zeniGain = Math.round(
@@ -3658,12 +3117,14 @@ export function rollSaiyanBloodline(raceId: WarriorRaceId): {
   saiyanClass?: SaiyanClassId;
   classMeta?: SaiyanClassMeta;
   hasLegendaryBloodline: boolean;
+  canAccessSuperSaiyan: boolean;
 } {
   if (!isSaiyanBloodlineRace(raceId)) {
     return {
       saiyanClass: undefined,
       classMeta: undefined,
       hasLegendaryBloodline: false,
+      canAccessSuperSaiyan: true,
     };
   }
   const r = Math.random();
@@ -3676,10 +3137,13 @@ export function rollSaiyanBloodline(raceId: WarriorRaceId): {
   const classMeta = SAIYAN_CLASS_META[saiyanClass];
   // Rare Broly Legendary Super Saiyan bloodline (~20% chance; not every created Saiyan warrior gets it)
   const hasLegendaryBloodline = Math.random() < 0.2;
+  // Not every Saiyan / Half-Breed can naturally access Super Saiyan (~55% chance)
+  const canAccessSuperSaiyan = Math.random() < 0.55;
   return {
     saiyanClass,
     classMeta,
     hasLegendaryBloodline,
+    canAccessSuperSaiyan,
   };
 }
 
@@ -3691,9 +3155,7 @@ export function getFormsForRace(raceId: WarriorRaceId): SaiyanForm[] {
   return RACE_FORMS[raceId] ?? SAIYAN_FORMS;
 }
 
-export const KAIOKEN_MULTIPLIERS = [
-  5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100,
-] as const;
+export const KAIOKEN_MULTIPLIERS = [5, 10, 15, 20] as const;
 
 export function isKaiokenFormId(id: SaiyanFormId): boolean {
   return (
@@ -3714,7 +3176,7 @@ export function getAvailableFormsForPlayer(
 
 export function normalizeKaiokenMultiplier(value: unknown): number {
   if (typeof value !== 'number' || Number.isNaN(value)) return 5;
-  const clamped = Math.max(5, Math.min(100, Math.round(value / 5) * 5));
+  const clamped = Math.max(5, Math.min(20, Math.round(value / 5) * 5));
   return clamped;
 }
 
@@ -3723,18 +3185,18 @@ export function applyKaiokenScaling(form: SaiyanForm, kaiokenMultiplier?: number
     return form;
   }
   const mult = normalizeKaiokenMultiplier(kaiokenMultiplier);
-  const ratio = mult / 100;
+  const ratio = mult / 20;
   const isHuman = form.id === 'human_kaioken';
   const isNamekian = form.id === 'nam_kaioken';
 
-  const kiDrainPerTurn = isHuman ? Math.round(5 + mult * 0.28) : Math.round(6 + mult * 0.3);
+  const kiDrainPerTurn = isHuman ? Math.round(5 + mult * 0.65) : Math.round(6 + mult * 0.7);
   const hpDrainPerTurn = Number(
-    Math.max(0.02, (isNamekian ? 0.015 : 0.025) + ratio * 0.145).toFixed(3)
+    Math.max(0.02, (isNamekian ? 0.015 : 0.022) + ratio * 0.068).toFixed(3)
   );
-  const evadeBonus = Number((0.07 + ratio * 0.17 + (isHuman ? 0.01 : 0)).toFixed(2));
+  const evadeBonus = Number((0.07 + ratio * 0.13 + (isHuman ? 0.01 : 0)).toFixed(2));
   const strikeBonusPct = Math.round(12 + ratio * 18);
-  const glowPx = Math.round(16 + ratio * 18);
-  const glowAlpha = (0.6 + ratio * 0.32).toFixed(2);
+  const glowPx = Math.round(16 + ratio * 16);
+  const glowAlpha = (0.6 + ratio * 0.3).toFixed(2);
   const sat = (1.3 + ratio * 0.45).toFixed(2);
 
   return {
@@ -3745,7 +3207,7 @@ export function applyKaiokenScaling(form: SaiyanForm, kaiokenMultiplier?: number
     kiDrainPerTurn,
     hpDrainPerTurn,
     evadeBonus,
-    hasLightning: mult >= 50,
+    hasLightning: mult >= 20,
     imageFilter: isNamekian
       ? `hue-rotate(30deg) saturate(${sat}) drop-shadow(0 0 ${glowPx}px rgba(239,68,68,${glowAlpha}))`
       : `saturate(${sat}) contrast(1.08) drop-shadow(0 0 ${glowPx}px rgba(239,68,68,${glowAlpha}))`,
@@ -3790,6 +3252,7 @@ export function meetsFormPowerAndStatRequirements(
   meetsStat: boolean;
   meetsAge: boolean;
   meetsBloodline: boolean;
+  meetsSuperSaiyanAccess: boolean;
   meetsAll: boolean;
   missingSummary: string;
 } {
@@ -3799,6 +3262,7 @@ export function meetsFormPowerAndStatRequirements(
       meetsStat: true,
       meetsAge: true,
       meetsBloodline: true,
+      meetsSuperSaiyanAccess: true,
       meetsAll: true,
       missingSummary: '',
     };
@@ -3806,6 +3270,10 @@ export function meetsFormPowerAndStatRequirements(
   const effectiveStats = getEffectiveStats(player);
   const meetsAge = !effectiveStats.ageVitality.isTransformLockedByAge;
   const meetsBloodline = !form.requiresLegendaryBloodline || Boolean(player.hasLegendaryBloodline);
+  const isSaiyanBloodline = player.raceId === 'saiyan' || player.raceId === 'half_saiyan';
+  const isSuperSaiyanGateway = form.id === 'ssj1' || form.id === 'half_ssj1';
+  const meetsSuperSaiyanAccess = !isSaiyanBloodline || player.canAccessSuperSaiyan !== false || !isSuperSaiyanGateway;
+
   const meetsPL = player.basePowerLevel >= form.unlockPowerLevel;
   const statReqs = form.unlockStats ?? (form.unlockStat ? [form.unlockStat] : []);
   const unmetStats = statReqs.filter(
@@ -3815,6 +3283,9 @@ export function meetsFormPowerAndStatRequirements(
   const missingParts: string[] = [];
   if (!meetsBloodline) {
     missingParts.push('Legendary Super Saiyan Bloodline');
+  }
+  if (!meetsSuperSaiyanAccess) {
+    missingParts.push('Super Saiyan Awakening Required (Use Dragon Balls)');
   }
   if (!meetsAge) {
     missingParts.push(`Age ${AGE_TRANSFORMATION_LOCK_AGE} or younger`);
@@ -3828,7 +3299,8 @@ export function meetsFormPowerAndStatRequirements(
     meetsStat,
     meetsAge,
     meetsBloodline,
-    meetsAll: meetsBloodline && meetsAge && meetsPL && meetsStat,
+    meetsSuperSaiyanAccess,
+    meetsAll: meetsBloodline && meetsAge && meetsPL && meetsStat && meetsSuperSaiyanAccess,
     missingSummary: missingParts.join(', '),
   };
 }
@@ -3887,11 +3359,13 @@ export function getUnsuppressedPowerLevel(player: PlayerProgress): number {
   const form = getActivePlayerForm(player);
   const masteryLv = getMasteryLevel(player.formMastery[player.activeFormId] ?? 0);
   const masteryBonus = 1 + (masteryLv - 1) * 0.12;
+  const fusionConfig = getActiveFusionConfig(player);
+  const fusionMult = fusionConfig ? fusionConfig.multiplier : 1;
   const safeBase =
     typeof player.basePowerLevel === 'number' && !Number.isNaN(player.basePowerLevel) && player.basePowerLevel >= 0
-      ? player.basePowerLevel
+      ? Math.min(MAX_POWER_LEVEL, player.basePowerLevel)
       : 1500;
-  return Math.floor(safeBase * form.multiplier * masteryBonus);
+  return Math.min(MAX_POWER_LEVEL, Math.floor(safeBase * form.multiplier * masteryBonus * fusionMult));
 }
 
 export function getEffectivePowerLevel(player: PlayerProgress): number {
@@ -3901,7 +3375,7 @@ export function getEffectivePowerLevel(player: PlayerProgress): number {
     Number.isFinite(player.suppressedPowerLevel) &&
     player.suppressedPowerLevel >= 1
   ) {
-    return Math.max(1, Math.min(rawPL, Math.floor(player.suppressedPowerLevel)));
+    return Math.min(MAX_POWER_LEVEL, Math.max(1, Math.min(rawPL, Math.floor(player.suppressedPowerLevel))));
   }
   return rawPL;
 }

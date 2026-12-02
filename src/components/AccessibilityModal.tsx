@@ -34,7 +34,7 @@ export const AccessibilityModal: React.FC<AccessibilityModalProps> = ({
       aria-labelledby="a11y-modal-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4"
     >
-      <div className="w-full max-w-xl rounded-xl border border-slate-700 bg-[#111827] p-6 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
+      <div className="w-full max-w-xl rounded-xl border border-slate-700 bg-[#0D1320] p-6 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
         <div className="flex items-start justify-between gap-4 border-b border-slate-800 pb-4">
           <div>
             <h2 id="a11y-modal-title" className="font-display text-2xl tracking-wide text-white">
@@ -59,7 +59,7 @@ export const AccessibilityModal: React.FC<AccessibilityModalProps> = ({
 
         <div className="space-y-3">
           {/* Text Size */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-800 bg-[#0B101B] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-800 bg-[#070B14] p-4">
             <div className="flex items-start gap-3">
               <Type className="h-5 w-5 text-amber-400 shrink-0 mt-0.5" />
               <div>
@@ -102,7 +102,7 @@ export const AccessibilityModal: React.FC<AccessibilityModalProps> = ({
           </div>
 
           {/* High Contrast */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-800 bg-[#0B101B] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-800 bg-[#070B14] p-4">
             <div className="flex items-start gap-3">
               <Eye className="h-5 w-5 text-sky-400 shrink-0 mt-0.5" />
               <div>
@@ -131,7 +131,7 @@ export const AccessibilityModal: React.FC<AccessibilityModalProps> = ({
           </div>
 
           {/* Reduced Motion */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-800 bg-[#0B101B] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-800 bg-[#070B14] p-4">
             <div className="flex items-start gap-3">
               <Sparkles className="h-5 w-5 text-purple-400 shrink-0 mt-0.5" />
               <div>
@@ -160,7 +160,7 @@ export const AccessibilityModal: React.FC<AccessibilityModalProps> = ({
           </div>
 
           {/* Keyboard Hints */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-800 bg-[#0B101B] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-800 bg-[#070B14] p-4">
             <div className="flex items-start gap-3">
               <Keyboard className="h-5 w-5 text-emerald-400 shrink-0 mt-0.5" />
               <div>
@@ -190,7 +190,7 @@ export const AccessibilityModal: React.FC<AccessibilityModalProps> = ({
         </div>
 
         {/* Keyboard Shortcut Directory */}
-        <div className="rounded-lg border border-slate-800 bg-[#0B101B] p-4 space-y-2.5">
+        <div className="rounded-lg border border-slate-800 bg-[#070B14] p-4 space-y-2.5">
           <p className="text-xs font-semibold text-amber-300">
             Quick Keyboard Navigation (press keys 1–8 anywhere outside text inputs)
           </p>

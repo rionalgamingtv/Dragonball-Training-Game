@@ -1,5 +1,5 @@
 import { KaiPlanetId, OtherworldKaiMasterId, PlayerProgress } from '../types/game';
-import { getKaiPlanetById } from './gameData';
+import { computeTrainingMomentumMultiplier, getKaiPlanetById } from './gameData';
 import { getOtherworldKaiMaster } from './otherworldTrainingData';
 
 export interface AfterlifeMapNode {
@@ -265,19 +265,16 @@ export function computeAfterlifeNodeDrillReward(
     node.masterId ?? player.otherworldTraining?.activeMasterId ?? 'north_kai';
   const masterMeta = getOtherworldKaiMaster(targetMasterId);
 
-  const earlyDamping =
-    player.basePowerLevel < 15000
-      ? 0.45 + (player.basePowerLevel / 15000) * 0.55
-      : 1;
+  const momentumScale = computeTrainingMomentumMultiplier(player.basePowerLevel);
   const deadSpiritBonus = player.isDead ? 1.35 : 1.0;
 
   const powerGain = Math.max(
-    20,
+    18,
     Math.round(
-      (55 + Math.pow(Math.max(1500, player.basePowerLevel), 0.46) * 1.15) *
-        node.powerMultiplier *
-        deadSpiritBonus *
-        earlyDamping
+      90 *
+        momentumScale *
+        Math.pow(node.powerMultiplier, 1.08) *
+        deadSpiritBonus
     )
   );
 

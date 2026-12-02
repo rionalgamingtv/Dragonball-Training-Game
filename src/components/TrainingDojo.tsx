@@ -1,29 +1,42 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Award, Compass, Dumbbell, Flame, HeartPulse, History, Pause, Play, ShieldCheck, Sparkles, Swords, Target, Zap } from 'lucide-react';
+import { AlertTriangle, Award, Compass, Dumbbell, Flame, HeartPulse, History, Moon, Pause, Play, ShieldCheck, Sparkles, Swords, Target, Zap } from 'lucide-react';
 import {
   AutoTrainFocus,
   GRAVITY_TIERS,
+  MAX_GRAVITY_MULTIPLIER,
   MAX_TRAINING_ACTIVITY_LOG,
   TRAINING_GEAR,
   WEIGHT_MILESTONES_LBS,
   computeDojoAutoCycleReward,
+  computeGravityStrainRisk,
   computePlayerMaxHp,
   formatPowerNumber,
   getActiveKaiPlanet,
   getEffectiveGravityConfig,
+  getGravityAcclimationPct,
   getLiftCapacityLbs,
+  getNextSequentialGravityTier,
   getRaceById,
   getSaiyanTrainingModifiers,
 } from '../data/gameData';
 import { getActiveGalaxyPlanet } from '../data/galaxyPlanets';
+import { hasCapsuleTech } from '../data/mentorsData';
 import {
   ActiveTab,
+  CapsuleTechId,
+  FusionModeId,
+  KiTechniqueId,
+  LivingMentorId,
   PlayerProgress,
+  RestMethod,
   TrainingActivityCategory,
   TrainingActivityEntry,
+  WarriorTrainingPose,
 } from '../types/game';
 import { soundEngine } from '../utils/sound';
 import { TrainingDashboard } from './TrainingDashboard';
+import { DojoNewFeatures } from './DojoNewFeatures';
+import { DojoMentorFusionLab } from './DojoMentorFusionLab';
 
 export interface DrillRewardPayload {
   powerGain: number;
@@ -43,26 +56,51 @@ export interface DrillRewardPayload {
 
 interface TrainingDojoProps {
   player: PlayerProgress;
+  nowMs: number;
   trainingMode: 'MANUAL' | 'AUTO';
   autoTrainingActive: boolean;
   autoTrainingFocus: AutoTrainFocus;
+  autoRestMode: RestMethod;
   autoTrainStats: {
     cycles: number;
     totalPowerGained: number;
     statusText: string;
   };
+  chamberYieldPreview: {
+    powerGain: number;
+    statGainEach: number;
+    masteryGain: number;
+    staminaCost: number;
+    zeniCost: number;
+  };
   onChangeTrainingMode: (mode: 'MANUAL' | 'AUTO') => void;
   onToggleAutoTraining: () => void;
   onChangeAutoFocus: (focus: AutoTrainFocus) => void;
+  onChangeAutoRestMode: (mode: RestMethod) => void;
   onCompleteDrill: (reward: DrillRewardPayload) => void;
   onSelectGravity: (gravityId: string) => void;
   onSetCustomGravity: (multiplier: number) => void;
   onBuyGravity: (gravityId: string) => void;
   onBuyGear: (gearId: string) => void;
-  onRestRecover: () => void;
+  onRestRecover: (method?: RestMethod) => void;
   onUseSenzu: () => void;
   onBuySenzu: () => void;
+  onLearnTechnique: (techId: KiTechniqueId) => void;
+  onUpgradeTechnique: (techId: KiTechniqueId) => void;
+  onToggleEquipTechnique: (techId: KiTechniqueId) => void;
+  onEnterTimeChamber: () => { summary: string };
+  onClaimMilestone: (milestoneId: string) => void;
+  onUnlockOrSelectMentor: (mentorId: LivingMentorId) => void;
+  onSparWithMentor: () => { summary: string };
+  onActivateFusion: (mode: FusionModeId) => { summary: string };
+  onBuyCapsuleTech: (techId: CapsuleTechId) => void;
   onNavigateTab?: (tab: ActiveTab) => void;
+  onTrainingVisualAction?: (
+    pose: WarriorTrainingPose,
+    label: string,
+    durationMs?: number,
+    weightLbs?: number
+  ) => void;
 }
 
 type DrillId =
@@ -83,13 +121,17 @@ interface ReflexTarget {
 
 export const TrainingDojo: React.FC<TrainingDojoProps> = ({
   player,
+  nowMs,
   trainingMode,
   autoTrainingActive,
   autoTrainingFocus,
+  autoRestMode,
   autoTrainStats,
+  chamberYieldPreview,
   onChangeTrainingMode,
   onToggleAutoTraining,
   onChangeAutoFocus,
+  onChangeAutoRestMode,
   onCompleteDrill,
   onSelectGravity,
   onSetCustomGravity,
@@ -98,7 +140,17 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
   onRestRecover,
   onUseSenzu,
   onBuySenzu,
+  onLearnTechnique,
+  onUpgradeTechnique,
+  onToggleEquipTechnique,
+  onEnterTimeChamber,
+  onClaimMilestone,
+  onUnlockOrSelectMentor,
+  onSparWithMentor,
+  onActivateFusion,
+  onBuyCapsuleTech,
   onNavigateTab,
+  onTrainingVisualAction,
 }) => {
   const race = getRaceById(player.raceId);
   const activeGravity = getEffectiveGravityConfig(player);
@@ -116,6 +168,18 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
     )
   );
   const autoCyclePreview = computeDojoAutoCycleReward(player, autoTrainingFocus);
+  const nextGravityTier = getNextSequentialGravityTier(player);
+  const maxGravityAcclimationPct = getGravityAcclimationPct(player, activeGravity.maxUnlocked);
+  const manualStrain = computeGravityStrainRisk(
+    player,
+    activeGravity.multiplier,
+    Math.max(0, player.stamina - effectiveStaminaCost)
+  );
+  const autoStrain = computeGravityStrainRisk(
+    player,
+    activeGravity.multiplier,
+    Math.max(0, player.stamina - autoCyclePreview.staminaCost)
+  );
 
   const gearMultiplier = player.ownedGearIds.reduce((acc, gearId) => {
     const item = TRAINING_GEAR.find((g) => g.id === gearId);
@@ -125,7 +189,8 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
   const [selectedDrill, setSelectedDrill] = useState<DrillId>('STRIKE_TIMING');
   const [drillRunning, setDrillRunning] = useState(false);
   const [lastSummary, setLastSummary] = useState<string | null>(null);
-  const [meditating, setMeditating] = useState(false);
+  const [restingMode, setRestingMode] = useState<RestMethod | null>(null);
+  const restTimerRef = useRef<number | null>(null);
 
   // Drill 1: Strike Timing
   const [cursorPos, setCursorPos] = useState(10);
@@ -229,6 +294,10 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
       window.clearInterval(kiMasteryNodeTimerRef.current);
       kiMasteryNodeTimerRef.current = null;
     }
+    if (restTimerRef.current !== null) {
+      window.clearTimeout(restTimerRef.current);
+      restTimerRef.current = null;
+    }
   }, []);
 
   const startKiMasteryDrill = () => {
@@ -240,6 +309,7 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
     setKiMasteryScore(0);
     kiMasteryScoreRef.current = 0;
     setActiveKiNode(Math.floor(Math.random() * 4));
+    onTrainingVisualAction?.('KI_CHARGE', 'Training · Ki Mastery Rhythm', 9000);
 
     kiMasteryNodeTimerRef.current = window.setInterval(() => {
       setActiveKiNode(Math.floor(Math.random() * 4));
@@ -264,7 +334,7 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
         const powerGain = Math.max(
           10,
           Math.round(
-            (120 + hits * 48) *
+            (65 + Math.min(12, hits) * 7.5) *
               activeGravity.gainBoost *
               gearMultiplier *
               formBoost *
@@ -321,7 +391,7 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
       const rawPL = Math.max(
         10,
         Math.round(
-          45 *
+          78 *
             activeGravity.gainBoost *
             gearMultiplier *
             qualityMultiplier *
@@ -352,6 +422,7 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
     setCursorPos(12);
     dirRef.current = 1;
     setStrikeFeedback('Strike inside the golden center zone (Spacebar or Click)!');
+    onTrainingVisualAction?.('STRIKE', 'Training · Gravity Strike Spar', 9000);
     lastTimeRef.current = performance.now();
 
     const tick = (now: number) => {
@@ -467,10 +538,12 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
     setKiTotalScore(0);
     setIsCharging(false);
     setKiFeedback('Hold the Charge button and release between 74% and 89%!');
+    onTrainingVisualAction?.('KI_CHARGE', 'Training · Charging Ki Surge', 9000);
   };
 
   const beginKiHold = () => {
     if (!drillRunning || selectedDrill !== 'KI_CHARGE' || isCharging) return;
+    onTrainingVisualAction?.('KI_CHARGE', 'Charging Kamehameha / Ki Surge', 6000);
     setIsCharging(true);
     setKiLevel(4);
     chargeIntervalRef.current = window.setInterval(() => {
@@ -562,6 +635,7 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
     setReflexScore(0);
     reflexScoreRef.current = 0;
     setReflexTargets(spawnTargets());
+    onTrainingVisualAction?.('STRIKE', 'Training · Shadow Sparring', 8000);
 
     reflexRelocateRef.current = window.setInterval(() => {
       setReflexTargets(spawnTargets());
@@ -617,15 +691,35 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
     ]);
   };
 
-  const handleMeditate = () => {
-    if (meditating || player.stamina >= player.maxStamina) return;
+  const handleRest = (method: RestMethod) => {
+    if (restingMode !== null) return;
     soundEngine.playClick();
-    setMeditating(true);
-    window.setTimeout(() => {
-      setMeditating(false);
-      onRestRecover();
+    setRestingMode(method);
+    const hasPod = hasCapsuleTech(player, 'med_pod');
+    const durationMs =
+      method === 'SLEEP'
+        ? hasPod
+          ? 2100
+          : 2800
+        : hasPod
+        ? 1750
+        : 2300;
+    onTrainingVisualAction?.(
+      method === 'SLEEP' ? 'SLEEP' : 'MEDITATE',
+      method === 'SLEEP' ? 'Sleeping · Deep Rest' : 'Meditating · Ki Rest',
+      durationMs + 400
+    );
+    restTimerRef.current = window.setTimeout(() => {
+      restTimerRef.current = null;
+      setRestingMode(null);
+      onRestRecover(method);
       soundEngine.playVictory();
-    }, 2600);
+      setLastSummary(
+        method === 'SLEEP'
+          ? `Deep Sleep Rest Complete: Stamina restored to ${player.maxStamina}/${player.maxStamina} · +1 Endurance${player.raceId === 'saiyan' ? ' · +6% Zenkai Surge' : ''}`
+          : `Meditation Rest Complete: Stamina restored to ${player.maxStamina}/${player.maxStamina} · +2 Ki Control · +6 Form Mastery XP`
+      );
+    }, durationMs);
   };
 
   // ----- Drill 4: Weight Lifting (5 lbs to 1,000,000 lbs) -----
@@ -660,6 +754,12 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
     setRepsCompleted(0);
     repsRef.current = 0;
     setLiftFeedback(`Hefting ${selectedWeightLbs.toLocaleString()} lbs — tap Pump Lift (or Spacebar) to lockout!`);
+    onTrainingVisualAction?.(
+      'WEIGHTS',
+      `Training · Lifting ${selectedWeightLbs.toLocaleString()} lbs`,
+      12000,
+      selectedWeightLbs
+    );
 
     liftIntervalRef.current = window.setInterval(() => {
       const gravityPull = 1.1 + Math.min(3.2, weightLoadRatio * 2.15);
@@ -685,12 +785,12 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
         setDrillRunning(false);
         repHeightRef.current = 100;
         setRepHeight(100);
-        const weightScale = Math.pow(selectedWeightLbs / 5, 0.56);
+        const weightScale = Math.min(2.6, Math.pow(selectedWeightLbs / 25, 0.25));
         const formBoost = player.activeFormId === race.baseFormId ? 1 : 1.15;
         const powerGain = Math.max(
-          10,
+          14,
           Math.round(
-            (150 + weightScale * 85) *
+            (115 + weightScale * 40) *
               activeGravity.gainBoost *
               gearMultiplier *
               formBoost *
@@ -714,7 +814,7 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
           )
         );
         const zeniGain = Math.round(
-          (55 + weightScale * 15) * Math.sqrt(activeGravity.gainBoost)
+          (60 + weightScale * 22) * Math.sqrt(activeGravity.gainBoost)
         );
         const summary = `Lifted ${selectedWeightLbs.toLocaleString()} lbs (8 reps): +${formatPowerNumber(
           powerGain
@@ -777,6 +877,7 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
     setSpeedHits(0);
     speedScoreRef.current = 0;
     setSpeedTargets(spawnSpeedTargets());
+    onTrainingVisualAction?.('SPEED', 'Training · Afterimage Dash', 8500);
 
     speedRelocateRef.current = window.setInterval(() => {
       setSpeedTargets(spawnSpeedTargets());
@@ -796,7 +897,7 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
         const powerGain = Math.max(
           10,
           Math.round(
-            (110 + hits * 42) *
+            (65 + Math.min(12, hits) * 7.5) *
               activeGravity.gainBoost *
               gearMultiplier *
               formBoost *
@@ -850,6 +951,7 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
     pushupCountRef.current = 0;
     setPushupCount(0);
     setBodyweightFeedback('Tap Pushup or Spacebar repeatedly to complete 100 reps!');
+    onTrainingVisualAction?.('PUSHUPS', 'Training · 100 Gravity Pushups', 14000);
   };
 
   const handlePushupClick = useCallback(() => {
@@ -864,14 +966,12 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
       setDrillRunning(false);
       const formBoost = player.activeFormId === race.baseFormId ? 1 : 1.15;
       const powerGain = Math.max(
-        10,
+        14,
         Math.round(
-          120 *
-            100 *
+          165 *
             activeGravity.gainBoost *
             gearMultiplier *
             formBoost *
-            0.032 *
             saiyanGainMult
         )
       );
@@ -922,6 +1022,7 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
     situpCountRef.current = 0;
     setSitupCount(0);
     setBodyweightFeedback('Tap Situp or Spacebar rapidly to grind out 100 reps!');
+    onTrainingVisualAction?.('SITUPS', 'Training · 100 Gravity Situps', 14000);
   };
 
   const handleSitupClick = useCallback(() => {
@@ -936,14 +1037,12 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
       setDrillRunning(false);
       const formBoost = player.activeFormId === race.baseFormId ? 1 : 1.15;
       const powerGain = Math.max(
-        10,
+        14,
         Math.round(
-          120 *
-            100 *
+          165 *
             activeGravity.gainBoost *
             gearMultiplier *
             formBoost *
-            0.032 *
             saiyanGainMult
         )
       );
@@ -1007,93 +1106,43 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
   };
 
   return (
-    <div className="space-y-6">
-      {/* Dojo Navigation & Cross-Pillar Bar */}
-      <div className="rounded-xl border border-slate-800 bg-[#111827] p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-xs font-semibold text-slate-400 mr-1">Jump inside Dojo:</span>
-            {[
-              { id: 'dojo-drills', label: 'Drills & Auto-Train' },
-              { id: 'dojo-dashboard', label: 'Power Trends' },
-              { id: 'dojo-activity', label: 'Activity Log' },
-              { id: 'dojo-gravity', label: 'Gravity (1x–500x)' },
-              { id: 'dojo-gear', label: 'Capsule Gear' },
-            ].map((anchor) => (
-              <button
-                key={anchor.id}
-                type="button"
-                onClick={() => scrollToSection(anchor.id)}
-                className="rounded-lg border border-slate-800 bg-[#0B101B] px-2.5 py-1 text-xs font-medium text-slate-300 hover:border-amber-400/60 hover:text-white transition-colors whitespace-nowrap shrink-0"
-              >
-                {anchor.label}
-              </button>
-            ))}
-          </div>
-
-          {onNavigateTab && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playClick();
-                  onNavigateTab('FORMS');
-                }}
-                className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1 text-xs font-semibold text-amber-200 hover:bg-amber-500/20 transition-colors whitespace-nowrap shrink-0"
-              >
-                Transformations
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playClick();
-                  onNavigateTab('RACES');
-                }}
-                className="rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-xs font-semibold text-slate-200 hover:border-amber-400/60 hover:text-white transition-colors whitespace-nowrap shrink-0"
-              >
-                Races &amp; Age
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playClick();
-                  onNavigateTab('BATTLES');
-                }}
-                className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-2.5 py-1 text-xs font-semibold text-rose-200 hover:bg-rose-500/20 transition-colors whitespace-nowrap shrink-0"
-              >
-                Saga Battles
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playClick();
-                  onNavigateTab('PLANETS');
-                }}
-                className="rounded-lg border border-sky-500/40 bg-sky-500/10 px-2.5 py-1 text-xs font-semibold text-sky-200 hover:bg-sky-500/20 transition-colors whitespace-nowrap shrink-0"
-              >
-                Galaxy Map
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playClick();
-                  onNavigateTab('DRAGON_BALLS');
-                }}
-                className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/20 transition-colors whitespace-nowrap shrink-0"
-              >
-                Dragon Balls
-              </button>
-            </div>
-          )}
+    <div className="space-y-5">
+      {/* Slim Dojo Section Anchor Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-[#0D1320] px-4 py-2.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-xs font-semibold text-slate-400 mr-1.5">
+            Dojo Sections
+          </span>
+          {[
+            { id: 'dojo-drills', label: 'Gravity Drills' },
+            { id: 'dojo-gravity', label: `Gravity (1x–${MAX_GRAVITY_MULTIPLIER}x)` },
+            { id: 'dojo-gear', label: 'Capsule Gear' },
+            { id: 'dojo-mentors', label: 'Mentors' },
+            { id: 'dojo-fusion', label: 'Fusion' },
+            { id: 'dojo-capsule-tech', label: 'Capsule Lab' },
+            { id: 'dojo-time-chamber', label: 'Time Chamber' },
+            { id: 'dojo-techniques', label: 'Ki Techniques' },
+            { id: 'dojo-milestones', label: 'Milestones' },
+            { id: 'dojo-dashboard', label: 'Power Trends' },
+            { id: 'dojo-activity', label: 'Activity Log' },
+          ].map((anchor) => (
+            <button
+              key={anchor.id}
+              type="button"
+              onClick={() => scrollToSection(anchor.id)}
+              className="rounded-md border border-slate-800 bg-[#070B14] px-2.5 py-1 text-xs font-medium text-slate-300 hover:border-amber-400/60 hover:text-white transition-colors whitespace-nowrap shrink-0"
+            >
+              {anchor.label}
+            </button>
+          ))}
         </div>
+        <span className="font-mono-tabular text-[11px] text-slate-400">
+          Drills Completed: <strong className="text-slate-200">{player.totalDrillsCompleted.toLocaleString()}</strong>
+        </span>
       </div>
 
-      <div id="dojo-dashboard" className="scroll-mt-24">
-        <TrainingDashboard player={player} />
-      </div>
-
-      {/* Drill Selection & Active Chamber */}
-      <section id="dojo-drills" className="scroll-mt-24 rounded-xl border border-slate-800 bg-[#111827] p-5 space-y-5">
+      {/* Drill Selection & Active Chamber (Primary Interactive Cockpit Above the Fold) */}
+      <section id="dojo-drills" className="scroll-mt-24 rounded-xl border border-slate-800 bg-[#0D1320] p-5 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h2 className="font-display text-2xl tracking-wide text-white">
@@ -1103,6 +1152,17 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
               <span>{activeGravity.name}</span>
               <span aria-hidden="true"> · </span>
               <span>{activeGravity.gainBoost}x Gravity Yield</span>
+              <span aria-hidden="true"> · </span>
+              <span>
+                Body Used:{' '}
+                <strong
+                  className={`font-mono-tabular ${
+                    activeGravity.acclimationPct >= 100 ? 'text-emerald-300' : 'text-amber-300'
+                  }`}
+                >
+                  {activeGravity.acclimationPct}%
+                </strong>
+              </span>
               <span aria-hidden="true"> · </span>
               <span>Cost: {effectiveStaminaCost} Stamina</span>
               <span aria-hidden="true"> · </span>
@@ -1126,14 +1186,34 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={handleMeditate}
-              disabled={meditating || player.stamina >= player.maxStamina}
-              className="rounded-lg border border-slate-700 bg-slate-800/80 px-3.5 py-2 text-xs font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-45 transition-colors whitespace-nowrap shrink-0"
+              onClick={() => handleRest('SLEEP')}
+              disabled={restingMode !== null}
+              title="Rest by sleeping: restores 100% Stamina, +1 Endurance & +6% Zenkai Surge"
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                restingMode === 'SLEEP'
+                  ? 'border-sky-400 bg-sky-500/20 text-sky-200'
+                  : 'border-slate-700 bg-slate-800/80 text-slate-200 hover:border-sky-400/60 hover:bg-slate-800'
+              } disabled:opacity-45`}
             >
-              {meditating ? 'Recovering...' : 'Meditate (+Stamina)'}
+              <Moon className="h-3.5 w-3.5 text-sky-300" />
+              {restingMode === 'SLEEP' ? 'Sleeping...' : 'Sleep (Rest)'}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleRest('MEDITATE')}
+              disabled={restingMode !== null}
+              title="Rest by meditating: restores 100% Stamina, +2 Ki Control & +6 Form Mastery XP"
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                restingMode === 'MEDITATE'
+                  ? 'border-amber-400 bg-amber-500/20 text-amber-200'
+                  : 'border-slate-700 bg-slate-800/80 text-slate-200 hover:border-amber-400/60 hover:bg-slate-800'
+              } disabled:opacity-45`}
+            >
+              <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+              {restingMode === 'MEDITATE' ? 'Meditating...' : 'Meditate (Rest)'}
             </button>
             <button
               type="button"
@@ -1148,6 +1228,27 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
             </button>
           </div>
         </div>
+
+        {(trainingMode === 'MANUAL' ? manualStrain.deathRiskPct > 0 : autoStrain.deathRiskPct > 0) && (
+          <div
+            className={`flex items-start gap-2.5 rounded-lg border px-3.5 py-2.5 text-xs ${
+              (trainingMode === 'MANUAL' ? manualStrain.riskLevel : autoStrain.riskLevel) === 'CRITICAL'
+                ? 'border-rose-500/60 bg-rose-950/50 text-rose-200'
+                : 'border-amber-500/50 bg-amber-950/40 text-amber-200'
+            }`}
+          >
+            <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-rose-400" />
+            <div>
+              <span className="font-bold">
+                Gravity Strain Warning ({trainingMode === 'MANUAL' ? manualStrain.deathRiskPct : autoStrain.deathRiskPct}% Collapse Risk):
+              </span>{' '}
+              <span>{trainingMode === 'MANUAL' ? manualStrain.reason : autoStrain.reason}</span>{' '}
+              <span className="text-slate-300">
+                Training while unacclimated or exhausted can kill your warrior and send you to King Yemma!
+              </span>
+            </div>
+          </div>
+        )}
 
         {/* Manual vs Auto Training Mode Switcher */}
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-800 bg-slate-900/80 p-2">
@@ -1187,19 +1288,19 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
           <span className="text-[11px] text-slate-400 px-2">
             {trainingMode === 'AUTO'
               ? autoTrainingActive
-                ? 'Auto-Chamber Active · Auto-Meditates on low stamina'
+                ? `Auto-Chamber Active · Auto-Rest: ${autoRestMode === 'SLEEP' ? 'Sleep' : 'Meditate'}`
                 : 'Auto-Chamber Paused'
               : 'Interactive Drills · Higher focus rewards & Form Mastery XP'}
           </span>
         </div>
 
         {trainingMode === 'AUTO' ? (
-          <div className="rounded-lg border border-emerald-500/35 bg-[#0B101B] p-5 space-y-4">
+          <div className="rounded-lg border border-emerald-500/35 bg-[#070B14] p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="font-display text-lg text-white">Automatic Gravity Chamber Loop</h3>
                 <p className="text-xs text-slate-400">
-                  Trains every 4.0s using your selected {activeGravity.multiplier}x Gravity &amp; Gear, and automatically meditates when stamina dips.
+                  Trains every 4.0s using your selected {activeGravity.multiplier}x Gravity &amp; Gear, and automatically rests ({autoRestMode === 'SLEEP' ? 'Sleep' : 'Meditate'}) when stamina dips.
                 </p>
               </div>
               <button
@@ -1250,11 +1351,57 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
               </div>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/70 pt-3">
+              <span className="text-xs font-semibold text-slate-300">Auto-Rest Method (Low Stamina)</span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    onChangeAutoRestMode('MEDITATE');
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                    autoRestMode === 'MEDITATE'
+                      ? 'bg-amber-500 text-slate-950'
+                      : 'border border-slate-700 bg-slate-800/80 text-slate-300 hover:text-white'
+                  }`}
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  Meditate (+Ki &amp; Mastery)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    onChangeAutoRestMode('SLEEP');
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                    autoRestMode === 'SLEEP'
+                      ? 'bg-sky-500 text-slate-950'
+                      : 'border border-slate-700 bg-slate-800/80 text-slate-300 hover:text-white'
+                  }`}
+                >
+                  <Moon className="h-3.5 w-3.5" />
+                  Sleep (+Endurance &amp; Zenkai)
+                </button>
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-4 text-xs">
               <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-3">
                 <p className="text-slate-400">Yield Per Cycle (4.0s)</p>
                 <p className="font-mono-tabular text-sm font-bold text-amber-300 mt-0.5">
                   +{formatPowerNumber(autoCyclePreview.powerGain)} PL · {autoCyclePreview.staminaCost} Stamina
+                </p>
+              </div>
+              <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-3">
+                <p className="text-slate-400">Body Acclimation ({activeGravity.multiplier}x)</p>
+                <p
+                  className={`font-mono-tabular text-sm font-bold mt-0.5 ${
+                    activeGravity.acclimationPct >= 100 ? 'text-emerald-400' : 'text-amber-300'
+                  }`}
+                >
+                  {activeGravity.acclimationPct}%{autoStrain.deathRiskPct > 0 ? ` · ${autoStrain.deathRiskPct}% Risk` : ' · Safe'}
                 </p>
               </div>
               <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-3">
@@ -1410,7 +1557,7 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
         </div>
 
         {/* Drill Playable Canvas Area */}
-        <div className="rounded-lg border border-slate-800 bg-[#0B101B] p-5">
+        <div className="rounded-lg border border-slate-800 bg-[#070B14] p-5">
           {selectedDrill === 'STRIKE_TIMING' && (
             <div className="space-y-5">
               <div className="flex items-center justify-between text-xs text-slate-300">
@@ -1447,7 +1594,7 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
                     onClick={startStrikeDrill}
                     className="rounded-lg bg-amber-500 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-amber-400 disabled:opacity-45 transition-colors whitespace-nowrap shrink-0"
                   >
-                    {canAffordStamina ? 'Start Drill' : 'Low Stamina — Meditate'}
+                    {canAffordStamina ? 'Start Drill' : 'Low Stamina — Sleep or Meditate'}
                   </button>
                 ) : (
                   <button
@@ -1507,7 +1654,7 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
                     onClick={startKiDrill}
                     className="rounded-lg bg-amber-500 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-amber-400 disabled:opacity-45 transition-colors whitespace-nowrap shrink-0"
                   >
-                    {canAffordStamina ? 'Start Drill' : 'Low Stamina — Meditate'}
+                    {canAffordStamina ? 'Start Drill' : 'Low Stamina — Sleep or Meditate'}
                   </button>
                 ) : (
                   <button
@@ -1551,7 +1698,7 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
                       onClick={startReflexDrill}
                       className="rounded-lg bg-amber-500 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-amber-400 disabled:opacity-45 transition-colors whitespace-nowrap shrink-0"
                     >
-                      {canAffordStamina ? 'Start Drill' : 'Low Stamina — Meditate'}
+                      {canAffordStamina ? 'Start Drill' : 'Low Stamina — Sleep or Meditate'}
                     </button>
                   </div>
                 ) : (
@@ -1591,7 +1738,7 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
                       onClick={startKiMasteryDrill}
                       className="rounded-lg bg-amber-500 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-amber-400 disabled:opacity-45 transition-colors whitespace-nowrap shrink-0"
                     >
-                      {canAffordStamina ? 'Start Ki Mastery Drill' : 'Low Stamina — Meditate'}
+                      {canAffordStamina ? 'Start Ki Mastery Drill' : 'Low Stamina — Sleep or Meditate'}
                     </button>
                   </div>
                 ) : (
@@ -1723,7 +1870,7 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
                     className="rounded-lg bg-amber-500 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-amber-400 disabled:opacity-45 transition-colors whitespace-nowrap shrink-0"
                   >
                     {!canAffordStamina
-                      ? 'Low Stamina — Meditate'
+                      ? 'Low Stamina — Sleep or Meditate'
                       : weightTooHeavy
                       ? `Need ${Math.ceil(selectedWeightLbs / 1.5).toLocaleString()} lbs Capacity`
                       : `Start Lifting ${selectedWeightLbs.toLocaleString()} lbs`}
@@ -1769,7 +1916,7 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
                     onClick={startPushupDrill}
                     className="rounded-lg bg-amber-500 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-amber-400 disabled:opacity-45 transition-colors whitespace-nowrap shrink-0"
                   >
-                    {canAffordStamina ? 'Start Pushups Set (100 Reps)' : 'Low Stamina — Meditate'}
+                    {canAffordStamina ? 'Start Pushups Set (100 Reps)' : 'Low Stamina — Sleep or Meditate'}
                   </button>
                 ) : (
                   <button
@@ -1812,7 +1959,7 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
                     onClick={startSitupDrill}
                     className="rounded-lg bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-45 transition-colors whitespace-nowrap shrink-0"
                   >
-                    {canAffordStamina ? 'Start Situps Set (100 Reps)' : 'Low Stamina — Meditate'}
+                    {canAffordStamina ? 'Start Situps Set (100 Reps)' : 'Low Stamina — Sleep or Meditate'}
                   </button>
                 ) : (
                   <button
@@ -1848,7 +1995,7 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
                       onClick={startSpeedDrill}
                       className="rounded-lg bg-cyan-500 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-400 disabled:opacity-45 transition-colors whitespace-nowrap shrink-0"
                     >
-                      {canAffordStamina ? 'Start Speed Training' : 'Low Stamina — Meditate'}
+                      {canAffordStamina ? 'Start Speed Training' : 'Low Stamina — Sleep or Meditate'}
                     </button>
                   </div>
                 ) : (
@@ -1878,49 +2025,72 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
         )}
       </section>
 
-      {/* Dojo Activity Log (Last 5 Significant Training Events) */}
-      <DojoActivityLog entries={(player.trainingActivityLog ?? []).slice(0, MAX_TRAINING_ACTIVITY_LOG)} />
-
       {/* Gravity Rooms & Capsule Corp Gear */}
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-5 lg:grid-cols-2">
         {/* Gravity Selector */}
-        <section id="dojo-gravity" className="scroll-mt-24 rounded-xl border border-slate-800 bg-[#111827] p-5 space-y-4">
+        <section id="dojo-gravity" className="scroll-mt-24 rounded-xl border border-slate-800 bg-[#0D1320] p-5 space-y-4">
           <div>
-            <h3 className="font-display text-xl tracking-wide text-white">Gravity Training (1x – 500x)</h3>
+            <h3 className="font-display text-xl tracking-wide text-white">
+              Gravity Training (1x – {MAX_GRAVITY_MULTIPLIER}x)
+            </h3>
             <p className="text-xs text-slate-400">
-              Dial any gravity from 1x to your highest unlocked chamber (up to 500x).
+              Train step-by-step (5x → 6x → 7x ... up to {MAX_GRAVITY_MULTIPLIER}x). Reach 100% body acclimation at your current gravity before moving higher, and watch your stamina to avoid fatal collapse.
             </p>
           </div>
 
-          {/* 1x to 500x Precision Dial */}
-          <div className="rounded-lg border border-amber-500/30 bg-[#0B101B] p-3.5 space-y-2.5">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <div>
-                <span className="text-xs text-slate-400">Precision Gravity: </span>
+          {/* 1x to 100x Precision Dial */}
+          <div className="rounded-lg border border-amber-500/30 bg-[#070B14] p-3.5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-baseline gap-2">
+                <span className="text-xs text-slate-400">Active Gravity:</span>
                 <span className="font-mono-tabular text-lg font-bold text-amber-300">
                   {activeGravity.multiplier}x
                 </span>
-                <span className="text-[11px] text-slate-400 ml-1.5">
-                  (Ceiling: {activeGravity.maxUnlocked}x / 500x)
+                <span className="text-[11px] text-slate-400">
+                  (Unlocked: {activeGravity.maxUnlocked}x / {MAX_GRAVITY_MULTIPLIER}x)
                 </span>
               </div>
-              <span className="font-mono-tabular text-xs text-emerald-300">
-                {activeGravity.gainBoost}x Yield · {activeGravity.staminaCost} Stamina
-              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={activeGravity.multiplier <= 1}
+                  onClick={() => {
+                    soundEngine.playClick();
+                    onSetCustomGravity(activeGravity.multiplier - 1);
+                  }}
+                  className="rounded border border-slate-700 bg-slate-800 px-2 py-1 font-mono-tabular text-xs font-semibold text-slate-200 hover:bg-slate-700 disabled:opacity-40 whitespace-nowrap"
+                >
+                  -1x
+                </button>
+                <button
+                  type="button"
+                  disabled={activeGravity.multiplier >= activeGravity.maxUnlocked}
+                  onClick={() => {
+                    soundEngine.playClick();
+                    onSetCustomGravity(activeGravity.multiplier + 1);
+                  }}
+                  className="rounded border border-slate-700 bg-slate-800 px-2 py-1 font-mono-tabular text-xs font-semibold text-slate-200 hover:bg-slate-700 disabled:opacity-40 whitespace-nowrap"
+                >
+                  +1x
+                </button>
+                <span className="font-mono-tabular text-xs text-emerald-300 ml-1">
+                  {activeGravity.gainBoost}x Yield · {activeGravity.staminaCost} Stam
+                </span>
+              </div>
             </div>
 
             <input
               type="range"
               min={1}
-              max={500}
+              max={MAX_GRAVITY_MULTIPLIER}
               value={activeGravity.multiplier}
               onChange={(e) => onSetCustomGravity(Number(e.target.value))}
-              aria-label="Gravity multiplier from 1x to 500x"
+              aria-label="Gravity multiplier from 1x to 100x"
               className="w-full accent-amber-500 cursor-pointer"
             />
 
             <div className="flex flex-wrap gap-1.5">
-              {[1, 10, 50, 100, 200, 300, 400, 500].map((gVal) => {
+              {[1, 2, 5, 10, 25, 50, 75, 100].map((gVal) => {
                 const locked = gVal > activeGravity.maxUnlocked;
                 const active = activeGravity.multiplier === gVal;
                 return (
@@ -1932,7 +2102,7 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
                       soundEngine.playClick();
                       onSetCustomGravity(gVal);
                     }}
-                    className={`rounded-md border px-2 py-1 font-mono-tabular text-[11px] font-semibold transition-colors ${
+                    className={`rounded-md border px-2 py-1 font-mono-tabular text-[11px] font-semibold transition-colors whitespace-nowrap ${
                       active
                         ? 'border-amber-400 bg-amber-500 text-slate-950'
                         : locked
@@ -1947,74 +2117,165 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
             </div>
           </div>
 
-          <div className="space-y-2">
-            {GRAVITY_TIERS.map((tier) => {
-              const unlocked = player.unlockedGravityIds.includes(tier.id);
-              const active = unlocked && activeGravity.multiplier === tier.multiplier;
-              const meetsPL = player.basePowerLevel >= tier.requiredBasePL;
-              const canBuy = !unlocked && meetsPL && player.zeni >= tier.costZeni;
+          {/* Body Acclimation & Collapse Risk Status */}
+          <div className="rounded-lg border border-slate-800 bg-[#070B14] p-3.5 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-semibold text-slate-200">
+                Body Acclimation at {activeGravity.multiplier}x Gravity
+              </span>
+              <span
+                className={`font-mono-tabular font-bold ${
+                  activeGravity.acclimationPct >= 100 ? 'text-emerald-400' : 'text-amber-300'
+                }`}
+              >
+                {activeGravity.acclimationPct}%
+              </span>
+            </div>
+            <div className="h-2 w-full overflow-hidden rounded-full bg-slate-900">
+              <div
+                className={`h-full transition-all duration-300 ${
+                  activeGravity.acclimationPct >= 100 ? 'bg-emerald-500' : 'bg-amber-500'
+                }`}
+                style={{ width: `${activeGravity.acclimationPct}%` }}
+              />
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
+              <span className="text-slate-400">{manualStrain.reason}</span>
+              <span
+                className={`rounded px-2 py-0.5 font-mono-tabular text-[11px] font-bold whitespace-nowrap ${
+                  manualStrain.deathRiskPct <= 0
+                    ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                    : manualStrain.riskLevel === 'CRITICAL'
+                    ? 'bg-rose-500/20 text-rose-200 border border-rose-500/50'
+                    : 'bg-amber-500/20 text-amber-200 border border-amber-500/40'
+                }`}
+              >
+                {manualStrain.deathRiskPct <= 0
+                  ? '0% Collapse Risk'
+                  : `${manualStrain.riskLevel}: ${manualStrain.deathRiskPct}% Fatal Risk`}
+              </span>
+            </div>
+          </div>
 
-              return (
-                <div
-                  key={tier.id}
-                  className={`flex items-center justify-between gap-3 rounded-lg border p-3 ${
-                    active
-                      ? 'border-amber-500/70 bg-amber-500/10'
-                      : 'border-slate-800 bg-[#0B101B]'
-                  }`}
+          {/* Next Sequential Gravity Step Card */}
+          {nextGravityTier ? (
+            <div className="rounded-lg border border-sky-500/35 bg-sky-950/20 p-3.5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-sm font-semibold text-white">
+                    Next Step: {nextGravityTier.multiplier}x Gravity
+                  </p>
+                  <p className="text-xs text-slate-400">
+                    {nextGravityTier.gainBoost}x Yield · {nextGravityTier.staminaCost} Stamina · Sequential Progression Only
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={
+                    maxGravityAcclimationPct < 100 ||
+                    player.basePowerLevel < nextGravityTier.requiredBasePL ||
+                    player.zeni < nextGravityTier.costZeni
+                  }
+                  onClick={() => {
+                    soundEngine.playTransform();
+                    onBuyGravity(nextGravityTier.id);
+                  }}
+                  className="rounded-lg bg-amber-500 px-3.5 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400 disabled:bg-slate-800 disabled:text-slate-500 disabled:border disabled:border-slate-700 transition-colors whitespace-nowrap shrink-0"
                 >
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-slate-100 truncate">{tier.name}</p>
-                    <p className="text-xs text-slate-400">
-                      <span>{tier.gainBoost}x Yield</span>
-                      <span aria-hidden="true"> · </span>
-                      <span>{tier.staminaCost} Stamina</span>
-                      {!unlocked && (
-                        <>
-                          <span aria-hidden="true"> · </span>
-                          <span>Req {formatPowerNumber(tier.requiredBasePL)} Base PL</span>
-                        </>
-                      )}
-                    </p>
-                  </div>
+                  Advance to {nextGravityTier.multiplier}x ({nextGravityTier.costZeni.toLocaleString()} Z)
+                </button>
+              </div>
 
-                  {unlocked ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        soundEngine.playClick();
-                        onSelectGravity(tier.id);
-                      }}
-                      disabled={active}
-                      className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+              <div className="grid gap-2 sm:grid-cols-3 text-xs">
+                <div className="rounded border border-slate-800 bg-[#070B14] px-2.5 py-1.5">
+                  <p className="text-slate-400">Body Used ({activeGravity.maxUnlocked}x)</p>
+                  <p
+                    className={`font-mono-tabular font-semibold ${
+                      maxGravityAcclimationPct >= 100 ? 'text-emerald-400' : 'text-amber-300'
+                    }`}
+                  >
+                    {maxGravityAcclimationPct}% / 100%
+                  </p>
+                </div>
+                <div className="rounded border border-slate-800 bg-[#070B14] px-2.5 py-1.5">
+                  <p className="text-slate-400">Base PL Req</p>
+                  <p
+                    className={`font-mono-tabular font-semibold ${
+                      player.basePowerLevel >= nextGravityTier.requiredBasePL
+                        ? 'text-emerald-400'
+                        : 'text-rose-300'
+                    }`}
+                  >
+                    {formatPowerNumber(nextGravityTier.requiredBasePL)}
+                  </p>
+                </div>
+                <div className="rounded border border-slate-800 bg-[#070B14] px-2.5 py-1.5">
+                  <p className="text-slate-400">Calibration Cost</p>
+                  <p
+                    className={`font-mono-tabular font-semibold ${
+                      player.zeni >= nextGravityTier.costZeni ? 'text-emerald-400' : 'text-rose-300'
+                    }`}
+                  >
+                    {nextGravityTier.costZeni.toLocaleString()} Zeni
+                  </p>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-3.5 text-xs text-emerald-200 font-medium">
+              Maximum {MAX_GRAVITY_MULTIPLIER}x Gravity Chamber unlocked! Complete sessions at {MAX_GRAVITY_MULTIPLIER}x until your body reaches 100% acclimation.
+            </div>
+          )}
+
+          {/* Unlocked Chambers Selector */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-semibold text-slate-300">
+                Unlocked Gravity Sets (1x – {activeGravity.maxUnlocked}x)
+              </span>
+              <span className="text-slate-400">Click any set to calibrate</span>
+            </div>
+            <div className="grid grid-cols-4 sm:grid-cols-5 gap-1.5 max-h-48 overflow-y-auto pr-1">
+              {GRAVITY_TIERS.slice(0, activeGravity.maxUnlocked).map((tier) => {
+                const active = activeGravity.multiplier === tier.multiplier;
+                const acclPct = getGravityAcclimationPct(player, tier.multiplier);
+                return (
+                  <button
+                    key={tier.id}
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      onSelectGravity(tier.id);
+                    }}
+                    className={`rounded-md border px-2 py-1.5 text-left transition-colors ${
+                      active
+                        ? 'border-amber-400 bg-amber-500 text-slate-950'
+                        : 'border-slate-800 bg-[#070B14] text-slate-200 hover:border-slate-600'
+                    }`}
+                  >
+                    <div className="font-mono-tabular text-xs font-bold leading-tight">
+                      {tier.multiplier}x
+                    </div>
+                    <div
+                      className={`font-mono-tabular text-[10px] leading-tight ${
                         active
-                          ? 'bg-amber-500 text-slate-950'
-                          : 'border border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
+                          ? 'text-slate-900 font-semibold'
+                          : acclPct >= 100
+                          ? 'text-emerald-400'
+                          : 'text-amber-300'
                       }`}
                     >
-                      {active ? 'Active' : 'Select'}
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={!canBuy}
-                      onClick={() => {
-                        soundEngine.playTransform();
-                        onBuyGravity(tier.id);
-                      }}
-                      className="rounded-lg bg-slate-800 border border-slate-700 px-3.5 py-2 text-xs font-semibold text-amber-300 hover:bg-slate-700 disabled:opacity-45 transition-colors whitespace-nowrap shrink-0"
-                    >
-                      Unlock ({tier.costZeni.toLocaleString()} Z)
-                    </button>
-                  )}
-                </div>
-              );
-            })}
+                      {acclPct}%
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </section>
 
         {/* Training Gear & Clothes */}
-        <section id="dojo-gear" className="scroll-mt-24 rounded-xl border border-slate-800 bg-[#111827] p-5 space-y-3">
+        <section id="dojo-gear" className="scroll-mt-24 rounded-xl border border-slate-800 bg-[#0D1320] p-5 space-y-3">
           <div className="flex items-start justify-between gap-3">
             <div>
               <h3 className="font-display text-xl tracking-wide text-white">Capsule Corp Gear &amp; Clothes</h3>
@@ -2044,7 +2305,7 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
               return (
                 <div
                   key={gear.id}
-                  className="flex items-center justify-between gap-3 rounded-lg border border-slate-800 bg-[#0B101B] p-3"
+                  className="flex items-center justify-between gap-3 rounded-lg border border-slate-800 bg-[#070B14] p-3"
                 >
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-slate-100 truncate">{gear.name}</p>
@@ -2074,8 +2335,34 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
             })}
           </div>
         </section>
-
       </div>
+
+      <DojoMentorFusionLab
+        player={player}
+        nowMs={nowMs}
+        onUnlockOrSelectMentor={onUnlockOrSelectMentor}
+        onSparWithMentor={onSparWithMentor}
+        onActivateFusion={onActivateFusion}
+        onBuyCapsuleTech={onBuyCapsuleTech}
+      />
+
+      <DojoNewFeatures
+        player={player}
+        nowMs={nowMs}
+        chamberYieldPreview={chamberYieldPreview}
+        onLearnTechnique={onLearnTechnique}
+        onUpgradeTechnique={onUpgradeTechnique}
+        onToggleEquipTechnique={onToggleEquipTechnique}
+        onEnterTimeChamber={onEnterTimeChamber}
+        onClaimMilestone={onClaimMilestone}
+      />
+
+      {/* Power Growth Trends & Activity Log */}
+      <div id="dojo-dashboard" className="scroll-mt-24">
+        <TrainingDashboard player={player} />
+      </div>
+
+      <DojoActivityLog entries={(player.trainingActivityLog ?? []).slice(0, MAX_TRAINING_ACTIVITY_LOG)} />
     </div>
   );
 };
@@ -2159,6 +2446,36 @@ const ACTIVITY_CATEGORY_META: Record<
     iconBgClass: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400',
     Icon: Sparkles,
   },
+  TECHNIQUE: {
+    label: 'Ki Technique',
+    accentClass: 'text-sky-300',
+    iconBgClass: 'border-sky-500/30 bg-sky-500/10 text-sky-400',
+    Icon: Zap,
+  },
+  CHAMBER: {
+    label: 'Time Chamber',
+    accentClass: 'text-cyan-300',
+    iconBgClass: 'border-cyan-500/30 bg-cyan-500/10 text-cyan-400',
+    Icon: Sparkles,
+  },
+  MENTOR: {
+    label: 'Mentor Spar',
+    accentClass: 'text-amber-300',
+    iconBgClass: 'border-amber-500/30 bg-amber-500/10 text-amber-400',
+    Icon: Award,
+  },
+  FUSION: {
+    label: 'Fusion Surge',
+    accentClass: 'text-fuchsia-300',
+    iconBgClass: 'border-fuchsia-500/30 bg-fuchsia-500/10 text-fuchsia-400',
+    Icon: Zap,
+  },
+  SPACE: {
+    label: 'Starship Flight',
+    accentClass: 'text-sky-300',
+    iconBgClass: 'border-sky-500/30 bg-sky-500/10 text-sky-400',
+    Icon: Compass,
+  },
 };
 
 const DojoActivityLog: React.FC<{ entries: TrainingActivityEntry[] }> = ({ entries }) => {
@@ -2166,7 +2483,7 @@ const DojoActivityLog: React.FC<{ entries: TrainingActivityEntry[] }> = ({ entri
     <section
       id="dojo-activity"
       aria-label="Training Dojo Activity Log"
-      className="scroll-mt-24 rounded-xl border border-slate-800 bg-[#111827] p-5 space-y-3"
+      className="scroll-mt-24 rounded-xl border border-slate-800 bg-[#0D1320] p-5 space-y-3"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
@@ -2184,7 +2501,7 @@ const DojoActivityLog: React.FC<{ entries: TrainingActivityEntry[] }> = ({ entri
       </div>
 
       {entries.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-slate-800 bg-[#0B101B] px-4 py-5 text-center">
+        <div className="rounded-lg border border-dashed border-slate-800 bg-[#070B14] px-4 py-5 text-center">
           <p className="text-xs text-slate-400">
             No significant training events logged yet. Complete drills, set lifting or speed records, master higher Gravity chambers, unlock transformations, or equip Capsule Corp gear to record milestones.
           </p>
@@ -2197,7 +2514,7 @@ const DojoActivityLog: React.FC<{ entries: TrainingActivityEntry[] }> = ({ entri
             return (
               <li
                 key={entry.id}
-                className="flex items-center justify-between gap-3 rounded-lg border border-slate-800 bg-[#0B101B] px-3.5 py-2.5"
+                className="flex items-center justify-between gap-3 rounded-lg border border-slate-800 bg-[#070B14] px-3.5 py-2.5"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div

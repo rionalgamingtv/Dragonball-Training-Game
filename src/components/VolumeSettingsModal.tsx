@@ -58,7 +58,7 @@ export const VolumeSettingsModal: React.FC<VolumeSettingsModalProps> = ({
         aria-modal="true"
         aria-labelledby="volume-settings-title"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-xl border border-slate-700 bg-[#111827] shadow-2xl"
+        className="w-full max-w-md rounded-xl border border-slate-700 bg-[#0D1320] shadow-2xl"
       >
         {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
@@ -84,7 +84,7 @@ export const VolumeSettingsModal: React.FC<VolumeSettingsModalProps> = ({
         {/* Body */}
         <div className="space-y-5 p-5">
           {/* Master Audio Switch */}
-          <div className="flex items-center justify-between gap-3 rounded-lg border border-slate-800 bg-[#0B101B] p-3.5">
+          <div className="flex items-center justify-between gap-3 rounded-lg border border-slate-800 bg-[#070B14] p-3.5">
             <div>
               <p className="text-sm font-semibold text-white">Master Audio</p>
               <p className="text-xs text-slate-400">
@@ -106,7 +106,7 @@ export const VolumeSettingsModal: React.FC<VolumeSettingsModalProps> = ({
           </div>
 
           {/* Ambient Sounds */}
-          <div className="space-y-2 rounded-lg border border-slate-800 bg-[#0B101B] p-3.5">
+          <div className="space-y-2 rounded-lg border border-slate-800 bg-[#070B14] p-3.5">
             <div className="flex items-center justify-between gap-2">
               <label
                 htmlFor="vol-ambient"
@@ -135,7 +135,7 @@ export const VolumeSettingsModal: React.FC<VolumeSettingsModalProps> = ({
           </div>
 
           {/* Training Effects */}
-          <div className="space-y-2 rounded-lg border border-slate-800 bg-[#0B101B] p-3.5">
+          <div className="space-y-2 rounded-lg border border-slate-800 bg-[#070B14] p-3.5">
             <div className="flex items-center justify-between gap-2">
               <label
                 htmlFor="vol-training"
@@ -174,7 +174,7 @@ export const VolumeSettingsModal: React.FC<VolumeSettingsModalProps> = ({
           </div>
 
           {/* Transformation Sounds */}
-          <div className="space-y-2 rounded-lg border border-slate-800 bg-[#0B101B] p-3.5">
+          <div className="space-y-2 rounded-lg border border-slate-800 bg-[#070B14] p-3.5">
             <div className="flex items-center justify-between gap-2">
               <label
                 htmlFor="vol-transform"

@@ -1,4 +1,11 @@
-import { OtherworldKaiMasterId, OtherworldTrainingState, PlayerProgress } from '../types/game';
+import {
+  AfterlifeAutoFocus,
+  OtherworldKaiMasterId,
+  OtherworldTrainingState,
+  PlayerProgress,
+} from '../types/game';
+import { getAfterlifeNodeById } from './afterlifeMapData';
+import { computeTrainingMomentumMultiplier } from './gameData';
 
 export interface KaiRankTier {
   rank: number;
@@ -233,31 +240,63 @@ export function computeAfterlifeTickRates(player: PlayerProgress) {
   const rankInfo = getKaiRankForXp(master.id, masterXp);
   const rankBoost = 1 + (rankInfo.rank - 1) * 0.22;
 
-  const earlyDamping =
-    player.basePowerLevel < 15000
-      ? 0.45 + (player.basePowerLevel / 15000) * 0.55
-      : 1;
+  const focus: AfterlifeAutoFocus = player.afterlifeTraining?.focus ?? 'BALANCED';
+  const defaultNodeId =
+    player.afterlifeLocation === 'GRAND_KAI_PALACE'
+      ? 'grand_kai_palace'
+      : player.afterlifeLocation === 'TRAINING_GROUNDS'
+      ? 'otherworld_training_grounds'
+      : player.afterlifeLocation === 'SNAKE_WAY'
+      ? 'snake_way'
+      : 'north_kai_planet';
+  const targetNodeId = player.afterlifeTraining?.targetNodeId || defaultNodeId;
+  const targetNode = getAfterlifeNodeById(targetNodeId);
+  const realmBoost = 1 + Math.max(0, targetNode.powerMultiplier - 1) * 0.45;
+
+  const momentumScale = computeTrainingMomentumMultiplier(player.basePowerLevel);
 
   const powerGain = Math.max(
-    10,
-    Math.round(
-      (28 + Math.pow(Math.max(1500, player.basePowerLevel), 0.43) * 0.65) *
-        master.powerScale *
-        rankBoost *
-        earlyDamping
-    )
+    12,
+    Math.round(52 * momentumScale * master.powerScale * rankBoost * realmBoost)
   );
+
+  const strMult = focus === 'STRENGTH' ? 1.85 : 1;
+  const kiMult = focus === 'KI' ? 1.85 : 1;
+  const spdMult = focus === 'SPEED' ? 1.85 : 1;
+  const endMult = focus === 'ENDURANCE' ? 1.85 : 1;
+  const mastMult = focus === 'MASTERY' ? 2 : 1;
 
   return {
     masterId: master.id,
     masterName: master.name,
+    focus,
+    targetNodeId,
+    realmName: targetNode.shortName,
     powerGain,
-    strengthGain: Math.max(1, Math.round(2 * master.strengthWeight * rankBoost)),
-    kiGain: Math.max(1, Math.round(2 * master.kiWeight * rankBoost)),
-    speedGain: Math.max(1, Math.round(2 * master.speedWeight * rankBoost)),
-    enduranceGain: Math.max(1, Math.round(2 * master.enduranceWeight * rankBoost)),
+    strengthGain: Math.max(1, Math.round(2 * master.strengthWeight * rankBoost * strMult)),
+    kiGain: Math.max(1, Math.round(2 * master.kiWeight * rankBoost * kiMult)),
+    speedGain: Math.max(1, Math.round(2 * master.speedWeight * rankBoost * spdMult)),
+    enduranceGain: Math.max(1, Math.round(2 * master.enduranceWeight * rankBoost * endMult)),
     zenkaiGain: player.raceId === 'saiyan' ? 8 : 0,
-    masteryGain: master.masteryBonus,
-    spiritXpGain: 12,
+    masteryGain: Math.round(master.masteryBonus * mastMult),
+    spiritXpGain: 14,
   };
 }
+
+export function computeHfilTickRates(player: PlayerProgress) {
+  const focus: AfterlifeAutoFocus = player.afterlifeTraining?.focus ?? 'BALANCED';
+  const momentumScale = computeTrainingMomentumMultiplier(player.basePowerLevel);
+  const powerGain = Math.max(10, Math.round(42 * momentumScale));
+
+  return {
+    focus,
+    powerGain,
+    strengthGain: focus === 'STRENGTH' ? 5 : 3,
+    kiGain: focus === 'KI' ? 4 : 1,
+    speedGain: focus === 'SPEED' ? 4 : 1,
+    enduranceGain: focus === 'ENDURANCE' ? 5 : 3,
+    zenkaiGain: player.raceId === 'saiyan' ? 10 : 0,
+    masteryGain: focus === 'MASTERY' ? 10 : 5,
+  };
+}
+

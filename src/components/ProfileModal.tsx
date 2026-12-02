@@ -5,6 +5,7 @@ import {
   WARRIOR_RACES,
   formatPowerNumber,
   getAvailableFormsForPlayer,
+  getDefaultAlignmentForRace,
   getEffectivePowerLevel,
   getEffectiveStats,
   getFormById,
@@ -14,13 +15,25 @@ import {
   getSaiyanClassMeta,
   isSaiyanBloodlineRace,
 } from '../data/gameData';
-import { PlayerProgress, WarriorRaceId } from '../types/game';
+import {
+  formatHeightDisplay,
+  formatWeightDisplay,
+  getBodyTypeMeta,
+  OUTFIT_STYLE_OPTIONS,
+  WRISTBAND_STYLE_OPTIONS,
+  BOOT_STYLE_OPTIONS,
+  SAIYAN_ARMOR_STYLE_OPTIONS,
+  SCOUTER_STYLE_OPTIONS,
+} from '../data/characterCreationData';
+import { PlayerProgress, WarriorAlignment, WarriorRaceId } from '../types/game';
 import { soundEngine } from '../utils/sound';
 
 interface ProfileModalProps {
   isOpen: boolean;
   player: PlayerProgress;
   onUpdateIdentity: (warriorName: string, raceId: WarriorRaceId, ageYears?: number) => void;
+  onUpdateAlignment: (alignment: WarriorAlignment) => void;
+  onOpenCharacterCreator?: () => void;
   onClose: () => void;
 }
 
@@ -28,6 +41,8 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   isOpen,
   player,
   onUpdateIdentity,
+  onUpdateAlignment,
+  onOpenCharacterCreator,
   onClose,
 }) => {
   const currentAge = getPlayerAge(player);
@@ -106,10 +121,10 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
         aria-modal="true"
         aria-labelledby="profile-modal-title"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-xl border border-slate-700 bg-[#111827] shadow-2xl"
+        className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-xl border border-slate-700 bg-[#0D1320] shadow-2xl"
       >
         {/* Header */}
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-800 bg-[#111827] px-5 py-4">
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-800 bg-[#0D1320] px-5 py-4">
           <div className="flex items-center gap-2.5">
             <User className="h-5 w-5 text-amber-400" />
             <h2 id="profile-modal-title" className="font-display text-xl tracking-wide text-white">
@@ -131,7 +146,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
 
         <div className="space-y-5 p-5">
           {/* Warrior Overview */}
-          <section className="rounded-lg border border-slate-800 bg-[#0B101B] p-4 space-y-4">
+          <section className="rounded-lg border border-slate-800 bg-[#070B14] p-4 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -155,6 +170,12 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                       <span className="text-xs font-semibold text-lime-300">Legendary Bloodline</span>
                     </>
                   )}
+                  {player.isOmniKing && (
+                    <>
+                      <span aria-hidden="true" className="text-slate-600">·</span>
+                      <span className="text-xs font-semibold text-amber-300">New Omni-King</span>
+                    </>
+                  )}
                   {player.isGrandPriest && (
                     <>
                       <span aria-hidden="true" className="text-slate-600">·</span>
@@ -176,7 +197,21 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                   {player.isDead && (
                     <>
                       <span aria-hidden="true" className="text-slate-600">·</span>
-                      <span className="text-xs font-semibold text-sky-300">Otherworld Spirit</span>
+                      <span
+                        className={`text-xs font-semibold ${
+                          player.yemmaVerdict === 'HFIL'
+                            ? 'text-rose-300'
+                            : player.yemmaVerdict === 'PENDING'
+                            ? 'text-amber-300'
+                            : 'text-sky-300'
+                        }`}
+                      >
+                        {player.yemmaVerdict === 'PENDING'
+                          ? 'Awaiting King Yemma'
+                          : player.yemmaVerdict === 'HFIL'
+                          ? 'Condemned to HFIL'
+                          : 'Otherworld Spirit'}
+                      </span>
                     </>
                   )}
                 </div>
@@ -187,10 +222,10 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                     {player.hasGodhood || player.hasImmortality
                       ? ' (Ageless)'
                       : ageVitality.isTransformLockedByAge
-                      ? ` (-${ageVitality.statLossPct}% Stats · Forms Sealed)`
+                      ? ` (-${ageVitality.statLossPct}% Stats · Forms Sealed · +1 yr/10m)`
                       : ageVitality.isStatDeclining
-                      ? ` (-${ageVitality.statLossPct}% Stats)`
-                      : ''}
+                      ? ` (-${ageVitality.statLossPct}% Stats · +1 yr/10m)`
+                      : ' (+1 yr / 10m)'}
                   </strong>
                   <span aria-hidden="true"> · </span>
                   Active Form:{' '}
@@ -253,10 +288,81 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 </span>
               </div>
             </div>
+            {/* Physical Traits & Appearance Summary */}
+            <div className="space-y-2 border-t border-slate-800/80 pt-3 text-xs text-slate-300">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span>
+                    {player.gender === 'FEMALE' ? 'Female' : 'Male'}
+                  </span>
+                  <span aria-hidden="true" className="text-slate-600">·</span>
+                  <span>{getBodyTypeMeta(player.bodyType).label}</span>
+                  <span aria-hidden="true" className="text-slate-600">·</span>
+                  <span className="font-mono-tabular">
+                    {formatHeightDisplay(player.heightCm)} / {formatWeightDisplay(player.weightLbs)}
+                  </span>
+                  <span aria-hidden="true" className="text-slate-600">·</span>
+                  <span className="inline-flex items-center gap-1">
+                    Hair
+                    <span
+                      className="inline-block h-3 w-3 rounded-full border border-slate-500"
+                      style={{ backgroundColor: player.hairColor ?? '#171923' }}
+                    />
+                  </span>
+                  <span aria-hidden="true" className="text-slate-600">·</span>
+                  <span className="inline-flex items-center gap-1">
+                    Eyes
+                    <span
+                      className="inline-block h-3 w-3 rounded-full border border-slate-500"
+                      style={{ backgroundColor: player.eyeColor ?? '#111827' }}
+                    />
+                  </span>
+                </div>
+                {onOpenCharacterCreator && (
+                  <button
+                    type="button"
+                    onClick={onOpenCharacterCreator}
+                    className="rounded-md border border-amber-400/50 bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-200 hover:bg-amber-500/25 transition-colors whitespace-nowrap"
+                  >
+                    Open Character Creator
+                  </button>
+                )}
+              </div>
+
+              {/* Equipped Attire & Gear strip */}
+              <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-400 bg-slate-900/80 rounded-md p-2 border border-slate-800">
+                <span className="font-semibold text-slate-200">Attire:</span>
+                <span>{OUTFIT_STYLE_OPTIONS.find((o) => o.id === player.outfitStyle)?.label || 'Turtle Gi'}</span>
+                {player.wristbandStyle && player.wristbandStyle !== 'none' && (
+                  <>
+                    <span aria-hidden="true" className="text-slate-600">·</span>
+                    <span>{WRISTBAND_STYLE_OPTIONS.find((w) => w.id === player.wristbandStyle)?.label}</span>
+                  </>
+                )}
+                {player.bootStyle && player.bootStyle !== 'none' && (
+                  <>
+                    <span aria-hidden="true" className="text-slate-600">·</span>
+                    <span>{BOOT_STYLE_OPTIONS.find((b) => b.id === player.bootStyle)?.label}</span>
+                  </>
+                )}
+                {player.saiyanArmorStyle && player.saiyanArmorStyle !== 'none' && (
+                  <>
+                    <span aria-hidden="true" className="text-slate-600">·</span>
+                    <span className="text-amber-300 font-medium">{SAIYAN_ARMOR_STYLE_OPTIONS.find((a) => a.id === player.saiyanArmorStyle)?.label}</span>
+                  </>
+                )}
+                {player.scouterStyle && player.scouterStyle !== 'none' && (
+                  <>
+                    <span aria-hidden="true" className="text-slate-600">·</span>
+                    <span className="text-sky-300 font-medium">{SCOUTER_STYLE_OPTIONS.find((s) => s.id === player.scouterStyle)?.label}</span>
+                  </>
+                )}
+              </div>
+            </div>
           </section>
 
           {/* Warrior Name, Age & Race Customization */}
-          <section className="rounded-lg border border-slate-800 bg-[#0B101B] p-4 space-y-3">
+          <section className="rounded-lg border border-slate-800 bg-[#070B14] p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="font-display text-lg tracking-wide text-white">
                 Warrior Name, Age &amp; Race
@@ -356,11 +462,50 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                   </p>
                 )}
               </div>
+
+              <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-3 space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-slate-300">
+                    Soul Alignment (King Yemma Judgment)
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    {(['GOOD', 'EVIL'] as WarriorAlignment[]).map((al) => {
+                      const currentAl =
+                        player.alignment ?? getDefaultAlignmentForRace(player.raceId);
+                      const active = currentAl === al;
+                      return (
+                        <button
+                          key={al}
+                          type="button"
+                          disabled={player.isDead}
+                          onClick={() => onUpdateAlignment(al)}
+                          className={`rounded-md px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                            active
+                              ? al === 'GOOD'
+                                ? 'bg-emerald-500 text-slate-950'
+                                : 'bg-rose-500 text-white'
+                              : 'border border-slate-700 bg-slate-950 text-slate-300 hover:border-slate-500'
+                          } disabled:opacity-50 disabled:cursor-not-allowed`}
+                        >
+                          {al === 'GOOD' ? 'Good (Hero)' : 'Evil (Villain)'}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <p className="text-[11px] text-slate-400">
+                  {player.isDead
+                    ? 'Locked while dead — King Yemma judges your living soul.'
+                    : (player.alignment ?? getDefaultAlignmentForRace(player.raceId)) === 'EVIL'
+                    ? 'Evil souls go straight to HFIL on death and require Dragon Balls to return.'
+                    : 'Good souls are allowed into Otherworld on death (Snake Way & Grand Kai Palace).'}
+                </p>
+              </div>
             </form>
           </section>
 
           {/* Training & Forms Summary */}
-          <section className="rounded-lg border border-slate-800 bg-[#0B101B] p-4 space-y-3">
+          <section className="rounded-lg border border-slate-800 bg-[#070B14] p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Dumbbell className="h-4 w-4 text-amber-400" />

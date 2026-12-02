@@ -135,19 +135,39 @@ export function getPlayerReadinessItems(
   }
 
   if (player.isDead) {
-    const ow = sanitizeOtherworldTraining(player.otherworldTraining);
-    const kai = getOtherworldKaiMaster(ow.activeMasterId);
-    const remainingSec = player.afterlifeEndsAt
-      ? Math.max(0, Math.ceil((player.afterlifeEndsAt - nowMs) / 1000))
-      : 0;
-    items.push({
-      id: 'afterlife-spirit',
-      tone: 'action',
-      label: 'Otherworld Spirit',
-      detail: `Training with ${kai.name}${remainingSec > 0 ? ` · Revives in ${formatDurationClock(remainingSec)}` : ''}`,
-      actionLabel: 'Afterlife Map',
-      targetTab: 'OTHERWORLD',
-    });
+    if (player.yemmaVerdict === 'PENDING') {
+      items.push({
+        id: 'yemma-judgment',
+        tone: 'warn',
+        label: "King Yemma's Judgment Awaits",
+        detail: 'Stand before King Yemma at the Check-In Station to receive your Afterlife verdict.',
+        actionLabel: 'Face Judgment',
+        targetTab: 'OTHERWORLD',
+      });
+    } else if (player.yemmaVerdict === 'HFIL') {
+      items.push({
+        id: 'hfil-condemned',
+        tone: 'warn',
+        label: 'Condemned to HFIL',
+        detail: 'Evil souls cannot return to the living world without the Dragon Balls!',
+        actionLabel: 'Dragon Balls',
+        targetTab: 'DRAGON_BALLS',
+      });
+    } else {
+      const ow = sanitizeOtherworldTraining(player.otherworldTraining);
+      const kai = getOtherworldKaiMaster(ow.activeMasterId);
+      const remainingSec = player.afterlifeEndsAt
+        ? Math.max(0, Math.ceil((player.afterlifeEndsAt - nowMs) / 1000))
+        : 0;
+      items.push({
+        id: 'afterlife-spirit',
+        tone: 'action',
+        label: 'Otherworld Spirit',
+        detail: `Training with ${kai.name}${remainingSec > 0 ? ` · Revives in ${formatDurationClock(remainingSec)}` : ''}`,
+        actionLabel: 'Afterlife Map',
+        targetTab: 'OTHERWORLD',
+      });
+    }
   }
 
   const earthReady =

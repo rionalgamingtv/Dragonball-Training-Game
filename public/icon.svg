@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="45%" r="60%">
+      <stop offset="0%" stop-color="#1E293B" />
+      <stop offset="55%" stop-color="#0D1320" />
+      <stop offset="100%" stop-color="#070B14" />
+    </radialGradient>
+    <radialGradient id="orb" cx="38%" cy="32%" r="65%">
+      <stop offset="0%" stop-color="#FEF08A" />
+      <stop offset="35%" stop-color="#F59E0B" />
+      <stop offset="78%" stop-color="#EA580C" />
+      <stop offset="100%" stop-color="#9A3412" />
+    </radialGradient>
+    <linearGradient id="aura" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FDE047" />
+      <stop offset="100%" stop-color="#F59E0B" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="96" fill="url(#bg)" />
+  <circle cx="256" cy="256" r="196" fill="none" stroke="url(#aura)" stroke-width="10" stroke-opacity="0.7" />
+  <circle cx="256" cy="256" r="168" fill="none" stroke="#38BDF8" stroke-width="4" stroke-opacity="0.4" stroke-dasharray="18 14" />
+  <circle cx="256" cy="256" r="134" fill="url(#orb)" stroke="#FDE047" stroke-width="6" />
+  <ellipse cx="212" cy="196" rx="34" ry="18" transform="rotate(-28 212 196)" fill="#FFFFFF" fill-opacity="0.45" />
+  <!-- 4-Star Dragon Ball Arrangement -->
+  <g fill="#B91C1C">
+    <polygon points="212,196 218,214 237,214 222,225 228,243 212,232 196,243 202,225 187,214 206,214" />
+    <polygon points="300,196 306,214 325,214 310,225 316,243 300,232 284,243 290,225 275,214 294,214" />
+    <polygon points="212,276 218,294 237,294 222,305 228,323 212,312 196,323 202,305 187,294 206,294" />
+    <polygon points="300,276 306,294 325,294 310,305 316,323 300,312 284,323 290,305 275,294 294,294" />
+  </g>
+</svg>
