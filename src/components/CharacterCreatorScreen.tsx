@@ -168,9 +168,9 @@ export const CharacterCreatorScreen: React.FC<CharacterCreatorScreenProps> = ({
   };
 
   return (
-    <main id="main-workspace" className="flex-1 mx-auto w-full max-w-6xl px-4 sm:px-6 py-8 space-y-6">
+    <main id="main-workspace" className="flex-1 mx-auto w-full max-w-6xl px-3 sm:px-6 py-4 sm:py-8 space-y-4 sm:space-y-6">
       {/* Screen Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 sm:gap-4 border-b border-slate-800 pb-4 sm:pb-5">
         <div className="space-y-1">
           <button
             type="button"
@@ -183,10 +183,10 @@ export const CharacterCreatorScreen: React.FC<CharacterCreatorScreenProps> = ({
             <ArrowLeft className="h-3.5 w-3.5" />
             Back to Menu
           </button>
-          <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-white [text-wrap:balance]">
+          <h1 className="font-display text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-white [text-wrap:balance]">
             Character Creation &amp; Gear
           </h1>
-          <p className="text-sm text-slate-400">
+          <p className="text-xs sm:text-sm text-slate-400">
             Customize name, physique, attire, wristbands, boots, Saiyan battle armor, and tech scouters before entering battle.
           </p>
         </div>
@@ -921,7 +921,7 @@ export const CharacterCreatorScreen: React.FC<CharacterCreatorScreenProps> = ({
         </div>
 
         {/* Right 5 Columns: Live Preview & Finalize Actions */}
-        <aside className="lg:col-span-5 lg:sticky lg:top-20 space-y-4">
+        <aside className="lg:col-span-5 lg:sticky lg:top-16 lg:max-h-[calc(100vh-4.5rem)] lg:overflow-y-auto space-y-4">
           <WarriorAppearancePreview
             displayName={resolvedName}
             gender={draft.gender}

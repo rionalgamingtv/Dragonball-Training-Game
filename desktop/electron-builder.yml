@@ -2,6 +2,7 @@ appId: com.saiyanascent.rpg
 productName: Saiyan Ascent
 electronVersion: '35.0.0'
 asar: true
+artifactName: ${productName}-Win11-Setup-${version}.${ext}
 directories:
   output: release
   buildResources: public
@@ -13,6 +14,7 @@ extraMetadata:
   main: desktop/main.cjs
 win:
   icon: public/pwa-512x512.png
+  verifyUpdateCodeSignature: false
   target:
     - target: nsis
       arch:
@@ -23,5 +25,8 @@ nsis:
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
+  runAfterFinish: true
+  deleteAppDataOnUninstall: false
+  menuCategory: Games
   shortcutName: Saiyan Ascent
   uninstallDisplayName: Saiyan Ascent

@@ -23,6 +23,7 @@ import {
 import {
   DEFAULT_POTENTIAL_UPGRADES,
   getActiveAllyBonuses,
+  getActiveZSoulModifiers,
   getPotentialBonuses,
 } from './enhancementsData';
 
@@ -2787,6 +2788,12 @@ export const INITIAL_PLAYER_PROGRESS: PlayerProgress = {
   potentialUpgrades: { ...DEFAULT_POTENTIAL_UPGRADES },
   activeBounties: [],
   bountiesCompletedCount: 0,
+  unlockedZSoulIds: [],
+  equippedZSoulIds: [],
+  dailySupplyStreak: 0,
+  lastDailySupplyDate: null,
+  bestGauntletWave: 0,
+  totalGauntletWavesCleared: 0,
   trainingActivityLog: [],
   powerHistory: [{ year: 750, basePowerLevel: 1500, effectivePL: 1500 }],
 };
@@ -2994,13 +3001,15 @@ export function computeDojoAutoCycleReward(player: PlayerProgress, focus: AutoTr
   const majinStaminaFactor = player.raceId === 'majin' ? 0.85 : 1;
   const allyMods = getActiveAllyBonuses(player);
   const potentialBonuses = getPotentialBonuses(player);
+  const zSoulMods = getActiveZSoulModifiers(player);
   const staminaCost = Math.max(
     1,
     Math.round(
       activeGravity.staminaCost *
         majinStaminaFactor *
         saiyanTraining.staminaCostMultiplier *
-        allyMods.staminaCostMultiplier
+        allyMods.staminaCostMultiplier *
+        zSoulMods.dojoStaminaCostMultiplier
     )
   );
 
@@ -3034,6 +3043,7 @@ export function computeDojoAutoCycleReward(player: PlayerProgress, focus: AutoTr
         mentorMods.drillPLMultiplier *
         allyMods.plMultiplier *
         potentialBonuses.basePLMult *
+        zSoulMods.dojoPLMultiplier *
         0.55
     )
   );
@@ -3041,7 +3051,8 @@ export function computeDojoAutoCycleReward(player: PlayerProgress, focus: AutoTr
     55 *
       Math.sqrt(activeGravity.gainBoost) *
       androidPowerBonus *
-      allyMods.zeniMultiplier
+      allyMods.zeniMultiplier *
+      zSoulMods.zeniMultiplier
   );
 
   let strengthGain = isDivineOrImmortal ? 0 : Math.max(1, Math.round(1.8 * gravityStatScale));
@@ -3096,7 +3107,8 @@ export function computeDojoAutoCycleReward(player: PlayerProgress, focus: AutoTr
       4 *
         (player.raceId === 'half_saiyan' ? 1.2 : 1) *
         saiyanTraining.masteryMultiplier *
-        allyMods.masteryMultiplier
+        allyMods.masteryMultiplier *
+        zSoulMods.dojoMasteryMultiplier
     )
   );
 
@@ -3107,7 +3119,10 @@ export function computeDojoAutoCycleReward(player: PlayerProgress, focus: AutoTr
     speedGain,
     enduranceGain,
     zeniGain,
-    zenkaiGain: player.raceId === 'saiyan' ? Math.round(6 * 1.15) + allyMods.zenkaiBonus : 0,
+    zenkaiGain:
+      player.raceId === 'saiyan'
+        ? Math.round(6 * 1.15) + allyMods.zenkaiBonus + zSoulMods.dojoZenkaiBonus
+        : 0,
     masteryGain,
     staminaCost,
   };

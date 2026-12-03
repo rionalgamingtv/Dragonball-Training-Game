@@ -150,7 +150,7 @@ export const WarriorAppearancePreview: React.FC<WarriorAppearancePreviewProps> =
     <div className="flex flex-col justify-between rounded-xl border border-slate-800 bg-[#070B14] overflow-hidden">
       <div
         className={`relative flex items-center justify-center bg-gradient-to-b from-slate-900/90 via-[#080E1B] to-[#060911] ${
-          compact ? 'h-64' : 'h-[360px]'
+          compact ? 'h-48 sm:h-56' : 'h-60 sm:h-[290px] lg:h-[330px]'
         }`}
       >
         <div

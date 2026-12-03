@@ -377,8 +377,8 @@ export const GalaxyMapView: React.FC<GalaxyMapViewProps> = ({
       <div className="grid gap-5 lg:grid-cols-12 items-start">
         {/* Left 8 cols: Physical Galaxy Star Map */}
         <section className="lg:col-span-8 rounded-xl border border-slate-800 bg-[#070B14] overflow-hidden">
-          <div className="overflow-x-auto">
-            <div className="relative h-[560px] min-w-[680px] w-full select-none">
+          <div>
+            <div className="relative h-[300px] sm:h-[400px] md:h-[460px] lg:h-[520px] w-full select-none overflow-hidden">
               {/* Subtle cosmic texture */}
               {!mapBgFailed && (
                 <img
@@ -502,16 +502,16 @@ export const GalaxyMapView: React.FC<GalaxyMapViewProps> = ({
               </svg>
 
               {/* Quadrant & Dimension Sector Labels */}
-              <span className="pointer-events-none absolute left-4 top-3 text-[11px] font-semibold tracking-wider text-fuchsia-300/70">
+              <span className="hidden sm:block pointer-events-none absolute left-4 top-3 text-[11px] font-semibold tracking-wider text-fuchsia-300/70">
                 KAIOSHIN OUTER REALM
               </span>
-              <span className="pointer-events-none absolute left-4 bottom-3 text-[11px] font-semibold tracking-wider text-sky-300/70">
+              <span className="hidden sm:block pointer-events-none absolute left-4 bottom-3 text-[11px] font-semibold tracking-wider text-sky-300/70">
                 UNIVERSE 7 · NORTH &amp; EAST GALAXY
               </span>
-              <span className="pointer-events-none absolute right-4 top-3 text-[11px] font-semibold tracking-wider text-cyan-200/80">
+              <span className="hidden sm:block pointer-events-none absolute right-4 top-3 text-[11px] font-semibold tracking-wider text-cyan-200/80">
                 ZERO DIMENSION &amp; UNIVERSE 6
               </span>
-              <span className="pointer-events-none absolute right-4 bottom-3 text-[11px] font-semibold tracking-wider text-amber-300/70">
+              <span className="hidden sm:block pointer-events-none absolute right-4 bottom-3 text-[11px] font-semibold tracking-wider text-amber-300/70">
                 GRAND TOUR &amp; SHADOW SECTOR
               </span>
 
@@ -547,7 +547,7 @@ export const GalaxyMapView: React.FC<GalaxyMapViewProps> = ({
                       matchesEra ? 'opacity-100 z-10' : 'opacity-25 z-0'
                     } ${isSelected ? 'z-20' : ''}`}
                   >
-                    <div className="relative flex items-center justify-center">
+                    <div className="relative flex items-center justify-center scale-[0.68] sm:scale-[0.85] md:scale-100">
                       {isExploding && (
                         <span
                           aria-hidden="true"
@@ -650,7 +650,7 @@ export const GalaxyMapView: React.FC<GalaxyMapViewProps> = ({
 
                     {/* Planet Label */}
                     <span
-                      className={`mt-1.5 px-1.5 py-0.5 rounded text-[11px] font-semibold leading-tight whitespace-nowrap ${
+                      className={`mt-1 sm:mt-1.5 px-1 sm:px-1.5 py-0.5 rounded text-[9px] sm:text-[11px] font-semibold leading-tight whitespace-nowrap ${
                         isDestroyed
                           ? 'bg-rose-950/90 text-orange-300 border border-orange-500/40 line-through'
                           : isSelected

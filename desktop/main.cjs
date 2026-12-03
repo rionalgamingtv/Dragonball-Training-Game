@@ -1,4 +1,4 @@
-const { app, BrowserWindow } = require('electron');
+const { app, BrowserWindow, screen, shell } = require('electron');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -19,6 +19,23 @@ const MIME_TYPES = {
 };
 
 let localServer = null;
+let mainWindow = null;
+
+if (process.platform === 'win32') {
+  app.setAppUserModelId('com.saiyanascent.rpg');
+}
+
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+    }
+  });
+}
 
 function startDistServer() {
   const distDir = path.resolve(__dirname, '..', 'dist');
@@ -47,11 +64,14 @@ async function createWindow() {
   if (!localServer) {
     localServer = await startDistServer();
   }
+  const { workAreaSize } = screen.getPrimaryDisplay();
+  const initialWidth = Math.min(1360, Math.max(360, Math.round(workAreaSize.width * 0.94)));
+  const initialHeight = Math.min(860, Math.max(500, Math.round(workAreaSize.height * 0.92)));
   const win = new BrowserWindow({
-    width: 1440,
-    height: 900,
-    minWidth: 1024,
-    minHeight: 700,
+    width: initialWidth,
+    height: initialHeight,
+    minWidth: 360,
+    minHeight: 500,
     title: 'Saiyan Ascent',
     backgroundColor: '#070B14',
     icon: path.join(__dirname, '..', 'public', 'pwa-512x512.png'),
@@ -59,21 +79,47 @@ async function createWindow() {
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
+      sandbox: true,
     },
+  });
+
+  mainWindow = win;
+  win.setMenuBarVisibility(false);
+
+  win.webContents.on('before-input-event', (event, input) => {
+    if (input.type === 'keyDown' && input.key === 'F11') {
+      event.preventDefault();
+      win.setFullScreen(!win.isFullScreen());
+    }
+  });
+
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//i.test(url)) {
+      shell.openExternal(url).catch(() => {});
+    }
+    return { action: 'deny' };
+  });
+
+  win.on('closed', () => {
+    if (mainWindow === win) {
+      mainWindow = null;
+    }
   });
 
   await win.loadURL(`http://127.0.0.1:${localServer.port}/index.html`);
 }
 
-app.whenReady().then(() => {
-  createWindow();
+if (gotSingleInstanceLock) {
+  app.whenReady().then(() => {
+    createWindow();
 
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
-      createWindow();
-    }
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) {
+        createWindow();
+      }
+    });
   });
-});
+}
 
 app.on('will-quit', () => {
   if (localServer && localServer.server) {

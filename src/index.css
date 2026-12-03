@@ -7,6 +7,10 @@
     --font-mono: 'JetBrains Mono', ui-monospace, monospace;
   }
 
+  html.a11y-compact-text {
+    font-size: 13.5px;
+  }
+
   html.a11y-large-text {
     font-size: 18px;
   }
@@ -15,6 +19,7 @@
     font-family: var(--font-sans);
     background-color: #070B14;
     color: #F1F5F9;
+    overflow-x: clip;
     -webkit-font-smoothing: antialiased;
   }
 

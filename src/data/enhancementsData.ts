@@ -4,6 +4,7 @@ import {
   PlayerProgress,
   PotentialUpgradeId,
   WarriorBounty,
+  ZSoulId,
 } from '../types/game';
 
 export interface ZFighterAlly {
@@ -481,4 +482,297 @@ export function advanceBounties(
     };
   });
   return changed ? next : bounties;
+}
+
+// ----- Z-Souls (Equippable Passive Talents) -----
+
+export const MAX_EQUIPPED_Z_SOULS = 2;
+
+export interface ZSoulConfig {
+  id: ZSoulId;
+  name: string;
+  quote: string;
+  character: string;
+  effectSummary: string;
+  requiredBasePL: number;
+  costZeni: number;
+  dojoPLBonusPct: number;
+  dojoStaminaDiscountPct: number;
+  dojoMasteryBonusPct: number;
+  dojoZenkaiBonus: number;
+  zeniBonusPct: number;
+  battleDamageBonusPct: number;
+  lowHpDamageBonusPct: number;
+  battleEvadeBonus: number;
+  battleKiRegenFlat: number;
+}
+
+export const Z_SOULS: ZSoulConfig[] = [
+  {
+    id: 'goku_never_give_up',
+    name: 'Protect This World!',
+    quote: '“I won’t let you destroy my world!”',
+    character: 'Son Goku',
+    effectSummary: '+12% Dojo Base PL · +18% Battle Damage when HP < 45%',
+    requiredBasePL: 1500,
+    costZeni: 1200,
+    dojoPLBonusPct: 12,
+    dojoStaminaDiscountPct: 0,
+    dojoMasteryBonusPct: 0,
+    dojoZenkaiBonus: 0,
+    zeniBonusPct: 0,
+    battleDamageBonusPct: 5,
+    lowHpDamageBonusPct: 18,
+    battleEvadeBonus: 0,
+    battleKiRegenFlat: 0,
+  },
+  {
+    id: 'vegeta_saiyan_pride',
+    name: 'Prince’s Unyielding Pride',
+    quote: '“I am the Prince of all Saiyans once again!”',
+    character: 'Vegeta',
+    effectSummary: '+15% Battle & Tournament Attack · +10 Zenkai per Dojo drill',
+    requiredBasePL: 6000,
+    costZeni: 3800,
+    dojoPLBonusPct: 6,
+    dojoStaminaDiscountPct: 0,
+    dojoMasteryBonusPct: 0,
+    dojoZenkaiBonus: 10,
+    zeniBonusPct: 0,
+    battleDamageBonusPct: 15,
+    lowHpDamageBonusPct: 0,
+    battleEvadeBonus: 0,
+    battleKiRegenFlat: 0,
+  },
+  {
+    id: 'piccolo_tactical_mind',
+    name: 'Decisive Tactical Opening',
+    quote: '“Wait for the exact moment—then strike!”',
+    character: 'Piccolo',
+    effectSummary: '+18% Form Mastery XP · +8% Battle Dodge · +6 Ki/turn',
+    requiredBasePL: 18000,
+    costZeni: 9500,
+    dojoPLBonusPct: 0,
+    dojoStaminaDiscountPct: 0,
+    dojoMasteryBonusPct: 18,
+    dojoZenkaiBonus: 0,
+    zeniBonusPct: 0,
+    battleDamageBonusPct: 6,
+    lowHpDamageBonusPct: 0,
+    battleEvadeBonus: 0.08,
+    battleKiRegenFlat: 6,
+  },
+  {
+    id: 'android_infinite_core',
+    name: 'Perpetual Reactor Sync',
+    quote: '“Infinite stamina never falters.”',
+    character: 'Android 17 & 18',
+    effectSummary: '-14% Dojo Stamina Cost · +14 Ki/turn in Battles & Tournaments',
+    requiredBasePL: 85000,
+    costZeni: 28000,
+    dojoPLBonusPct: 8,
+    dojoStaminaDiscountPct: 14,
+    dojoMasteryBonusPct: 0,
+    dojoZenkaiBonus: 0,
+    zeniBonusPct: 8,
+    battleDamageBonusPct: 8,
+    lowHpDamageBonusPct: 0,
+    battleEvadeBonus: 0.04,
+    battleKiRegenFlat: 14,
+  },
+  {
+    id: 'whis_ultra_flow',
+    name: 'Autonomous Ultra Flow',
+    quote: '“Let each limb move on its own accord.”',
+    character: 'Whis',
+    effectSummary: '+14% Battle & Tournament Dodge · +16% Dojo Base PL · +12% Zeni',
+    requiredBasePL: 650000,
+    costZeni: 95000,
+    dojoPLBonusPct: 16,
+    dojoStaminaDiscountPct: 6,
+    dojoMasteryBonusPct: 10,
+    dojoZenkaiBonus: 0,
+    zeniBonusPct: 12,
+    battleDamageBonusPct: 10,
+    lowHpDamageBonusPct: 0,
+    battleEvadeBonus: 0.14,
+    battleKiRegenFlat: 6,
+  },
+  {
+    id: 'zeno_omni_blessing',
+    name: 'Multiversal Apex Mark',
+    quote: '“Incredible! Let’s see what you can really do!”',
+    character: 'Grand Zeno',
+    effectSummary: '+24% Dojo Base PL · +18% Battle Damage · +25% Zeni Payouts',
+    requiredBasePL: 10000000,
+    costZeni: 400000,
+    dojoPLBonusPct: 24,
+    dojoStaminaDiscountPct: 10,
+    dojoMasteryBonusPct: 15,
+    dojoZenkaiBonus: 8,
+    zeniBonusPct: 25,
+    battleDamageBonusPct: 18,
+    lowHpDamageBonusPct: 10,
+    battleEvadeBonus: 0.08,
+    battleKiRegenFlat: 10,
+  },
+];
+
+export function getZSoulById(id: ZSoulId | string | null | undefined): ZSoulConfig | undefined {
+  if (!id) return undefined;
+  return Z_SOULS.find((z) => z.id === id);
+}
+
+export function sanitizeUnlockedZSouls(raw: unknown): ZSoulId[] {
+  if (!Array.isArray(raw)) return [];
+  const valid = new Set(Z_SOULS.map((z) => z.id));
+  return Array.from(
+    new Set(raw.filter((id): id is ZSoulId => typeof id === 'string' && valid.has(id as ZSoulId)))
+  );
+}
+
+export function sanitizeEquippedZSouls(raw: unknown, unlocked: ZSoulId[]): ZSoulId[] {
+  if (!Array.isArray(raw)) return [];
+  const ownedSet = new Set(unlocked);
+  return Array.from(
+    new Set(
+      raw.filter((id): id is ZSoulId => typeof id === 'string' && ownedSet.has(id as ZSoulId))
+    )
+  ).slice(0, MAX_EQUIPPED_Z_SOULS);
+}
+
+export function getActiveZSoulModifiers(
+  player: Pick<PlayerProgress, 'unlockedZSoulIds' | 'equippedZSoulIds'>
+): {
+  souls: ZSoulConfig[];
+  dojoPLMultiplier: number;
+  dojoStaminaCostMultiplier: number;
+  dojoMasteryMultiplier: number;
+  dojoZenkaiBonus: number;
+  zeniMultiplier: number;
+  battleDamageMultiplier: number;
+  lowHpDamageBonusPct: number;
+  battleEvadeBonus: number;
+  battleKiRegenFlat: number;
+} {
+  const unlocked = sanitizeUnlockedZSouls(player.unlockedZSoulIds);
+  const equipped = sanitizeEquippedZSouls(player.equippedZSoulIds, unlocked);
+  const souls = equipped
+    .map((id) => getZSoulById(id))
+    .filter((z): z is ZSoulConfig => Boolean(z));
+
+  let plPct = 0;
+  let stamDisc = 0;
+  let masteryPct = 0;
+  let zenkai = 0;
+  let zeniPct = 0;
+  let dmgPct = 0;
+  let lowHpPct = 0;
+  let evade = 0;
+  let kiRegen = 0;
+
+  for (const s of souls) {
+    plPct += s.dojoPLBonusPct;
+    stamDisc += s.dojoStaminaDiscountPct;
+    masteryPct += s.dojoMasteryBonusPct;
+    zenkai += s.dojoZenkaiBonus;
+    zeniPct += s.zeniBonusPct;
+    dmgPct += s.battleDamageBonusPct;
+    lowHpPct += s.lowHpDamageBonusPct;
+    evade += s.battleEvadeBonus;
+    kiRegen += s.battleKiRegenFlat;
+  }
+
+  return {
+    souls,
+    dojoPLMultiplier: 1 + plPct / 100,
+    dojoStaminaCostMultiplier: Math.max(0.65, 1 - stamDisc / 100),
+    dojoMasteryMultiplier: 1 + masteryPct / 100,
+    dojoZenkaiBonus: zenkai,
+    zeniMultiplier: 1 + zeniPct / 100,
+    battleDamageMultiplier: 1 + dmgPct / 100,
+    lowHpDamageBonusPct: lowHpPct / 100,
+    battleEvadeBonus: evade,
+    battleKiRegenFlat: kiRegen,
+  };
+}
+
+// ----- Daily Capsule Corp Supply & Streak -----
+
+export interface DailySupplyTier {
+  day: number;
+  label: string;
+  baseZeni: number;
+  plBonusPct: number;
+  senzu: number;
+}
+
+export const DAILY_SUPPLY_REWARDS: DailySupplyTier[] = [
+  { day: 1, label: 'Day 1 Ration Crate', baseZeni: 800, plBonusPct: 0.02, senzu: 1 },
+  { day: 2, label: 'Day 2 Gravity Kit', baseZeni: 1400, plBonusPct: 0.03, senzu: 1 },
+  { day: 3, label: 'Day 3 Ki Booster', baseZeni: 2200, plBonusPct: 0.04, senzu: 2 },
+  { day: 4, label: 'Day 4 Saiyan Pod Pack', baseZeni: 3200, plBonusPct: 0.05, senzu: 2 },
+  { day: 5, label: 'Day 5 Elite Capsule', baseZeni: 4400, plBonusPct: 0.06, senzu: 2 },
+  { day: 6, label: 'Day 6 Hyperbolic Cache', baseZeni: 6000, plBonusPct: 0.07, senzu: 3 },
+  { day: 7, label: 'Day 7 Grand Capsule Crate', baseZeni: 9000, plBonusPct: 0.1, senzu: 4 },
+];
+
+export function getLocalDateKey(nowMs: number = Date.now()): string {
+  const d = new Date(nowMs);
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+export function getYesterdayDateKey(nowMs: number = Date.now()): string {
+  const d = new Date(nowMs);
+  d.setDate(d.getDate() - 1);
+  return getLocalDateKey(d.getTime());
+}
+
+export function getDailySupplyStatus(
+  player: Pick<PlayerProgress, 'dailySupplyStreak' | 'lastDailySupplyDate' | 'basePowerLevel'>,
+  nowMs: number = Date.now()
+): {
+  canClaim: boolean;
+  claimedToday: boolean;
+  effectiveStreak: number;
+  nextStreak: number;
+  nextCycleDay: number;
+  tier: DailySupplyTier;
+  zeniReward: number;
+  plReward: number;
+  senzuReward: number;
+} {
+  const today = getLocalDateKey(nowMs);
+  const yesterday = getYesterdayDateKey(nowMs);
+  const lastDate = typeof player.lastDailySupplyDate === 'string' ? player.lastDailySupplyDate : null;
+  const rawStreak =
+    typeof player.dailySupplyStreak === 'number' && Number.isFinite(player.dailySupplyStreak)
+      ? Math.max(0, Math.round(player.dailySupplyStreak))
+      : 0;
+
+  const claimedToday = lastDate === today;
+  const streakActive = claimedToday || lastDate === yesterday;
+  const effectiveStreak = streakActive ? rawStreak : 0;
+  const nextStreak = claimedToday ? effectiveStreak : effectiveStreak + 1;
+  const cycleIndex = (Math.max(1, nextStreak) - 1) % DAILY_SUPPLY_REWARDS.length;
+  const tier = DAILY_SUPPLY_REWARDS[cycleIndex];
+
+  const safePL = Math.max(50, Number.isFinite(player.basePowerLevel) ? player.basePowerLevel : 50);
+  const zeniReward = tier.baseZeni + Math.round(Math.sqrt(safePL) * (3 + cycleIndex * 1.5));
+  const plReward = Math.max(150, Math.round(safePL * tier.plBonusPct));
+
+  return {
+    canClaim: !claimedToday,
+    claimedToday,
+    effectiveStreak,
+    nextStreak,
+    nextCycleDay: cycleIndex + 1,
+    tier,
+    zeniReward,
+    plReward,
+    senzuReward: tier.senzu,
+  };
 }

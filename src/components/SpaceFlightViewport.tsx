@@ -337,28 +337,26 @@ export const SpaceFlightViewport: React.FC<SpaceFlightViewportProps> = ({
     activeFlight ? activeFlight.shipId : player.activeSpaceshipId
   );
 
-  // Smooth 60fps progress tracking during active flight
+  // Throttled ~15fps progress tracking during active flight (CSS width transition smooths visual progress)
   useEffect(() => {
     if (!activeFlight) {
       setFlightProgress(0);
       return;
     }
 
-    let rafId = 0;
     const tick = () => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       const now = Date.now();
       const total = Math.max(1, activeFlight.arrivalAt - activeFlight.startedAt);
       const pct = Math.max(0, Math.min(1, (now - activeFlight.startedAt) / total));
       setFlightProgress(pct);
-      if (pct < 1) {
-        rafId = window.requestAnimationFrame(tick);
-      }
     };
     tick();
-    return () => window.cancelAnimationFrame(rafId);
+    const intervalId = window.setInterval(tick, 65);
+    return () => window.clearInterval(intervalId);
   }, [activeFlight]);
 
-  // Live HTML5 Canvas Starfield & Warp Streak Engine
+  // Live HTML5 Canvas Starfield & Warp Streak Engine (~30fps capped & paused when tab is hidden)
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -367,9 +365,10 @@ export const SpaceFlightViewport: React.FC<SpaceFlightViewportProps> = ({
 
     const reducedMotion =
       typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      (window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+        document.documentElement.classList.contains('a11y-reduced-motion'));
 
-    const stars = Array.from({ length: 130 }, (_, idx) => ({
+    const stars = Array.from({ length: 110 }, (_, idx) => ({
       x: ((idx * 73) % 1000) / 1000,
       y: ((idx * 139 + 29) % 1000) / 1000,
       depth: 0.35 + ((idx * 37) % 100) / 100,
@@ -378,9 +377,21 @@ export const SpaceFlightViewport: React.FC<SpaceFlightViewportProps> = ({
 
     let rafId = 0;
     let lastTime = performance.now();
+    let lastDrawTime = 0;
 
     const drawFrame = (now: number) => {
-      const dt = Math.min(0.06, (now - lastTime) / 1000);
+      if (typeof document !== 'undefined' && document.hidden) {
+        rafId = 0;
+        return;
+      }
+
+      if (!reducedMotion && lastDrawTime !== 0 && now - lastDrawTime < 32) {
+        rafId = window.requestAnimationFrame(drawFrame);
+        return;
+      }
+      lastDrawTime = now;
+
+      const dt = Math.min(0.08, (now - lastTime) / 1000);
       lastTime = now;
 
       const width = canvas.width;
@@ -429,8 +440,26 @@ export const SpaceFlightViewport: React.FC<SpaceFlightViewportProps> = ({
       }
     };
 
+    const handleVisibilityChange = () => {
+      if (reducedMotion) return;
+      if (document.hidden) {
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else if (!rafId) {
+        lastTime = performance.now();
+        lastDrawTime = 0;
+        rafId = window.requestAnimationFrame(drawFrame);
+      }
+    };
+
     drawFrame(lastTime);
-    return () => window.cancelAnimationFrame(rafId);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
   }, [activeFlight, activeShip.speedMultiplier]);
 
   const routeDistanceLy = activeFlight
@@ -504,7 +533,7 @@ export const SpaceFlightViewport: React.FC<SpaceFlightViewportProps> = ({
       </div>
 
       {/* Live Space Viewport Stage */}
-      <div className="relative h-[228px] w-full overflow-hidden rounded-xl border border-slate-800 bg-[#050810]">
+      <div className="relative h-[184px] sm:h-[220px] w-full overflow-hidden rounded-xl border border-slate-800 bg-[#050810]">
         <canvas
           ref={canvasRef}
           width={960}
@@ -570,10 +599,10 @@ export const SpaceFlightViewport: React.FC<SpaceFlightViewportProps> = ({
         </div>
 
         {/* Bottom Live Flight / Course HUD */}
-        <div className="absolute inset-x-0 bottom-0 border-t border-slate-800/90 bg-[#070B14]/90 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+        <div className="absolute inset-x-0 bottom-0 border-t border-slate-800/90 bg-[#070B14]/90 px-2.5 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
           {activeFlight && fromPlanet && toPlanet ? (
             <>
-              <div className="flex flex-1 min-w-[220px] items-center gap-3">
+              <div className="flex flex-1 min-w-0 w-full sm:w-auto sm:min-w-[200px] items-center gap-2 sm:gap-3">
                 <span className="text-xs font-semibold text-slate-200 whitespace-nowrap">
                   {fromPlanet.name.split(' (')[0]}
                 </span>

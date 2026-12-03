@@ -1210,7 +1210,7 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
       </div>
 
       {/* Drill Selection & Active Chamber (Primary Interactive Cockpit Above the Fold) */}
-      <section id="dojo-drills" className="scroll-mt-24 rounded-xl border border-slate-800 bg-[#0D1320] p-5 space-y-5">
+      <section id="dojo-drills" className="scroll-mt-24 rounded-xl border border-slate-800 bg-[#0D1320] p-3.5 sm:p-5 space-y-4 sm:space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h2 className="font-display text-2xl tracking-wide text-white">
@@ -2212,7 +2212,7 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
                 </span>
               </div>
 
-              <div className="relative h-56 w-full overflow-hidden rounded-lg border border-slate-700 bg-slate-900/90 flex flex-col items-center justify-center p-4">
+              <div className="relative h-48 sm:h-56 w-full overflow-hidden rounded-lg border border-slate-700 bg-slate-900/90 flex flex-col items-center justify-center p-3 sm:p-4">
                 {!drillRunning ? (
                   <div className="flex flex-col items-center justify-center gap-3 text-center">
                     <p className="text-xs text-slate-400">
@@ -2228,7 +2228,7 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
                     </button>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 w-full max-w-md h-full items-center justify-items-center">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 w-full max-w-md h-full items-center justify-items-center">
                     {[0, 1, 2, 3].map((nodeIdx) => {
                       const isActive = activeKiNode === nodeIdx;
                       return (
@@ -2236,7 +2236,7 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
                           key={nodeIdx}
                           type="button"
                           onClick={() => hitKiNode(nodeIdx)}
-                          className={`h-20 w-20 rounded-2xl border-2 transition-all flex flex-col items-center justify-center gap-1 font-display text-sm font-bold ${
+                          className={`h-16 w-16 sm:h-20 sm:w-20 rounded-2xl border-2 transition-all flex flex-col items-center justify-center gap-1 font-display text-xs sm:text-sm font-bold ${
                             isActive
                               ? 'border-sky-400 bg-sky-500/30 text-sky-200 shadow-[0_0_24px_rgba(56,189,248,0.8)] scale-105'
                               : 'border-slate-700 bg-slate-800/80 text-slate-400 hover:border-slate-600'

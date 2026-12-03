@@ -271,7 +271,7 @@ export function getPlayerReadinessItems(
 }
 
 export interface AccessibilitySettings {
-  textScale: 'STANDARD' | 'LARGE';
+  textScale: 'COMPACT' | 'STANDARD' | 'LARGE';
   highContrast: boolean;
   reducedMotion: boolean;
   showKeyboardHints: boolean;
@@ -292,7 +292,12 @@ export function loadAccessibilitySettings(): AccessibilitySettings {
     if (!raw) return DEFAULT_ACCESSIBILITY_SETTINGS;
     const parsed = JSON.parse(raw) as Partial<AccessibilitySettings>;
     return {
-      textScale: parsed.textScale === 'LARGE' ? 'LARGE' : 'STANDARD',
+      textScale:
+        parsed.textScale === 'LARGE'
+          ? 'LARGE'
+          : parsed.textScale === 'COMPACT'
+          ? 'COMPACT'
+          : 'STANDARD',
       highContrast: Boolean(parsed.highContrast),
       reducedMotion: Boolean(parsed.reducedMotion),
       showKeyboardHints:

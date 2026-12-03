@@ -1043,8 +1043,8 @@ export const AfterlifeView: React.FC<AfterlifeViewProps> = ({
       <div className="grid gap-5 lg:grid-cols-12 items-start">
         {/* Left 8 cols: Stratified Physical Map of Otherworld */}
         <section className="lg:col-span-8 rounded-xl border border-slate-800 bg-[#070B14] overflow-hidden">
-          <div className="overflow-x-auto">
-            <div className="relative h-[580px] min-w-[680px] w-full select-none">
+          <div>
+            <div className="relative h-[310px] sm:h-[420px] md:h-[480px] lg:h-[540px] w-full select-none overflow-hidden">
               {/* Subtle Otherworld atmosphere */}
               {!heroImgFailed && (
                 <img
@@ -1168,16 +1168,16 @@ export const AfterlifeView: React.FC<AfterlifeViewProps> = ({
               </svg>
 
               {/* Layer Labels */}
-              <span className="pointer-events-none absolute left-4 top-3 text-[11px] font-semibold tracking-wider text-yellow-300/80">
+              <span className="hidden sm:block pointer-events-none absolute left-4 top-3 text-[11px] font-semibold tracking-wider text-yellow-300/80">
                 HEAVEN · GRAND KAI PALACE &amp; TOURNAMENT SECTOR
               </span>
-              <span className="pointer-events-none absolute right-4 top-3 text-[11px] font-semibold tracking-wider text-fuchsia-300/80">
+              <span className="hidden sm:block pointer-events-none absolute right-4 top-3 text-[11px] font-semibold tracking-wider text-fuchsia-300/80">
                 KAIOSHIN REALM
               </span>
-              <span className="pointer-events-none absolute right-4 top-[65%] text-[11px] font-semibold tracking-wider text-amber-300/80">
+              <span className="hidden sm:block pointer-events-none absolute right-4 top-[65%] text-[11px] font-semibold tracking-wider text-amber-300/80">
                 GOLDEN CLOUD BARRIER
               </span>
-              <span className="pointer-events-none absolute right-4 bottom-3 text-[11px] font-semibold tracking-wider text-rose-300/85">
+              <span className="hidden sm:block pointer-events-none absolute right-4 bottom-3 text-[11px] font-semibold tracking-wider text-rose-300/85">
                 LOWER REALM · HFIL / HELL &amp; BLOOD POND
               </span>
 
@@ -1203,7 +1203,7 @@ export const AfterlifeView: React.FC<AfterlifeViewProps> = ({
                       isSelected ? 'z-20' : 'z-10'
                     }`}
                   >
-                    <div className="relative flex items-center justify-center">
+                    <div className="relative flex items-center justify-center scale-[0.68] sm:scale-[0.85] md:scale-100">
                       {isSelected && (
                         <span
                           aria-hidden="true"
@@ -1214,7 +1214,7 @@ export const AfterlifeView: React.FC<AfterlifeViewProps> = ({
                     </div>
 
                     <span
-                      className={`mt-1.5 px-1.5 py-0.5 rounded text-[11px] font-semibold whitespace-nowrap ${
+                      className={`mt-1 sm:mt-1.5 px-1 sm:px-1.5 py-0.5 rounded text-[9px] sm:text-[11px] font-semibold whitespace-nowrap ${
                         isSelected
                           ? 'bg-slate-950/95 text-amber-300 border border-amber-400/50'
                           : isMentorPlanet

@@ -480,7 +480,7 @@ export const DragonBallsView: React.FC<DragonBallsViewProps> = ({
         </div>
 
         {/* Visual Dragon Showcase Backdrop (Updates per Earth / Namekian / Super Dragon Balls) */}
-        <div className="relative aspect-[16/9] max-h-[340px] w-full overflow-hidden bg-[#050810]">
+        <div className="relative aspect-[16/9] max-h-[200px] sm:max-h-[280px] lg:max-h-[320px] w-full overflow-hidden bg-[#050810]">
           {!failedImages[currentMeta.type] ? (
             <img
               src={currentMeta.imageSrc}
@@ -540,7 +540,7 @@ export const DragonBallsView: React.FC<DragonBallsViewProps> = ({
       </section>
 
       {/* 7-Ball Tracker & Dragon Radar */}
-      <section className={`rounded-xl border bg-[#0D1320] p-5 space-y-4 ${currentMeta.borderColor}`}>
+      <section className={`rounded-xl border bg-[#0D1320] p-3.5 sm:p-5 space-y-4 ${currentMeta.borderColor}`}>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1">
             <h3 className={`font-display text-2xl tracking-wide ${currentMeta.accentText}`}>
@@ -582,23 +582,25 @@ export const DragonBallsView: React.FC<DragonBallsViewProps> = ({
         </div>
 
         {/* 7 Luminous Star Dragon Ball Orbs */}
-        <div className="grid grid-cols-7 gap-2 max-w-2xl">
+        <div className="grid grid-cols-4 sm:grid-cols-7 gap-1.5 sm:gap-2 max-w-2xl">
           {[1, 2, 3, 4, 5, 6, 7].map((star) => {
             const hasBall = collectedBalls.includes(star);
             return (
               <div
                 key={star}
-                className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-slate-800/80 bg-[#070B14] p-2.5"
+                className="flex flex-col items-center justify-center gap-1 rounded-xl border border-slate-800/80 bg-[#070B14] p-1.5 sm:p-2.5"
               >
-                <DragonBallOrb
-                  star={star}
-                  collected={hasBall}
-                  isStone={isCurrentSetStone}
-                  meta={currentMeta}
-                  sizePx={46}
-                />
+                <div className="scale-90 sm:scale-100">
+                  <DragonBallOrb
+                    star={star}
+                    collected={hasBall}
+                    isStone={isCurrentSetStone}
+                    meta={currentMeta}
+                    sizePx={44}
+                  />
+                </div>
                 <span
-                  className={`font-mono-tabular text-[11px] font-bold ${
+                  className={`font-mono-tabular text-[10px] sm:text-[11px] font-bold ${
                     hasBall && !isCurrentSetStone ? 'text-amber-300' : 'text-slate-500'
                   }`}
                 >
@@ -721,7 +723,7 @@ export const DragonBallsView: React.FC<DragonBallsViewProps> = ({
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-sm"
         >
           <div
-            className={`relative w-full max-w-3xl overflow-hidden rounded-2xl border bg-[#070B14] shadow-2xl ${activeSummonVisual.meta.borderColor}`}
+            className={`relative w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl border bg-[#070B14] shadow-2xl ${activeSummonVisual.meta.borderColor}`}
           >
             {/* Full-Bleed Dragon Illustration */}
             <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#050810]">

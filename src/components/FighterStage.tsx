@@ -67,7 +67,7 @@ interface Particle {
   kind: 'FLAME' | 'STARDUST' | 'GUST';
 }
 
-export const FighterStage: React.FC<FighterStageProps> = ({
+export const FighterStage: React.FC<FighterStageProps> = React.memo(({
   player,
   activeTab,
   transformFlashKey,
@@ -239,7 +239,7 @@ export const FighterStage: React.FC<FighterStageProps> = ({
     return () => window.clearTimeout(timer);
   }, [shakeKey]);
 
-  // Enhanced 60fps Transformation Aura Particle Canvas (Flame Wisps, Stardust, Gusts & Lightning)
+  // Throttled ~30fps Transformation Aura Particle Canvas (paused when hidden or base/idle)
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -248,15 +248,17 @@ export const FighterStage: React.FC<FighterStageProps> = ({
 
     const prefersReducedMotion =
       typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReducedMotion) {
+      (window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+        document.documentElement.classList.contains('a11y-reduced-motion'));
+    const isTransformed = activeForm.id !== 'base' && activeForm.multiplier > 1;
+    if (prefersReducedMotion || (!isTransformed && !showShockwave)) {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       return;
     }
 
     let rafId = 0;
+    let lastRenderTime = 0;
     const particles: Particle[] = [];
-    const isTransformed = activeForm.id !== 'base' && activeForm.multiplier > 1;
     const isDivineOrStardust =
       activeForm.id === 'ssb' ||
       activeForm.id === 'ssb_kaioken' ||
@@ -267,13 +269,24 @@ export const FighterStage: React.FC<FighterStageProps> = ({
       activeForm.id === 'fr_golden' ||
       activeForm.id === 'fr_true_golden' ||
       activeForm.id === 'fr_black';
-    const spawnCount = !isTransformed ? 1 : activeForm.multiplier >= 100 ? 4 : 3;
+    const spawnCount = !isTransformed ? 1 : activeForm.multiplier >= 100 ? 3 : 2;
 
-    const render = () => {
+    const render = (now: number) => {
+      if (typeof document !== 'undefined' && document.hidden) {
+        rafId = 0;
+        return;
+      }
+
+      if (lastRenderTime !== 0 && now - lastRenderTime < 32) {
+        rafId = window.requestAnimationFrame(render);
+        return;
+      }
+      lastRenderTime = now;
+
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
       for (let i = 0; i < spawnCount; i++) {
-        if (particles.length < 72) {
+        if (particles.length < 48) {
           const roll = Math.random();
           if (roll < 0.18 && isTransformed) {
             // Sweeping ground wind gust outward from feet
@@ -402,8 +415,24 @@ export const FighterStage: React.FC<FighterStageProps> = ({
       rafId = window.requestAnimationFrame(render);
     };
 
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else if (!rafId) {
+        lastRenderTime = 0;
+        rafId = window.requestAnimationFrame(render);
+      }
+    };
+
     rafId = window.requestAnimationFrame(render);
-    return () => window.cancelAnimationFrame(rafId);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
   }, [activeForm, showShockwave]);
 
   // Status labels — reflect King Yemma / HFIL / Otherworld Spirit state
@@ -435,7 +464,7 @@ export const FighterStage: React.FC<FighterStageProps> = ({
         }`}
       >
         {/* Background Chamber / Arena */}
-        <div className="relative h-72 sm:h-80 w-full overflow-hidden bg-[#070B14]">
+        <div className="relative h-56 sm:h-64 xl:h-72 w-full overflow-hidden bg-[#070B14]">
           {!bgFailed ? (
             <img
               src={bgImage}
@@ -529,7 +558,7 @@ export const FighterStage: React.FC<FighterStageProps> = ({
 
             <div className="relative flex flex-1 items-end justify-center pb-0.5 min-h-0">
               {stageViewMode === 'ANIMATED' ? (
-                <div className="h-56 w-64 sm:h-60 sm:w-72 flex items-center justify-center drop-shadow-[0_12px_20px_rgba(0,0,0,0.8)]">
+                <div className="h-44 w-52 sm:h-52 sm:w-60 xl:h-56 xl:w-64 flex items-center justify-center drop-shadow-[0_12px_20px_rgba(0,0,0,0.8)]">
                   <AnimatedWarriorSprite
                     player={player}
                     form={activeForm}
@@ -636,7 +665,7 @@ export const FighterStage: React.FC<FighterStageProps> = ({
 
           const eras: DragonBallOutfitEra[] = ['DB', 'DBZ', 'DBGT', 'DBS'];
           return (
-            <div className="border-t border-slate-800/90 bg-[#090E19] px-4 py-2.5 space-y-2">
+            <div className="border-t border-slate-800/90 bg-[#090E19] px-3 sm:px-4 py-2 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <label
                   htmlFor="stage-quick-outfit"
@@ -753,7 +782,7 @@ export const FighterStage: React.FC<FighterStageProps> = ({
         })()}
 
         {/* Scouter Readout & Form Quick Switcher */}
-        <div className="border-t border-slate-800/90 bg-[#0D1320] p-4 space-y-4">
+        <div className="border-t border-slate-800/90 bg-[#0D1320] p-3 sm:p-4 space-y-3">
           <div className="border-b border-slate-800/80 pb-2.5 space-y-1">
             <div className="flex items-center justify-between gap-2">
               <p className="font-display text-lg tracking-wide text-white truncate">
@@ -1124,4 +1153,4 @@ export const FighterStage: React.FC<FighterStageProps> = ({
       </div>
     </aside>
   );
-};
+});

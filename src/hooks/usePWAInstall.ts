@@ -15,13 +15,15 @@ export function usePWAInstall() {
   const [installError, setInstallError] = useState<string | null>(null);
 
   useEffect(() => {
+    const ua = window.navigator.userAgent.toLowerCase();
     const isStandalone =
       (typeof window.matchMedia === 'function' &&
-        window.matchMedia('(display-mode: standalone)').matches) ||
-      (window.navigator as unknown as { standalone?: boolean }).standalone === true;
+        (window.matchMedia('(display-mode: standalone)').matches ||
+          window.matchMedia('(display-mode: window-controls-overlay)').matches)) ||
+      (window.navigator as unknown as { standalone?: boolean }).standalone === true ||
+      ua.includes('electron');
     setIsInstalled(isStandalone);
 
-    const ua = window.navigator.userAgent.toLowerCase();
     setIsIOS(/iphone|ipad|ipod/.test(ua));
     setIsWindows(/windows|win32|win64/.test(ua));
     setIsEdge(/edg\//.test(ua));

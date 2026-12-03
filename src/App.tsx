@@ -1331,6 +1331,7 @@ export default function App() {
   useEffect(() => {
     saveAccessibilitySettings(a11ySettings);
     const root = document.documentElement;
+    root.classList.toggle('a11y-compact-text', a11ySettings.textScale === 'COMPACT');
     root.classList.toggle('a11y-large-text', a11ySettings.textScale === 'LARGE');
     root.classList.toggle('a11y-high-contrast', a11ySettings.highContrast);
     root.classList.toggle('a11y-reduced-motion', a11ySettings.reducedMotion);
@@ -5465,7 +5466,7 @@ export default function App() {
   const liveEffectivePL = getEffectivePowerLevel(player);
 
   return (
-    <div className="min-h-screen bg-[#070B14] text-slate-100 flex flex-col">
+    <div className="min-h-screen overflow-x-clip bg-[#070B14] text-slate-100 flex flex-col">
       <a
         href="#main-workspace"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-amber-500 focus:px-4 focus:py-2 focus:text-xs focus:font-bold focus:text-slate-950"
@@ -5475,19 +5476,19 @@ export default function App() {
 
       {/* Streamlined 3-Zone Top Bar */}
       <header className="sticky top-0 z-30 border-b border-slate-800/90 bg-[#070B14]/95 backdrop-blur">
-        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6 py-3">
+        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-2 sm:gap-4 px-3 sm:px-5 py-2 sm:py-2.5">
           {/* Zone 1: Brand Wordmark */}
           <button
             type="button"
             onClick={() => setScreen('TITLE_MENU')}
-            className="font-display text-2xl font-bold tracking-wide text-amber-400 whitespace-nowrap shrink-0 rounded"
+            className="font-display text-lg sm:text-2xl font-bold tracking-wide text-amber-400 whitespace-nowrap shrink-0 rounded"
           >
             Saiyan Ascent
           </button>
 
           {/* Zone 2: Live Scouter Telemetry Strip (Playing) OR Overview Links (Menu) */}
           {screen === 'PLAYING' ? (
-            <div className="hidden lg:flex items-center gap-5 text-xs">
+            <div className="hidden md:flex items-center gap-3 xl:gap-5 text-xs min-w-0 overflow-hidden">
               <div className="flex items-center gap-2">
                 <span className="text-slate-400">Combat PL</span>
                 <span className="font-mono-tabular font-bold text-amber-300">
@@ -5688,17 +5689,17 @@ export default function App() {
           onCancel={() => setScreen('TITLE_MENU')}
         />
       ) : screen === 'TITLE_MENU' ? (
-        <main className="flex-1 mx-auto w-full max-w-6xl px-4 sm:px-6 py-8 space-y-10">
-          <section className="grid gap-8 lg:grid-cols-12 items-stretch rounded-2xl border border-slate-800 bg-[#0D1320] overflow-hidden">
-            <div className="lg:col-span-6 p-6 sm:p-9 flex flex-col justify-between gap-6">
-              <div className="space-y-3">
+        <main className="flex-1 mx-auto w-full max-w-6xl px-3 sm:px-6 py-4 sm:py-8 space-y-6 sm:space-y-10">
+          <section className="grid gap-5 lg:gap-8 lg:grid-cols-12 items-stretch rounded-2xl border border-slate-800 bg-[#0D1320] overflow-hidden">
+            <div className="lg:col-span-6 p-4 sm:p-8 flex flex-col justify-between gap-5 sm:gap-6">
+              <div className="space-y-2.5 sm:space-y-3">
                 <p className="text-xs font-medium text-amber-400">
                   Galaxy · Afterlife · Tournaments · Saga Battles · Dragon Balls
                 </p>
-                <h1 className="font-display text-4xl sm:text-5xl font-bold tracking-tight text-white [text-wrap:balance]">
+                <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-white [text-wrap:balance]">
                   Train Across the Cosmos. Ascend as the Omni-King.
                 </h1>
-                <p className="text-sm leading-relaxed text-slate-300 max-w-xl">
+                <p className="text-xs sm:text-sm leading-relaxed text-slate-300 max-w-xl">
                   Forge your fighter across 8 races, chart DBZ/DBGT/DBS worlds, pick a Kai mentor in Otherworld, battle through Saga bosses up to the Grand Priest and Grand Zeno (up to 990T Power Level), win Tournaments, and summon Shenron, Porunga, or Super Shenron.
                 </p>
               </div>
@@ -6020,7 +6021,7 @@ export default function App() {
               </div>
             </div>
 
-            <div className="lg:col-span-6 relative min-h-[300px] bg-slate-950">
+            <div className="lg:col-span-6 relative min-h-[200px] sm:min-h-[260px] lg:min-h-[300px] bg-slate-950">
               <img
                 src={ASSETS.ssjFighter}
                 alt="Martial Warrior"
@@ -6101,13 +6102,37 @@ export default function App() {
         /* Active Play Workspace */
         <main
           id="main-workspace"
-          className="flex-1 mx-auto w-full max-w-[1440px] px-4 sm:px-6 py-5 space-y-5"
+          className="flex-1 mx-auto w-full max-w-[1440px] px-2.5 sm:px-5 py-3 sm:py-4 space-y-3 sm:space-y-4"
         >
           {/* Unified Workspace Tab Bar & Readiness Strip */}
-          <section className="rounded-xl border border-slate-800 bg-[#0D1320] p-3 space-y-2.5">
+          <section className="rounded-xl border border-slate-800 bg-[#0D1320] p-2 sm:p-3 space-y-2">
+            {/* Compact Mobile Scouter Strip */}
+            <div className="flex md:hidden flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-slate-800/80 pb-1.5 text-[11px]">
+              <div className="flex items-center gap-2.5">
+                <span className="text-slate-400">
+                  PL <strong className="font-mono-tabular text-amber-300">{formatPowerNumber(liveEffectivePL)}</strong>
+                </span>
+                <span className="text-slate-400">
+                  Zeni <strong className="font-mono-tabular text-slate-200">{player.zeni.toLocaleString()}</strong>
+                </span>
+                <span className="text-slate-400">
+                  Yr <strong className="font-mono-tabular text-slate-200">{player.worldYear}</strong>
+                </span>
+              </div>
+              {player.isDead && (
+                <span className="font-mono-tabular font-semibold text-cyan-300">
+                  {player.yemmaVerdict === 'HFIL'
+                    ? 'HFIL'
+                    : player.yemmaVerdict === 'PENDING'
+                    ? 'Yemma Pending'
+                    : `Afterlife ${formatDurationClock(afterlifeSecRemaining)}`}
+                </span>
+              )}
+            </div>
+
             <nav
               aria-label="Game Workspace"
-              className="flex items-center gap-1.5 overflow-x-auto pb-0.5"
+              className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto pb-0.5"
             >
               {GAME_NAV_DESTINATIONS.map((dest) => {
                 const isActive = activeTab === dest.id;
@@ -6121,7 +6146,7 @@ export default function App() {
                       setActiveTab(dest.id);
                     }}
                     title={dest.description}
-                    className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
+                    className={`inline-flex items-center gap-1 sm:gap-1.5 rounded-lg border px-2.5 sm:px-3 py-1.5 sm:py-2 text-[11px] sm:text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
                       isActive
                         ? 'border-amber-400 bg-amber-500 text-slate-950 shadow-sm'
                         : 'border-slate-800 bg-[#070B14] text-slate-300 hover:border-slate-600 hover:text-white'
@@ -6131,7 +6156,7 @@ export default function App() {
                     <span>{dest.shortLabel}</span>
                     {a11ySettings.showKeyboardHints && (
                       <kbd
-                        className={`rounded px-1.5 py-0.5 font-mono-tabular text-[10px] ${
+                        className={`hidden sm:inline-block rounded px-1.5 py-0.5 font-mono-tabular text-[10px] ${
                           isActive
                             ? 'bg-slate-950/20 text-slate-950'
                             : 'bg-slate-800/90 text-slate-400'
@@ -6147,19 +6172,19 @@ export default function App() {
 
             {/* Mobile Telemetry Fallback + Readiness Notices */}
             {(bannerMessage || readinessItems.length > 0) && (
-              <div className="flex flex-col gap-2 border-t border-slate-800/80 pt-2.5">
+              <div className="flex flex-col gap-2 border-t border-slate-800/80 pt-2">
                 {bannerMessage && (
                   <div
                     role="status"
                     aria-live="polite"
-                    className="rounded-lg border border-amber-500/40 bg-amber-950/35 px-3.5 py-2 text-xs font-medium text-amber-200"
+                    className="rounded-lg border border-amber-500/40 bg-amber-950/35 px-3 py-1.5 text-xs font-medium text-amber-200"
                   >
                     {bannerMessage}
                   </div>
                 )}
 
                 {readinessItems.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                     {readinessItems.map((item) => (
                       <button
                         key={item.id}
@@ -6168,7 +6193,7 @@ export default function App() {
                           soundEngine.playClick();
                           setActiveTab(item.targetTab);
                         }}
-                        className={`flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs text-left transition-colors ${
+                        className={`flex items-center gap-1.5 sm:gap-2 rounded-lg border px-2.5 sm:px-3 py-1 sm:py-1.5 text-[11px] sm:text-xs text-left transition-colors ${
                           item.tone === 'ready'
                             ? 'border-emerald-500/40 bg-emerald-950/30 text-emerald-200 hover:bg-emerald-950/50'
                             : item.tone === 'warn'
@@ -6189,9 +6214,9 @@ export default function App() {
             )}
           </section>
 
-          <div className="grid gap-6 lg:grid-cols-12 items-start">
+          <div className="grid gap-4 lg:gap-5 lg:grid-cols-12 items-start">
             {/* Left Column: Persistent Fighter Stage */}
-            <div className="lg:col-span-4 lg:sticky lg:top-20">
+            <div className="lg:col-span-4 lg:sticky lg:top-16 lg:max-h-[calc(100vh-4.5rem)] lg:overflow-y-auto lg:pr-1">
               <FighterStage
                 player={player}
                 activeTab={activeTab}

@@ -1260,7 +1260,7 @@ export const TournamentsView: React.FC<TournamentsViewProps> = ({
 
           {/* Live Animated Visual Tournament Fight Stage */}
           <div
-            className={`relative h-72 sm:h-80 w-full overflow-hidden rounded-xl border border-slate-700 bg-[#060913] ${
+            className={`relative h-56 sm:h-64 md:h-72 w-full overflow-hidden rounded-xl border border-slate-700 bg-[#060913] ${
               visual.arenaShake ? 'animate-battle-arena-shake' : ''
             }`}
           >
@@ -1286,42 +1286,42 @@ export const TournamentsView: React.FC<TournamentsViewProps> = ({
             />
 
             {/* Top HUD Readout Over Stage */}
-            <div className="relative z-20 flex items-start justify-between gap-2 px-4 pt-3">
-              <div className="space-y-0.5">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-300 drop-shadow">
+            <div className="relative z-20 flex items-start justify-between gap-2 px-2.5 sm:px-4 pt-2.5 sm:pt-3">
+              <div className="space-y-0.5 min-w-0">
+                <p className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-emerald-300 drop-shadow truncate max-w-[115px] sm:max-w-none">
                   {player.warriorName} · {activeForm.shortName}
                 </p>
-                <p className="font-mono-tabular text-[11px] text-slate-200 drop-shadow">
+                <p className="font-mono-tabular text-[10px] sm:text-[11px] text-slate-200 drop-shadow">
                   PL {formatPowerNumber(effectivePL)}
                 </p>
               </div>
 
-              <div className="text-center">
-                <span className="font-display text-sm sm:text-base tracking-widest text-amber-300 drop-shadow">
+              <div className="text-center shrink-0">
+                <span className="font-display text-xs sm:text-base tracking-widest text-amber-300 drop-shadow">
                   ROUND {match.roundIndex + 1} / {match.opponents.length}
                 </span>
                 {match.enemyIntent === 'CHARGING_ULTIMATE' && !match.finished && (
-                  <p className="text-[11px] font-bold text-rose-300 drop-shadow">
+                  <p className="text-[10px] sm:text-[11px] font-bold text-rose-300 drop-shadow">
                     ALERT: Guard Incoming Ultimate!
                   </p>
                 )}
               </div>
 
-              <div className="space-y-0.5 text-right">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-rose-300 drop-shadow">
+              <div className="space-y-0.5 text-right min-w-0">
+                <p className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-rose-300 drop-shadow truncate max-w-[115px] sm:max-w-none">
                   {activeOpponent.name}
                   {match.enemyEnraged ? ' (ENRAGED)' : ''}
                 </p>
-                <p className="font-mono-tabular text-[11px] text-amber-200 drop-shadow">
+                <p className="font-mono-tabular text-[10px] sm:text-[11px] text-amber-200 drop-shadow truncate max-w-[115px] sm:max-w-none">
                   {getOpponentIntentLabel(match.enemyIntent, activeOpponent, match.enemyGuarding)}
                 </p>
               </div>
             </div>
 
             {/* Active Fighters Layer */}
-            <div className="relative z-10 flex h-[calc(100%-52px)] w-full items-end justify-between px-2 sm:px-8 pb-2">
+            <div className="relative z-10 flex h-[calc(100%-46px)] w-full items-end justify-between px-2 sm:px-8 pb-2">
               {/* Player Sprite (Left) */}
-              <div className="relative flex h-52 w-40 sm:h-60 sm:w-52 items-end justify-center">
+              <div className="relative flex h-36 w-28 sm:h-48 sm:w-40 md:h-56 md:w-48 items-end justify-center">
                 <div className={`relative h-full w-full ${visual.playerAnimClass}`}>
                   <AnimatedWarriorSprite
                     player={player}
@@ -1390,7 +1390,7 @@ export const TournamentsView: React.FC<TournamentsViewProps> = ({
               )}
 
               {/* Opponent Sprite (Right) */}
-              <div className="relative flex h-52 w-40 sm:h-60 sm:w-52 items-end justify-center">
+              <div className="relative flex h-36 w-28 sm:h-48 sm:w-40 md:h-56 md:w-48 items-end justify-center">
                 <div className={`relative h-full w-full ${visual.enemyAnimClass}`}>
                   <SagaBossSprite
                     boss={toTournamentBossSpec(activeOpponent, match.mode, match.enemyMaxHp)}

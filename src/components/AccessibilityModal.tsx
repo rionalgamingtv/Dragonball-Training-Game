@@ -34,14 +34,14 @@ export const AccessibilityModal: React.FC<AccessibilityModalProps> = ({
       aria-labelledby="a11y-modal-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4"
     >
-      <div className="w-full max-w-xl rounded-xl border border-slate-700 bg-[#0D1320] p-6 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
-        <div className="flex items-start justify-between gap-4 border-b border-slate-800 pb-4">
+      <div className="w-full max-w-xl rounded-xl border border-slate-700 bg-[#0D1320] p-4 sm:p-6 shadow-2xl space-y-4 sm:space-y-5 max-h-[90vh] overflow-y-auto">
+        <div className="flex items-start justify-between gap-4 border-b border-slate-800 pb-3 sm:pb-4">
           <div>
-            <h2 id="a11y-modal-title" className="font-display text-2xl tracking-wide text-white">
+            <h2 id="a11y-modal-title" className="font-display text-xl sm:text-2xl tracking-wide text-white">
               Display &amp; Accessibility
             </h2>
             <p className="text-xs text-slate-300 mt-0.5">
-              Customize readability, visual contrast, motion intensity, and quick keyboard navigation.
+              Customize screen density, readability, contrast, motion intensity, and keyboard navigation.
             </p>
           </div>
           <button
@@ -58,25 +58,39 @@ export const AccessibilityModal: React.FC<AccessibilityModalProps> = ({
         </div>
 
         <div className="space-y-3">
-          {/* Text Size */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-800 bg-[#070B14] p-4">
+          {/* Text & Screen Scale */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-800 bg-[#070B14] p-3.5 sm:p-4">
             <div className="flex items-start gap-3">
               <Type className="h-5 w-5 text-amber-400 shrink-0 mt-0.5" />
               <div>
-                <p className="text-sm font-semibold text-white">Readable Text Size</p>
+                <p className="text-sm font-semibold text-white">Display &amp; Text Scale</p>
                 <p className="text-xs text-slate-400">
-                  Increases base font scale and button comfort across all screens.
+                  Compact fits more on smaller laptop/phone screens; Large boosts readability.
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-1 rounded-lg bg-slate-900 p-1">
+            <div className="flex flex-wrap items-center gap-1 rounded-lg bg-slate-900 p-1">
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  onChange({ ...settings, textScale: 'COMPACT' });
+                }}
+                className={`rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                  settings.textScale === 'COMPACT'
+                    ? 'bg-amber-500 text-slate-950'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                Compact
+              </button>
               <button
                 type="button"
                 onClick={() => {
                   soundEngine.playClick();
                   onChange({ ...settings, textScale: 'STANDARD' });
                 }}
-                className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                className={`rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
                   settings.textScale === 'STANDARD'
                     ? 'bg-amber-500 text-slate-950'
                     : 'text-slate-300 hover:text-white'
@@ -90,13 +104,13 @@ export const AccessibilityModal: React.FC<AccessibilityModalProps> = ({
                   soundEngine.playClick();
                   onChange({ ...settings, textScale: 'LARGE' });
                 }}
-                className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                className={`rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
                   settings.textScale === 'LARGE'
                     ? 'bg-amber-500 text-slate-950'
                     : 'text-slate-300 hover:text-white'
                 }`}
               >
-                Large Text
+                Large
               </button>
             </div>
           </div>

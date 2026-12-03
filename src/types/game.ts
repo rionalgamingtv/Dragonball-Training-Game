@@ -375,7 +375,9 @@ export type TrainingActivityCategory =
   | 'FUSION'
   | 'SPACE'
   | 'ALLY'
-  | 'BOUNTY';
+  | 'BOUNTY'
+  | 'SUPPLY'
+  | 'ZSOUL';
 
 export type SpaceshipId =
   | 'saiyan_pod'
@@ -457,6 +459,14 @@ export type PotentialUpgradeId =
   | 'ki_compression'
   | 'autonomous_reflex'
   | 'spirit_resonance';
+
+export type ZSoulId =
+  | 'goku_never_give_up'
+  | 'vegeta_saiyan_pride'
+  | 'piccolo_tactical_mind'
+  | 'android_infinite_core'
+  | 'whis_ultra_flow'
+  | 'zeno_omni_blessing';
 
 export type BountyKind =
   | 'DRILLS'
@@ -626,6 +636,12 @@ export interface PlayerProgress {
   potentialUpgrades?: Record<PotentialUpgradeId, number>;
   activeBounties?: WarriorBounty[];
   bountiesCompletedCount?: number;
+  unlockedZSoulIds?: ZSoulId[];
+  equippedZSoulIds?: ZSoulId[];
+  dailySupplyStreak?: number;
+  lastDailySupplyDate?: string | null;
+  bestGauntletWave?: number;
+  totalGauntletWavesCleared?: number;
   trainingActivityLog?: TrainingActivityEntry[];
   powerHistory: PowerHistoryEntry[];
 }
