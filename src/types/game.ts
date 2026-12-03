@@ -373,7 +373,9 @@ export type TrainingActivityCategory =
   | 'CHAMBER'
   | 'MENTOR'
   | 'FUSION'
-  | 'SPACE';
+  | 'SPACE'
+  | 'ALLY'
+  | 'BOUNTY';
 
 export type SpaceshipId =
   | 'saiyan_pod'
@@ -440,6 +442,40 @@ export interface KiTechnique {
   requiresGodhood?: boolean;
   summary: string;
   battleLine: string;
+}
+
+export type AllyId =
+  | 'krillin'
+  | 'piccolo'
+  | 'trunks'
+  | 'android18'
+  | 'vegeta'
+  | 'goku';
+
+export type PotentialUpgradeId =
+  | 'muscle_density'
+  | 'ki_compression'
+  | 'autonomous_reflex'
+  | 'spirit_resonance';
+
+export type BountyKind =
+  | 'DRILLS'
+  | 'BATTLES'
+  | 'PLANET_OR_SPAR'
+  | 'REST_OR_HARVEST'
+  | 'DRAGON_SEARCH';
+
+export interface WarriorBounty {
+  id: string;
+  kind: BountyKind;
+  title: string;
+  description: string;
+  progress: number;
+  target: number;
+  rewardZeni: number;
+  rewardBasePL: number;
+  rewardSenzu: number;
+  claimed: boolean;
 }
 
 export interface TrainingActivityEntry {
@@ -583,6 +619,13 @@ export interface PlayerProgress {
   activeSpaceshipId?: SpaceshipId;
   spaceFlightsCompleted?: number;
   lightYearsTraveled?: number;
+  unlockedAllyIds?: AllyId[];
+  activeAllyId?: AllyId | null;
+  senzuGardenLevel?: number;
+  senzuHarvestReadyAt?: number | null;
+  potentialUpgrades?: Record<PotentialUpgradeId, number>;
+  activeBounties?: WarriorBounty[];
+  bountiesCompletedCount?: number;
   trainingActivityLog?: TrainingActivityEntry[];
   powerHistory: PowerHistoryEntry[];
 }

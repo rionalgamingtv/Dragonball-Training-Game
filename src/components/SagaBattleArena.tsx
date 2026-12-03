@@ -63,6 +63,7 @@ import {
 import { soundEngine } from '../utils/sound';
 import { AnimatedWarriorSprite } from './AnimatedWarriorSprite';
 import { BossSpritePose, SagaBossSprite } from './SagaBossSprite';
+import { getAllyById, getPotentialBonuses } from '../data/enhancementsData';
 
 type BossEraFilter = 'ALL' | SagaEra;
 type BossIntent =
@@ -240,6 +241,7 @@ interface ActiveBattleState {
   zenkaiCharge: number;
   lethalHitsSurvived: number;
   techniqueCooldowns: Record<string, number>;
+  allyAssistCooldown: number;
   bossBlindedTurns: number;
   playerEvadeBoost: number;
   bossKi: number;
@@ -310,6 +312,11 @@ export const SagaBattleArena: React.FC<SagaBattleArenaProps> = ({
     [player.techniqueRanks, learnedTechs]
   );
   const mentorMods = useMemo(() => getActiveMentorModifiers(player), [player]);
+  const activeAlly = useMemo(() => getAllyById(player.activeAllyId), [player.activeAllyId]);
+  const potentialBonuses = useMemo(
+    () => getPotentialBonuses(player),
+    [player.potentialUpgrades]
+  );
   const activeFusion = getActiveFusionConfig(player, nowMs);
   const hasScouterMk2 = hasCapsuleTech(player, 'scouter_mk2');
   const hasKiCapacitor = hasCapsuleTech(player, 'ki_capacitor');
@@ -383,6 +390,7 @@ export const SagaBattleArena: React.FC<SagaBattleArenaProps> = ({
       zenkaiCharge: player.zenkaiCharge,
       lethalHitsSurvived: 0,
       techniqueCooldowns: {},
+      allyAssistCooldown: 0,
       bossBlindedTurns: 0,
       playerEvadeBoost: 0,
       bossKi: 35,
@@ -744,7 +752,10 @@ export const SagaBattleArena: React.FC<SagaBattleArenaProps> = ({
     const evadeRoll = Math.random();
     const totalEvadeChance = Math.min(
       0.88,
-      activeForm.evadeBonus * 0.7 + state.playerEvadeBoost + mentorMods.battleEvadeBonus
+      activeForm.evadeBonus * 0.7 +
+        state.playerEvadeBoost +
+        mentorMods.battleEvadeBonus +
+        potentialBonuses.battleEvadeBonus
     );
     let dodgeNote = '';
     let didEvade = false;
@@ -946,6 +957,7 @@ export const SagaBattleArena: React.FC<SagaBattleArenaProps> = ({
       totalDamage: nextTotalDamage,
       lethalHitsSurvived: nextLethalHitsSurvived,
       techniqueCooldowns: tickedCooldowns,
+      allyAssistCooldown: Math.max(0, state.allyAssistCooldown - 1),
       bossBlindedTurns: Math.max(0, state.bossBlindedTurns - 1),
       playerEvadeBoost: 0,
       bossKi: nextBossKi,
@@ -1171,7 +1183,14 @@ export const SagaBattleArena: React.FC<SagaBattleArenaProps> = ({
     const dmg = Math.max(
       16,
       Math.round(
-        boss.maxHp * 0.12 * techMult * plAdvantage * statFactor * pierceMitigation * extraMult
+        boss.maxHp *
+          0.12 *
+          techMult *
+          potentialBonuses.techDamageMult *
+          plAdvantage *
+          statFactor *
+          pierceMitigation *
+          extraMult
       ) + hakaiBonus
     );
 
@@ -1215,6 +1234,79 @@ export const SagaBattleArena: React.FC<SagaBattleArenaProps> = ({
         kind: tech.id === 'dragon_fist' || tech.id === 'instant_transmission' ? 'MELEE' : 'BEAM',
         beamLabel: tech.name,
         piercesBarrier: tech.effectType === 'PIERCE' || tech.effectType === 'DESTRUCTION',
+      }
+    );
+  };
+
+  const handleUseAllyAssist = () => {
+    if (!battle || battle.outcome !== 'ONGOING' || isAnimatingTurn || !activeAlly) return;
+    if (battle.allyAssistCooldown > 0) return;
+
+    const boss = battle.boss;
+    const beerusTier = isBeerusOrUpBoss(boss);
+    const plAdvantage = Math.max(
+      0.04,
+      Math.min(
+        beerusTier ? 5.2 : 7.5,
+        Math.pow(effectivePL / Math.max(1, boss.powerLevel), beerusTier ? 0.28 : 0.31)
+      )
+    );
+    const statFactor =
+      1 + Math.min(2.4, Math.sqrt(Math.max(1, effectiveStats.strength + effectiveStats.kiControl)) * 0.03);
+    const baseMitigation = getBossMitigationFactor(boss);
+    const mitigation = activeAlly.piercesBarrier
+      ? Math.max(baseMitigation, beerusTier ? 0.68 : 0.86)
+      : baseMitigation;
+
+    const assistDmg = Math.max(
+      20,
+      Math.round(boss.maxHp * activeAlly.damageScale * plAdvantage * statFactor * mitigation)
+    );
+    const healHp =
+      activeAlly.healHpPct > 0 ? Math.round(battle.playerMaxHp * activeAlly.healHpPct) : 0;
+    const restoreKi =
+      activeAlly.restoreKiPct > 0 ? Math.round(player.maxKi * activeAlly.restoreKiPct) : 0;
+
+    const nextHpAfterHeal = Math.min(battle.playerMaxHp, battle.playerHp + healHp);
+    const nextKiAfterRestore = Math.min(player.maxKi, battle.ki + restoreKi);
+
+    soundEngine.playKiBlast();
+    const updatedBattle: ActiveBattleState = {
+      ...battle,
+      playerHp: nextHpAfterHeal,
+      allyAssistCooldown: activeAlly.cooldownTurns + 1,
+      bossBlindedTurns:
+        activeAlly.blindTurns > 0
+          ? Math.max(battle.bossBlindedTurns, activeAlly.blindTurns)
+          : battle.bossBlindedTurns,
+      playerEvadeBoost: Math.max(battle.playerEvadeBoost, activeAlly.evadeBoost),
+      zenkaiCharge:
+        player.raceId === 'saiyan'
+          ? Math.min(100, battle.zenkaiCharge + activeAlly.zenkaiBoost)
+          : battle.zenkaiCharge,
+    };
+
+    const bonusNotes: string[] = [];
+    if (healHp > 0) bonusNotes.push(`+${formatPowerNumber(healHp)} HP`);
+    if (restoreKi > 0) bonusNotes.push(`+${formatPowerNumber(restoreKi)} Ki`);
+    if (activeAlly.blindTurns > 0) bonusNotes.push('Enemy Blinded');
+    if (activeAlly.evadeBoost > 0) bonusNotes.push(`+${Math.round(activeAlly.evadeBoost * 100)}% Evade`);
+    if (player.raceId === 'saiyan' && activeAlly.zenkaiBoost > 0) {
+      bonusNotes.push(`+${activeAlly.zenkaiBoost}% Zenkai`);
+    }
+
+    applyBossCounterAndEndTurn(
+      updatedBattle,
+      assistDmg,
+      nextKiAfterRestore,
+      1,
+      `Tag-Team Assist! ${activeAlly.name} fires ${activeAlly.assistName} for ${formatPowerNumber(assistDmg)} damage${
+        bonusNotes.length > 0 ? ` (${bonusNotes.join(' · ')})` : ''
+      }!`,
+      {
+        kind: 'BEAM',
+        beamLabel: `${activeAlly.name} · ${activeAlly.assistName}`,
+        piercesBarrier: activeAlly.piercesBarrier,
       }
     );
   };
@@ -1980,6 +2072,28 @@ export const SagaBattleArena: React.FC<SagaBattleArenaProps> = ({
                       );
                     })}
                   </div>
+                </div>
+              )}
+
+              {/* Z-Fighter Tag-Team Ally Assist */}
+              {activeAlly && (
+                <div className="rounded-lg border border-amber-500/30 bg-[#070B14] p-3 flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-amber-300">
+                      Tag-Team Partner: {activeAlly.name} · {activeAlly.assistName}
+                    </p>
+                    <p className="text-[11px] text-slate-400">{activeAlly.assistSummary}</p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={battle.allyAssistCooldown > 0 || isAnimatingTurn}
+                    onClick={handleUseAllyAssist}
+                    className="rounded-lg bg-amber-500 px-3.5 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400 disabled:bg-slate-900 disabled:text-slate-500 disabled:border disabled:border-slate-800 transition-colors whitespace-nowrap shrink-0"
+                  >
+                    {battle.allyAssistCooldown > 0
+                      ? `Assist Ready in ${battle.allyAssistCooldown}t`
+                      : `Call ${activeAlly.name} Assist`}
+                  </button>
                 </div>
               )}
 

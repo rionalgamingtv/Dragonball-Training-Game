@@ -20,6 +20,11 @@ import {
   getActiveMentorModifiers,
   hasCapsuleTech,
 } from './mentorsData';
+import {
+  DEFAULT_POTENTIAL_UPGRADES,
+  getActiveAllyBonuses,
+  getPotentialBonuses,
+} from './enhancementsData';
 
 export const ASSETS = {
   dojoChamber: '/src/assets/images/dojo_capsule_chamber_1795573600546.jpg',
@@ -2775,6 +2780,13 @@ export const INITIAL_PLAYER_PROGRESS: PlayerProgress = {
   activeSpaceshipId: 'saiyan_pod',
   spaceFlightsCompleted: 0,
   lightYearsTraveled: 0,
+  unlockedAllyIds: [],
+  activeAllyId: null,
+  senzuGardenLevel: 1,
+  senzuHarvestReadyAt: null,
+  potentialUpgrades: { ...DEFAULT_POTENTIAL_UPGRADES },
+  activeBounties: [],
+  bountiesCompletedCount: 0,
   trainingActivityLog: [],
   powerHistory: [{ year: 750, basePowerLevel: 1500, effectivePL: 1500 }],
 };
@@ -2980,12 +2992,15 @@ export function computeDojoAutoCycleReward(player: PlayerProgress, focus: AutoTr
   const race = getRaceById(player.raceId);
   const formBoost = player.activeFormId === race.baseFormId ? 1 : 1.15;
   const majinStaminaFactor = player.raceId === 'majin' ? 0.85 : 1;
+  const allyMods = getActiveAllyBonuses(player);
+  const potentialBonuses = getPotentialBonuses(player);
   const staminaCost = Math.max(
     1,
     Math.round(
       activeGravity.staminaCost *
         majinStaminaFactor *
-        saiyanTraining.staminaCostMultiplier
+        saiyanTraining.staminaCostMultiplier *
+        allyMods.staminaCostMultiplier
     )
   );
 
@@ -3017,13 +3032,16 @@ export function computeDojoAutoCycleReward(player: PlayerProgress, focus: AutoTr
         afterlifeMultiplier *
         momentumScale *
         mentorMods.drillPLMultiplier *
+        allyMods.plMultiplier *
+        potentialBonuses.basePLMult *
         0.55
     )
   );
   const zeniGain = Math.round(
     55 *
       Math.sqrt(activeGravity.gainBoost) *
-      androidPowerBonus
+      androidPowerBonus *
+      allyMods.zeniMultiplier
   );
 
   let strengthGain = isDivineOrImmortal ? 0 : Math.max(1, Math.round(1.8 * gravityStatScale));
@@ -3057,19 +3075,19 @@ export function computeDojoAutoCycleReward(player: PlayerProgress, focus: AutoTr
 
   strengthGain = Math.max(
     1,
-    Math.round(strengthGain * friezaStrBonus * saiyanTraining.gainMultiplier)
+    Math.round(strengthGain * friezaStrBonus * saiyanTraining.gainMultiplier * potentialBonuses.strEndMult)
   );
   kiGain = Math.max(
     1,
-    Math.round(kiGain * humanKiSpdBonus * saiyanTraining.gainMultiplier)
+    Math.round(kiGain * humanKiSpdBonus * saiyanTraining.gainMultiplier * potentialBonuses.kiMult)
   );
   speedGain = Math.max(
     1,
-    Math.round(speedGain * humanKiSpdBonus * saiyanTraining.gainMultiplier)
+    Math.round(speedGain * humanKiSpdBonus * saiyanTraining.gainMultiplier * potentialBonuses.speedMult)
   );
   enduranceGain = Math.max(
     1,
-    Math.round(enduranceGain * namekEndBonus * saiyanTraining.gainMultiplier)
+    Math.round(enduranceGain * namekEndBonus * saiyanTraining.gainMultiplier * potentialBonuses.strEndMult)
   );
 
   const masteryGain = Math.max(
@@ -3077,7 +3095,8 @@ export function computeDojoAutoCycleReward(player: PlayerProgress, focus: AutoTr
     Math.round(
       4 *
         (player.raceId === 'half_saiyan' ? 1.2 : 1) *
-        saiyanTraining.masteryMultiplier
+        saiyanTraining.masteryMultiplier *
+        allyMods.masteryMultiplier
     )
   );
 
@@ -3088,7 +3107,7 @@ export function computeDojoAutoCycleReward(player: PlayerProgress, focus: AutoTr
     speedGain,
     enduranceGain,
     zeniGain,
-    zenkaiGain: player.raceId === 'saiyan' ? Math.round(6 * 1.15) : 0,
+    zenkaiGain: player.raceId === 'saiyan' ? Math.round(6 * 1.15) + allyMods.zenkaiBonus : 0,
     masteryGain,
     staminaCost,
   };

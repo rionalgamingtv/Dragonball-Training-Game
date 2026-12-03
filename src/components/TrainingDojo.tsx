@@ -32,13 +32,16 @@ import {
 } from '../data/gameData';
 import { getActiveGalaxyPlanet } from '../data/galaxyPlanets';
 import { hasCapsuleTech } from '../data/mentorsData';
+import { getActiveAllyBonuses } from '../data/enhancementsData';
 import {
   ActiveTab,
+  AllyId,
   CapsuleTechId,
   FusionModeId,
   KiTechniqueId,
   LivingMentorId,
   PlayerProgress,
+  PotentialUpgradeId,
   RestMethod,
   TrainingActivityCategory,
   TrainingActivityEntry,
@@ -49,6 +52,7 @@ import { soundEngine } from '../utils/sound';
 import { TrainingDashboard } from './TrainingDashboard';
 import { DojoNewFeatures } from './DojoNewFeatures';
 import { DojoMentorFusionLab } from './DojoMentorFusionLab';
+import { DojoEnhancements } from './DojoEnhancements';
 
 export interface DrillRewardPayload {
   powerGain: number;
@@ -111,6 +115,12 @@ interface TrainingDojoProps {
   onSparWithMentor: () => { summary: string };
   onActivateFusion: (mode: FusionModeId) => { summary: string };
   onBuyCapsuleTech: (techId: CapsuleTechId) => void;
+  onUnlockOrSelectAlly: (allyId: AllyId) => void;
+  onPlantOrHarvestSenzu: () => void;
+  onUpgradeSenzuGarden: () => void;
+  onUpgradePotential: (upgradeId: PotentialUpgradeId) => void;
+  onClaimBounty: (bountyId: string) => void;
+  onRefreshBounties: () => void;
   onNavigateTab?: (tab: ActiveTab) => void;
   onTrainingVisualAction?: (
     pose: WarriorTrainingPose,
@@ -172,6 +182,12 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
   onSparWithMentor,
   onActivateFusion,
   onBuyCapsuleTech,
+  onUnlockOrSelectAlly,
+  onPlantOrHarvestSenzu,
+  onUpgradeSenzuGarden,
+  onUpgradePotential,
+  onClaimBounty,
+  onRefreshBounties,
   onNavigateTab,
   onTrainingVisualAction,
   onUpdateChamberClothing,
@@ -181,6 +197,7 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
   const activeGalaxyPlanet = getActiveGalaxyPlanet(player);
   const activeKaiPlanet = getActiveKaiPlanet(player);
   const saiyanTraining = getSaiyanTrainingModifiers(player);
+  const allyMods = getActiveAllyBonuses(player);
   const saiyanGainMult = saiyanTraining.gainMultiplier;
   const speedPaceMult = trainingSpeed === 'FAST' ? 1.45 : trainingSpeed === 'SLOW' ? 0.7 : 1.0;
   const speedDurationScale = trainingSpeed === 'FAST' ? 0.65 : trainingSpeed === 'SLOW' ? 1.3 : 1.0;
@@ -192,7 +209,8 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
     Math.round(
       activeGravity.staminaCost *
         majinStaminaFactor *
-        saiyanTraining.staminaCostMultiplier
+        saiyanTraining.staminaCostMultiplier *
+        allyMods.staminaCostMultiplier
     )
   );
   const autoCyclePreview = computeDojoAutoCycleReward(player, autoTrainingFocus);
@@ -1167,6 +1185,9 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
             { id: 'dojo-mentors', label: 'Mentors' },
             { id: 'dojo-fusion', label: 'Fusion' },
             { id: 'dojo-capsule-tech', label: 'Capsule Lab' },
+            { id: 'dojo-bounties', label: 'Bounties' },
+            { id: 'dojo-allies', label: 'Allies' },
+            { id: 'dojo-senzu-potential', label: 'Senzu & Core' },
             { id: 'dojo-time-chamber', label: 'Time Chamber' },
             { id: 'dojo-techniques', label: 'Ki Techniques' },
             { id: 'dojo-milestones', label: 'Milestones' },
@@ -2818,6 +2839,17 @@ export const TrainingDojo: React.FC<TrainingDojoProps> = ({
         onBuyCapsuleTech={onBuyCapsuleTech}
       />
 
+      <DojoEnhancements
+        player={player}
+        nowMs={nowMs}
+        onUnlockOrSelectAlly={onUnlockOrSelectAlly}
+        onPlantOrHarvestSenzu={onPlantOrHarvestSenzu}
+        onUpgradeSenzuGarden={onUpgradeSenzuGarden}
+        onUpgradePotential={onUpgradePotential}
+        onClaimBounty={onClaimBounty}
+        onRefreshBounties={onRefreshBounties}
+      />
+
       <DojoNewFeatures
         player={player}
         nowMs={nowMs}
@@ -2947,6 +2979,18 @@ const ACTIVITY_CATEGORY_META: Record<
     accentClass: 'text-sky-300',
     iconBgClass: 'border-sky-500/30 bg-sky-500/10 text-sky-400',
     Icon: Compass,
+  },
+  ALLY: {
+    label: 'Z-Fighter Ally',
+    accentClass: 'text-sky-300',
+    iconBgClass: 'border-sky-500/30 bg-sky-500/10 text-sky-400',
+    Icon: Swords,
+  },
+  BOUNTY: {
+    label: 'Warrior Bounty',
+    accentClass: 'text-emerald-300',
+    iconBgClass: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400',
+    Icon: Award,
   },
 };
 

@@ -225,6 +225,34 @@ export function getPlayerReadinessItems(
     });
   }
 
+  if (
+    typeof player.senzuHarvestReadyAt === 'number' &&
+    player.senzuHarvestReadyAt <= nowMs
+  ) {
+    items.push({
+      id: 'senzu-harvest-ready',
+      tone: 'ready',
+      label: 'Senzu Harvest Ready',
+      detail: 'Korin’s Greenhouse batch is mature and ready to collect.',
+      actionLabel: 'Collect Beans',
+      targetTab: 'DOJO',
+    });
+  }
+
+  const readyBounties = (player.activeBounties ?? []).filter(
+    (b) => !b.claimed && b.progress >= b.target
+  );
+  if (readyBounties.length > 0) {
+    items.push({
+      id: 'bounty-claim-ready',
+      tone: 'ready',
+      label: `${readyBounties.length} Bounty Reward${readyBounties.length > 1 ? 's' : ''} Ready`,
+      detail: `${readyBounties[0].title} completed — claim your Zeni & Base PL!`,
+      actionLabel: 'Claim Bounty',
+      targetTab: 'DOJO',
+    });
+  }
+
   if (player.stamina <= 20) {
     items.push({
       id: 'low-stamina',

@@ -166,12 +166,28 @@ import {
   sanitizeMentorBonds,
   sanitizeUnlockedMentors,
 } from './data/mentorsData';
+import {
+  MAX_POTENTIAL_LEVEL,
+  MAX_SENZU_GARDEN_LEVEL,
+  POTENTIAL_UPGRADES,
+  advanceBounties,
+  generateWarriorBounties,
+  getActiveAllyBonuses,
+  getAllyById,
+  getPotentialBonuses,
+  getPotentialUpgradeCost,
+  getSenzuGardenConfig,
+  sanitizeBounties,
+  sanitizePotentialUpgrades,
+  sanitizeUnlockedAllies,
+} from './data/enhancementsData';
 import { TOURNAMENT_GAP_YEARS } from './data/tournamentData';
 import {
   ActiveShipFlight,
   ActiveTab,
   AfterlifeAutoFocus,
   AfterlifeRealmZone,
+  AllyId,
   CapsuleTechId,
   DragonType,
   FusionModeId,
@@ -186,6 +202,7 @@ import {
   OtherworldTournamentEntry,
   OtherworldTrainingState,
   PlayerProgress,
+  PotentialUpgradeId,
   PowerHistoryEntry,
   RestMethod,
   SagaBoss,
@@ -343,6 +360,13 @@ function createFreshWarriorProgress(
     learnedTechniques: ['kamehameha'],
     equippedTechniques: ['kamehameha'],
     techniqueRanks: { kamehameha: 1 },
+    unlockedAllyIds: [],
+    activeAllyId: null,
+    senzuGardenLevel: 1,
+    senzuHarvestReadyAt: null,
+    potentialUpgrades: sanitizePotentialUpgrades(undefined),
+    activeBounties: generateWarriorBounties(startBasePL),
+    bountiesCompletedCount: 0,
     timeChamberVisits: 0,
     timeChamberStreak: 0,
     timeChamberCooldownUntil: null,
@@ -512,6 +536,13 @@ function loadSavedProgress(): { progress: PlayerProgress; hasSave: boolean } {
       'REALM',
       'BATTLE',
       'WISH',
+      'TECHNIQUE',
+      'CHAMBER',
+      'MENTOR',
+      'FUSION',
+      'SPACE',
+      'ALLY',
+      'BOUNTY',
     ]);
     const trainingActivityLog: TrainingActivityEntry[] = Array.isArray(
       parsed.trainingActivityLog
@@ -1124,6 +1155,24 @@ function loadSavedProgress(): { progress: PlayerProgress; hasSave: boolean } {
       activeSpaceshipId,
       spaceFlightsCompleted: sanitizeFiniteNumber(parsed.spaceFlightsCompleted, 0, 0),
       lightYearsTraveled: sanitizeFiniteNumber(parsed.lightYearsTraveled, 0, 0),
+      unlockedAllyIds: sanitizeUnlockedAllies(parsed.unlockedAllyIds),
+      activeAllyId:
+        typeof parsed.activeAllyId === 'string' &&
+        sanitizeUnlockedAllies(parsed.unlockedAllyIds).includes(parsed.activeAllyId as AllyId)
+          ? (parsed.activeAllyId as AllyId)
+          : null,
+      senzuGardenLevel: Math.max(
+        1,
+        Math.min(MAX_SENZU_GARDEN_LEVEL, sanitizeFiniteNumber(parsed.senzuGardenLevel, 1, 1))
+      ),
+      senzuHarvestReadyAt:
+        typeof parsed.senzuHarvestReadyAt === 'number' &&
+        Number.isFinite(parsed.senzuHarvestReadyAt)
+          ? parsed.senzuHarvestReadyAt
+          : null,
+      potentialUpgrades: sanitizePotentialUpgrades(parsed.potentialUpgrades),
+      activeBounties: sanitizeBounties(parsed.activeBounties, basePowerLevel),
+      bountiesCompletedCount: sanitizeFiniteNumber(parsed.bountiesCompletedCount, 0, 0),
       trainingActivityLog,
       powerHistory: [],
     };
@@ -2073,6 +2122,7 @@ export default function App() {
           zenkaiCount: nextZenkaiCount,
           gravityAcclimation: nextGravityAcclimation,
           totalDrillsCompleted: nextDrillsTotal,
+          activeBounties: advanceBounties(prev.activeBounties, 'DRILLS', 1),
           trainingActivityLog: nextLog,
           formMastery: nextFormMastery,
           powerHistory: prev.powerHistory,
@@ -2546,6 +2596,8 @@ export default function App() {
       const activeGalaxy = getActiveGalaxyPlanet(prev);
       const activeKai = getActiveKaiPlanet(prev);
       const mentorMods = getActiveMentorModifiers(prev);
+      const allyMods = getActiveAllyBonuses(prev);
+      const potentialBonuses = getPotentialBonuses(prev);
       const worldBonus = 1 + (activeGalaxy.powerMultiplier - 1) * 0.25 + (activeKai.powerMultiplier - 1) * 0.16;
 
       const activeGravMultiplier = prev.customGravityMultiplier ?? 1;
@@ -2560,15 +2612,30 @@ export default function App() {
             gravityGainFactor *
             momentumScale *
             worldBonus *
-            mentorMods.drillPLMultiplier
+            mentorMods.drillPLMultiplier *
+            allyMods.plMultiplier *
+            potentialBonuses.basePLMult
         )
       );
-      const strengthGain = isDivineOrImmortal ? 0 : Math.round(reward.strengthGain * friezaStrBonus);
-      const kiGain = isDivineOrImmortal ? 0 : Math.round(reward.kiGain * humanKiSpdBonus);
-      const speedGain = isDivineOrImmortal ? 0 : Math.round(reward.speedGain * humanKiSpdBonus);
-      const enduranceGain = isDivineOrImmortal ? 0 : Math.round(reward.enduranceGain * namekEndBonus);
-      const zeniGain = Math.round(reward.zeniGain * androidPowerBonus * activeGalaxy.zeniMultiplier);
-      const staminaCost = (prev.hasGodhood || prev.hasImmortality) ? 0 : Math.max(1, Math.round(reward.staminaCost));
+      const strengthGain = isDivineOrImmortal
+        ? 0
+        : Math.round(reward.strengthGain * friezaStrBonus * potentialBonuses.strEndMult);
+      const kiGain = isDivineOrImmortal
+        ? 0
+        : Math.round(reward.kiGain * humanKiSpdBonus * potentialBonuses.kiMult);
+      const speedGain = isDivineOrImmortal
+        ? 0
+        : Math.round(reward.speedGain * humanKiSpdBonus * potentialBonuses.speedMult);
+      const enduranceGain = isDivineOrImmortal
+        ? 0
+        : Math.round(reward.enduranceGain * namekEndBonus * potentialBonuses.strEndMult);
+      const zeniGain = Math.round(
+        reward.zeniGain * androidPowerBonus * activeGalaxy.zeniMultiplier * allyMods.zeniMultiplier
+      );
+      const staminaCost =
+        prev.hasGodhood || prev.hasImmortality
+          ? 0
+          : Math.max(1, Math.round(reward.staminaCost * allyMods.staminaCostMultiplier));
       const postStamina = (prev.hasGodhood || prev.hasImmortality) ? prev.stamina : Math.max(0, prev.stamina - staminaCost);
       const activeGrav = getEffectiveGravityConfig(prev);
       const strain = computeGravityStrainRisk(prev, activeGrav.multiplier, postStamina);
@@ -2608,7 +2675,10 @@ export default function App() {
         [activeGrav.multiplier]: nextAcclimation,
       };
 
-      const zenkaiGain = isSaiyan ? Math.round(reward.zenkaiGain * 1.15) + (prevAcclimation < 100 ? 12 : 0) : 0;
+      const allyZenkai = isSaiyan ? getActiveAllyBonuses(prev).zenkaiBonus : 0;
+      const zenkaiGain = isSaiyan
+        ? Math.round(reward.zenkaiGain * 1.15) + (prevAcclimation < 100 ? 12 : 0) + allyZenkai
+        : 0;
 
       let nextBasePL = Math.min(MAX_POWER_LEVEL, prev.basePowerLevel + powerGain);
       let nextZenkai = prev.zenkaiCharge + zenkaiGain;
@@ -2647,7 +2717,10 @@ export default function App() {
           Math.max(
             1,
             Math.round(
-              5 * (prev.raceId === 'half_saiyan' ? 1.2 : 1) * mentorMods.masteryMultiplier
+              5 *
+                (prev.raceId === 'half_saiyan' ? 1.2 : 1) *
+                mentorMods.masteryMultiplier *
+                allyMods.masteryMultiplier
             )
           )
       );
@@ -2750,6 +2823,7 @@ export default function App() {
         maxPushups: Math.max(prev.maxPushups ?? 0, reward.pushupsCount ?? 0),
         maxSitups: Math.max(prev.maxSitups ?? 0, reward.situpsCount ?? 0),
         maxSpeedDrills: Math.max(prev.maxSpeedDrills ?? 0, reward.speedScore ?? 0),
+        activeBounties: advanceBounties(prev.activeBounties, 'DRILLS', 1),
         trainingActivityLog: nextLog,
         formMastery: nextFormMastery,
         otherworldTraining: nextOw,
@@ -2914,6 +2988,7 @@ export default function App() {
           stamina: prev.maxStamina,
           endurance: prev.endurance + 1,
           zenkaiCharge: nextZenkai,
+          activeBounties: advanceBounties(prev.activeBounties, 'REST_OR_HARVEST', 1),
         };
       }
       const currMastery = prev.formMastery[prev.activeFormId] ?? 0;
@@ -2926,6 +3001,7 @@ export default function App() {
           ...prev.formMastery,
           [prev.activeFormId]: Math.min(500, currMastery + 6),
         },
+        activeBounties: advanceBounties(prev.activeBounties, 'REST_OR_HARVEST', 1),
       };
     });
     triggerVisualAction(
@@ -3351,6 +3427,7 @@ export default function App() {
         dragonBallsCollected: earthBalls,
         namekDragonBallsCollected: namekBalls,
         superDragonBallsCollected: superBalls,
+        activeBounties: advanceBounties(prev.activeBounties, 'PLANET_OR_SPAR', 1),
         trainingActivityLog: nextLog,
         otherworldTraining: nextOw,
         powerHistory: prev.powerHistory,
@@ -4053,6 +4130,7 @@ export default function App() {
         formerGrandPriestReadyToChallenge: nextReadyToChallenge,
         isOmniKing: nextIsOmniKing,
         zenoDefeated: nextZenoDefeated,
+        activeBounties: advanceBounties(prev.activeBounties, 'BATTLES', 1),
         trainingActivityLog: recordTrainingActivity(prev.trainingActivityLog, {
           title: activityTitle,
           detail: activityDetail,
@@ -4527,6 +4605,7 @@ export default function App() {
           [prev.activeFormId]: Math.min(500, currentMastery + masteryGain),
         },
         totalDrillsCompleted: prev.totalDrillsCompleted + 1,
+        activeBounties: advanceBounties(prev.activeBounties, 'PLANET_OR_SPAR', 1),
         trainingActivityLog: recordTrainingActivity(prev.trainingActivityLog, {
           title:
             nextBond > currBond
@@ -4639,6 +4718,239 @@ export default function App() {
     showTemporaryBanner(`Installed Capsule Corp Upgrade: ${tech.name}!`);
   };
 
+  const handleUnlockOrSelectAlly = (allyId: AllyId) => {
+    const ally = getAllyById(allyId);
+    if (!ally) return;
+    const unlocked = sanitizeUnlockedAllies(player.unlockedAllyIds);
+    const alreadyUnlocked = unlocked.includes(allyId);
+
+    if (!alreadyUnlocked) {
+      if (player.basePowerLevel < ally.requiredBasePL) {
+        showTemporaryBanner(
+          `Need ${formatPowerNumber(ally.requiredBasePL)} Base PL to recruit ${ally.name}.`
+        );
+        return;
+      }
+      if (player.zeni < ally.costZeni) {
+        showTemporaryBanner(
+          `Need ${ally.costZeni.toLocaleString()} Zeni to recruit ${ally.name}.`
+        );
+        return;
+      }
+    }
+
+    setPlayer((prev) => {
+      const prevUnlocked = sanitizeUnlockedAllies(prev.unlockedAllyIds);
+      const isOwned = prevUnlocked.includes(allyId);
+      if (!isOwned && (prev.basePowerLevel < ally.requiredBasePL || prev.zeni < ally.costZeni)) {
+        return prev;
+      }
+      return {
+        ...prev,
+        zeni: isOwned ? prev.zeni : prev.zeni - ally.costZeni,
+        unlockedAllyIds: isOwned ? prevUnlocked : [...prevUnlocked, allyId],
+        activeAllyId: allyId,
+        trainingActivityLog: recordTrainingActivity(prev.trainingActivityLog, {
+          title: isOwned
+            ? `Assigned Tag-Team Partner: ${ally.name}`
+            : `Recruited Z-Fighter Ally: ${ally.name}`,
+          detail: `${ally.assistName} · ${ally.passiveSummary}`,
+          category: 'ALLY',
+        }),
+      };
+    });
+
+    showTemporaryBanner(
+      alreadyUnlocked
+        ? `Assigned ${ally.name} as your Tag-Team Battle Partner!`
+        : `Recruited ${ally.name}! Tag-Team Assist ready in Saga Battles.`
+    );
+  };
+
+  const handlePlantOrHarvestSenzu = () => {
+    const now = Date.now();
+    const garden = getSenzuGardenConfig(player.senzuGardenLevel);
+    const readyAt = player.senzuHarvestReadyAt ?? null;
+
+    if (typeof readyAt === 'number' && readyAt > now) {
+      showTemporaryBanner('Senzu Pods are still growing in Korin’s Greenhouse.');
+      return;
+    }
+
+    if (typeof readyAt === 'number' && readyAt <= now) {
+      setPlayer((prev) => {
+        const g = getSenzuGardenConfig(prev.senzuGardenLevel);
+        return {
+          ...prev,
+          senzuBeans: prev.senzuBeans + g.beansPerHarvest,
+          senzuHarvestReadyAt: null,
+          activeBounties: advanceBounties(prev.activeBounties, 'REST_OR_HARVEST', 1),
+          trainingActivityLog: recordTrainingActivity(prev.trainingActivityLog, {
+            title: `Harvested +${g.beansPerHarvest} Senzu Bean${g.beansPerHarvest > 1 ? 's' : ''}`,
+            detail: `Korin’s Greenhouse Lv ${g.level}`,
+            category: 'DRILL',
+          }),
+        };
+      });
+      showTemporaryBanner(
+        `Harvested +${garden.beansPerHarvest} fresh Senzu Bean${garden.beansPerHarvest > 1 ? 's' : ''} from Korin’s Greenhouse!`
+      );
+      return;
+    }
+
+    setPlayer((prev) => {
+      const g = getSenzuGardenConfig(prev.senzuGardenLevel);
+      return {
+        ...prev,
+        senzuHarvestReadyAt: now + g.growthDurationMs,
+      };
+    });
+    showTemporaryBanner(
+      `Planted Senzu Batch (Lv ${garden.level}) — ready to harvest in ${Math.round(
+        garden.growthDurationMs / 1000
+      )}s.`
+    );
+  };
+
+  const handleUpgradeSenzuGarden = () => {
+    const currLv = getSenzuGardenConfig(player.senzuGardenLevel).level;
+    if (currLv >= MAX_SENZU_GARDEN_LEVEL) return;
+    const nextCfg = getSenzuGardenConfig(currLv + 1);
+    if (player.basePowerLevel < nextCfg.requiredBasePL || player.zeni < nextCfg.upgradeCostZeni) {
+      showTemporaryBanner(
+        `Need ${formatPowerNumber(nextCfg.requiredBasePL)} Base PL and ${nextCfg.upgradeCostZeni.toLocaleString()} Zeni for Greenhouse Lv ${nextCfg.level}.`
+      );
+      return;
+    }
+
+    setPlayer((prev) => {
+      const lv = getSenzuGardenConfig(prev.senzuGardenLevel).level;
+      if (lv >= MAX_SENZU_GARDEN_LEVEL) return prev;
+      const target = getSenzuGardenConfig(lv + 1);
+      if (prev.basePowerLevel < target.requiredBasePL || prev.zeni < target.upgradeCostZeni) {
+        return prev;
+      }
+      return {
+        ...prev,
+        zeni: prev.zeni - target.upgradeCostZeni,
+        senzuGardenLevel: target.level,
+        trainingActivityLog: recordTrainingActivity(prev.trainingActivityLog, {
+          title: `Upgraded Senzu Greenhouse to Lv ${target.level}`,
+          detail: `+${target.beansPerHarvest} Beans per ${Math.round(target.growthDurationMs / 1000)}s cycle`,
+          category: 'GEAR',
+        }),
+      };
+    });
+    showTemporaryBanner(
+      `Korin’s Greenhouse upgraded to Lv ${nextCfg.level} (+${nextCfg.beansPerHarvest} Senzu per harvest)!`
+    );
+  };
+
+  const handleUpgradePotential = (upgradeId: PotentialUpgradeId) => {
+    const meta = POTENTIAL_UPGRADES.find((u) => u.id === upgradeId);
+    if (!meta) return;
+    const levels = sanitizePotentialUpgrades(player.potentialUpgrades);
+    const currLv = levels[upgradeId];
+    if (currLv >= MAX_POTENTIAL_LEVEL) return;
+    const { costZeni, requiredBasePL } = getPotentialUpgradeCost(meta, currLv);
+    if (player.basePowerLevel < requiredBasePL || player.zeni < costZeni) {
+      showTemporaryBanner(
+        `Need ${formatPowerNumber(requiredBasePL)} Base PL and ${costZeni.toLocaleString()} Zeni for ${meta.name} Lv ${currLv + 1}.`
+      );
+      return;
+    }
+
+    setTransformFlashKey((k) => k + 1);
+    setPlayer((prev) => {
+      const prevLevels = sanitizePotentialUpgrades(prev.potentialUpgrades);
+      const lv = prevLevels[upgradeId];
+      if (lv >= MAX_POTENTIAL_LEVEL) return prev;
+      const cost = getPotentialUpgradeCost(meta, lv);
+      if (prev.basePowerLevel < cost.requiredBasePL || prev.zeni < cost.costZeni) return prev;
+      const nextLv = lv + 1;
+      const maxKiAdd = upgradeId === 'ki_compression' ? 120 : 0;
+      return {
+        ...prev,
+        zeni: prev.zeni - cost.costZeni,
+        maxKi: prev.maxKi + maxKiAdd,
+        potentialUpgrades: {
+          ...prevLevels,
+          [upgradeId]: nextLv,
+        },
+        trainingActivityLog: recordTrainingActivity(prev.trainingActivityLog, {
+          title: `${meta.name} Lv ${nextLv}`,
+          detail: meta.effectLabel,
+          category: 'MASTERY',
+        }),
+      };
+    });
+    showTemporaryBanner(`Awakened ${meta.name} to Lv ${currLv + 1}!`);
+  };
+
+  const handleClaimBounty = (bountyId: string) => {
+    const bounties = sanitizeBounties(player.activeBounties, player.basePowerLevel);
+    const target = bounties.find((b) => b.id === bountyId);
+    if (!target || target.claimed || target.progress < target.target) return;
+
+    setTransformFlashKey((k) => k + 1);
+    setPlayer((prev) => {
+      const prevBounties = sanitizeBounties(prev.activeBounties, prev.basePowerLevel);
+      const found = prevBounties.find((b) => b.id === bountyId);
+      if (!found || found.claimed || found.progress < found.target) return prev;
+      const nextBasePL = Math.min(MAX_POWER_LEVEL, prev.basePowerLevel + found.rewardBasePL);
+      const nextState: PlayerProgress = {
+        ...prev,
+        basePowerLevel: nextBasePL,
+        zeni: prev.zeni + found.rewardZeni,
+        senzuBeans: prev.senzuBeans + found.rewardSenzu,
+        bountiesCompletedCount: (prev.bountiesCompletedCount ?? 0) + 1,
+        activeBounties: prevBounties.map((b) =>
+          b.id === bountyId ? { ...b, claimed: true } : b
+        ),
+        trainingActivityLog: recordTrainingActivity(prev.trainingActivityLog, {
+          title: `Completed Bounty: ${found.title}`,
+          detail: `+${found.rewardZeni.toLocaleString()} Z · +${formatPowerNumber(found.rewardBasePL)} PL`,
+          category: 'BOUNTY',
+        }),
+        powerHistory: prev.powerHistory,
+      };
+      nextState.powerHistory = appendPowerHistory(prev.powerHistory, {
+        year: prev.worldYear,
+        basePowerLevel: nextBasePL,
+        effectivePL: getEffectivePowerLevel(nextState),
+      });
+      return nextState;
+    });
+    showTemporaryBanner(
+      `Bounty Claimed! +${target.rewardZeni.toLocaleString()} Zeni · +${formatPowerNumber(
+        target.rewardBasePL
+      )} Base PL${target.rewardSenzu > 0 ? ` · +${target.rewardSenzu} Senzu` : ''}!`
+    );
+  };
+
+  const handleRefreshBounties = () => {
+    const currBounties = sanitizeBounties(player.activeBounties, player.basePowerLevel);
+    const allClaimed = currBounties.every((b) => b.claimed);
+    const cost = allClaimed ? 0 : 1500;
+    if (player.zeni < cost) {
+      showTemporaryBanner(`Need ${cost.toLocaleString()} Zeni to reroll active bounties.`);
+      return;
+    }
+
+    setPlayer((prev) => {
+      const prevBounties = sanitizeBounties(prev.activeBounties, prev.basePowerLevel);
+      const free = prevBounties.every((b) => b.claimed);
+      const fee = free ? 0 : 1500;
+      if (prev.zeni < fee) return prev;
+      return {
+        ...prev,
+        zeni: prev.zeni - fee,
+        activeBounties: generateWarriorBounties(prev.basePowerLevel),
+      };
+    });
+    showTemporaryBanner('Issued 3 new Warrior Bounties!');
+  };
+
   const handleGrandPriestRematchLoss = () => {
     if (player.hasGodhood || player.hasImmortality) return;
     setShakeKey((k) => k + 1);
@@ -4706,6 +5018,7 @@ export default function App() {
       dragonBallsCollected: dragonType === 'EARTH' ? updated : prev.dragonBallsCollected,
       namekDragonBallsCollected: dragonType === 'NAMEK' ? updated : prev.namekDragonBallsCollected,
       superDragonBallsCollected: dragonType === 'SUPER' ? updated : prev.superDragonBallsCollected,
+      activeBounties: advanceBounties(prev.activeBounties, 'DRAGON_SEARCH', 1),
     }));
 
     const summary = `Radar Lock! Collected the ${foundBall}-Star ${label} (${updated.length}/7).`;
@@ -5953,6 +6266,12 @@ export default function App() {
                   onSparWithMentor={handleSparWithMentor}
                   onActivateFusion={handleActivateFusion}
                   onBuyCapsuleTech={handleBuyCapsuleTech}
+                  onUnlockOrSelectAlly={handleUnlockOrSelectAlly}
+                  onPlantOrHarvestSenzu={handlePlantOrHarvestSenzu}
+                  onUpgradeSenzuGarden={handleUpgradeSenzuGarden}
+                  onUpgradePotential={handleUpgradePotential}
+                  onClaimBounty={handleClaimBounty}
+                  onRefreshBounties={handleRefreshBounties}
                   onNavigateTab={setActiveTab}
                   onTrainingVisualAction={triggerVisualAction}
                   onUpdateChamberClothing={handleUpdateChamberClothing}
