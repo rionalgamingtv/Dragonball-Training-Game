@@ -5,6 +5,8 @@ import {
   formatHeightDisplay,
   formatWeightDisplay,
   getBodyTypeMeta,
+  getOutfitPantsColor,
+  getOutfitStyleMeta,
 } from '../data/characterCreationData';
 import { getRaceById } from '../data/gameData';
 import {
@@ -98,6 +100,7 @@ export const WarriorAppearancePreview: React.FC<WarriorAppearancePreviewProps> =
   weightLbs,
   hairColor,
   eyeColor,
+  outfitStyle = 'turtle_gi',
   outfitPrimaryColor,
   outfitSecondaryColor,
   wristbandStyle = 'turtle_bands',
@@ -114,11 +117,13 @@ export const WarriorAppearancePreview: React.FC<WarriorAppearancePreviewProps> =
 }) => {
   const race = getRaceById(raceId);
   const bodyMeta = getBodyTypeMeta(bodyType);
+  const outfitMeta = getOutfitStyleMeta(outfitStyle);
   const clampedHeight = clampHeightCm(heightCm);
   const clampedWeight = clampWeightLbs(weightLbs);
 
   const skinPalette = getSkinPalette(raceId);
   const outfit = getOutfitPalette(raceId, alignment, outfitPrimaryColor, outfitSecondaryColor);
+  const pantsColor = getOutfitPantsColor(outfitStyle, outfit.primary);
   const auraHex = alignment === 'EVIL' ? '#FB7185' : '#FBBF24';
 
   const bodyBulkFactor =
@@ -192,7 +197,7 @@ export const WarriorAppearancePreview: React.FC<WarriorAppearancePreviewProps> =
           <g
             transform={`translate(130, 292) scale(${1}, ${heightScale}) translate(-130, -292)`}
           >
-            {(raceId === 'saiyan' || raceId === 'half_saiyan') && (
+            {raceId === 'saiyan' && (
               <path
                 d={`M ${130 + hipHalf - 4} 188 C ${130 + hipHalf + 36} 186, ${130 + hipHalf + 42} 150, ${130 + hipHalf + 22} 138`}
                 fill="none"
@@ -202,6 +207,16 @@ export const WarriorAppearancePreview: React.FC<WarriorAppearancePreviewProps> =
               />
             )}
 
+            {(outfitStyle === 'dbz_saiyaman' || outfitStyle === 'dbz_piccolo_cape') &&
+              (!saiyanArmorStyle || saiyanArmorStyle === 'none') && (
+                <path
+                  d={`M ${130 - shoulderHalf + 2} 106 L ${130 - shoulderHalf - 18} 252 Q 130 264 ${130 + shoulderHalf + 18} 252 L ${130 + shoulderHalf - 2} 106 Z`}
+                  fill={outfitStyle === 'dbz_saiyaman' ? '#DC2626' : '#F8FAFC'}
+                  stroke="#0F172A"
+                  strokeWidth="1.6"
+                />
+              )}
+
             {/* Legs */}
             <rect
               x={130 - hipHalf + 2}
@@ -209,7 +224,7 @@ export const WarriorAppearancePreview: React.FC<WarriorAppearancePreviewProps> =
               width={legWidth}
               height="68"
               rx="6"
-              fill={outfit.primary}
+              fill={pantsColor}
               stroke="#0F172A"
               strokeWidth="1.5"
             />
@@ -219,7 +234,7 @@ export const WarriorAppearancePreview: React.FC<WarriorAppearancePreviewProps> =
               width={legWidth}
               height="68"
               rx="6"
-              fill={outfit.primary}
+              fill={pantsColor}
               stroke="#0F172A"
               strokeWidth="1.5"
             />
@@ -261,33 +276,27 @@ export const WarriorAppearancePreview: React.FC<WarriorAppearancePreviewProps> =
               </>
             )}
 
-            {/* Arms */}
-            <rect
-              x={130 - shoulderHalf - armWidth + 4}
-              y="108"
-              width={armWidth}
-              height="76"
-              rx="6"
+            {/* Arms cleanly attached to shoulders */}
+            <path
+              d={`M ${130 - shoulderHalf + 5} 105 Q ${130 - shoulderHalf - armWidth + 2} 104, ${130 - shoulderHalf - armWidth + 2} 118 L ${130 - shoulderHalf - armWidth + 2} 178 Q ${130 - shoulderHalf - armWidth + 2} 184, ${130 - shoulderHalf - armWidth + 8} 184 Q ${130 - shoulderHalf + 3} 184, ${130 - shoulderHalf + 3} 178 L ${130 - shoulderHalf + 5} 122 Z`}
               fill={skinPalette.skin}
               stroke="#0F172A"
               strokeWidth="1.5"
+              strokeLinejoin="round"
             />
-            <rect
-              x={130 + shoulderHalf - 4}
-              y="108"
-              width={armWidth}
-              height="76"
-              rx="6"
+            <path
+              d={`M ${130 + shoulderHalf - 5} 105 Q ${130 + shoulderHalf + armWidth - 2} 104, ${130 + shoulderHalf + armWidth - 2} 118 L ${130 + shoulderHalf + armWidth - 2} 178 Q ${130 + shoulderHalf + armWidth - 2} 184, ${130 + shoulderHalf + armWidth - 8} 184 Q ${130 + shoulderHalf - 3} 184, ${130 + shoulderHalf - 3} 178 L ${130 + shoulderHalf - 5} 122 Z`}
               fill={skinPalette.skin}
               stroke="#0F172A"
               strokeWidth="1.5"
+              strokeLinejoin="round"
             />
 
             {/* Wristbands */}
             {wristbandStyle && wristbandStyle !== 'none' && (
               <>
                 <rect
-                  x={130 - shoulderHalf - armWidth + 3}
+                  x={130 - shoulderHalf - armWidth + 1.5}
                   y="160"
                   width={armWidth + 2}
                   height="14"
@@ -297,7 +306,7 @@ export const WarriorAppearancePreview: React.FC<WarriorAppearancePreviewProps> =
                   strokeWidth="1"
                 />
                 <rect
-                  x={130 + shoulderHalf - 5}
+                  x={130 + shoulderHalf - 3.5}
                   y="160"
                   width={armWidth + 2}
                   height="14"
@@ -308,8 +317,8 @@ export const WarriorAppearancePreview: React.FC<WarriorAppearancePreviewProps> =
                 />
                 {wristbandStyle === 'spiked_guards' && (
                   <>
-                    <circle cx={130 - shoulderHalf - armWidth + 3} cy="167" r="2" fill="#F8FAFC" />
-                    <circle cx={130 + shoulderHalf - 1} cy="167" r="2" fill="#F8FAFC" />
+                    <circle cx={130 - shoulderHalf - armWidth + 2} cy="167" r="2" fill="#F8FAFC" />
+                    <circle cx={130 + shoulderHalf + 0.5} cy="167" r="2" fill="#F8FAFC" />
                   </>
                 )}
               </>
@@ -318,16 +327,47 @@ export const WarriorAppearancePreview: React.FC<WarriorAppearancePreviewProps> =
             {/* Torso / Gi */}
             <path
               d={`M ${130 - shoulderHalf} 104 L ${130 + shoulderHalf} 104 L ${130 + waistHalf} 174 L ${130 + hipHalf} 198 L ${130 - hipHalf} 198 L ${130 - waistHalf} 174 Z`}
-              fill={outfit.primary}
+              fill={
+                outfitStyle === 'dbz_majin_pants' ||
+                outfitStyle === 'gt_ssj4_pants' ||
+                outfitStyle === 'dbz_metamoran' ||
+                outfitStyle === 'dbs_mui_torn'
+                  ? skinPalette.skin
+                  : outfit.primary
+              }
               stroke="#0F172A"
               strokeWidth="1.8"
             />
 
-            {/* Under-shirt V neck + chest definition */}
-            <polygon
-              points={`116,104 144,104 130,130`}
-              fill={outfit.trim}
-            />
+            {/* Style-specific chest/collar/jacket overlays */}
+            {outfitStyle === 'dbz_metamoran' ? (
+              <>
+                <path d={`M ${130 - shoulderHalf} 104 L 120 104 L 122 158 L ${130 - waistHalf} 158 Z`} fill="#0F172A" stroke="#0F172A" strokeWidth="1.4" />
+                <path d={`M ${130 + shoulderHalf} 104 L 140 104 L 138 158 L ${130 + waistHalf} 158 Z`} fill="#0F172A" stroke="#0F172A" strokeWidth="1.4" />
+                <rect x={130 - shoulderHalf + 2} y="102" width="14" height="10" rx="3" fill={outfit.trim} stroke="#0F172A" strokeWidth="1.2" />
+                <rect x={130 + shoulderHalf - 16} y="102" width="14" height="10" rx="3" fill={outfit.trim} stroke="#0F172A" strokeWidth="1.2" />
+              </>
+            ) : outfitStyle === 'dbs_trunks_scarf' ? (
+              <>
+                <polygon points="122,104 138,104 136,170 124,170" fill="#111827" />
+                <path d="M 114 104 Q 130 120 146 104 L 140 118 L 120 118 Z" fill="#DC2626" stroke="#0F172A" strokeWidth="1.2" />
+              </>
+            ) : (
+              <polygon
+                points={`116,104 144,104 130,130`}
+                fill={outfit.trim}
+              />
+            )}
+
+            {/* DBS Broly Ba Fur Waist Pelt */}
+            {outfitStyle === 'dbs_broly_armor' && (
+              <path
+                d={`M ${130 - waistHalf - 3} 168 L ${130 + waistHalf + 3} 168 L ${130 + hipHalf + 6} 206 L 146 196 L 130 208 L 114 196 L ${130 - hipHalf - 6} 206 Z`}
+                fill="#84CC16"
+                stroke="#0F172A"
+                strokeWidth="1.6"
+              />
+            )}
 
             {/* Saiyan Armor Overlay if equipped */}
             {saiyanArmorStyle && saiyanArmorStyle !== 'none' && (
@@ -338,8 +378,26 @@ export const WarriorAppearancePreview: React.FC<WarriorAppearancePreviewProps> =
                   stroke="#0F172A"
                   strokeWidth="1.8"
                 />
-                <rect x="114" y="106" width="10" height="24" rx="3" fill="#FACC15" stroke="#0F172A" strokeWidth="1.2" />
-                <rect x="136" y="106" width="10" height="24" rx="3" fill="#FACC15" stroke="#0F172A" strokeWidth="1.2" />
+                <rect
+                  x="114"
+                  y="106"
+                  width="10"
+                  height="24"
+                  rx="3"
+                  fill={saiyanArmorStyle === 'armor_broly' ? '#84CC16' : saiyanArmorStyle === 'armor_whis' ? '#1E293B' : '#FACC15'}
+                  stroke="#0F172A"
+                  strokeWidth="1.2"
+                />
+                <rect
+                  x="136"
+                  y="106"
+                  width="10"
+                  height="24"
+                  rx="3"
+                  fill={saiyanArmorStyle === 'armor_broly' ? '#84CC16' : saiyanArmorStyle === 'armor_whis' ? '#1E293B' : '#FACC15'}
+                  stroke="#0F172A"
+                  strokeWidth="1.2"
+                />
                 {saiyanArmorStyle === 'armor_shoulder_pads' && (
                   <>
                     <path d={`M ${130 - shoulderHalf - 6} 108 L ${130 - shoulderHalf + 6} 98 L ${130 - shoulderHalf + 16} 112 Z`} fill={saiyanArmorColor} stroke="#0F172A" strokeWidth="1.4" />
@@ -350,14 +408,16 @@ export const WarriorAppearancePreview: React.FC<WarriorAppearancePreviewProps> =
             )}
 
             {/* Sash / Belt */}
-            <rect
-              x={130 - waistHalf - 2}
-              y="170"
-              width={(waistHalf + 2) * 2}
-              height="11"
-              rx="3"
-              fill={outfit.belt}
-            />
+            {outfitStyle !== 'dbs_broly_armor' && (
+              <rect
+                x={130 - waistHalf - 2}
+                y="170"
+                width={(waistHalf + 2) * 2}
+                height="11"
+                rx="3"
+                fill={outfitStyle === 'gt_goku_gi' ? '#F8FAFC' : outfit.belt}
+              />
+            )}
 
             {/* Neck */}
             <rect
@@ -465,7 +525,7 @@ export const WarriorAppearancePreview: React.FC<WarriorAppearancePreviewProps> =
             {displayName}
           </h3>
           <span className={`text-xs font-semibold whitespace-nowrap ${race.accentText}`}>
-            {race.shortName}
+            {race.shortName} · {outfitMeta.era}
           </span>
         </div>
 

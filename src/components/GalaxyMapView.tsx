@@ -2,14 +2,15 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
-  Compass,
   Crown,
   Flame,
   Globe2,
   Lock,
   Rocket,
+  Shield,
   ShieldAlert,
   Swords,
+  Zap,
 } from 'lucide-react';
 import {
   ASSETS,
@@ -19,9 +20,11 @@ import {
 } from '../data/gameData';
 import {
   GALAXY_PLANETS,
+  canDestroyGalaxyPlanet,
   computePlanetaryTrainingReward,
   getActiveGalaxyPlanet,
   getGalaxyPlanetById,
+  isGalaxyPlanetDestroyed,
 } from '../data/galaxyPlanets';
 import {
   getPlanetStoryConfig,
@@ -50,6 +53,7 @@ interface GalaxyMapViewProps {
   onBuyOrSelectSpaceship: (shipId: SpaceshipId) => void;
   onTrainOnPlanet: (planet: GalaxyPlanet) => { summary: string } | void;
   onChallengePlanetBoss: (bossId: string, isRematch?: boolean) => void;
+  onDestroyPlanet: (planetId: string) => void;
 }
 
 const PLANET_SIZE_PX: Record<GalaxyPlanet['planetSize'], number> = {
@@ -83,7 +87,28 @@ const PlanetSphereGraphic: React.FC<{
   planet: GalaxyPlanet;
   sizePx: number;
   isLocked: boolean;
-}> = ({ planet, sizePx, isLocked }) => {
+  isDestroyed?: boolean;
+}> = ({ planet, sizePx, isLocked, isDestroyed = false }) => {
+  if (isDestroyed) {
+    return (
+      <div
+        className="relative flex items-center justify-center transition-transform duration-200 group-hover:scale-110"
+        style={{ width: sizePx, height: sizePx }}
+      >
+        <svg viewBox="0 0 64 64" className="h-full w-full overflow-visible" aria-hidden="true">
+          <circle cx="32" cy="32" r="24" fill="rgba(249,115,22,0.12)" />
+          <polygon points="14,16 30,10 34,26 18,30" fill="#475569" stroke="#F97316" strokeWidth="1.4" />
+          <polygon points="36,12 52,20 44,34 32,28" fill="#334155" stroke="#EF4444" strokeWidth="1.4" />
+          <polygon points="10,34 26,32 24,50 14,46" fill="#334155" stroke="#FB923C" strokeWidth="1.3" />
+          <polygon points="30,36 50,38 46,54 28,50" fill="#1E293B" stroke="#EF4444" strokeWidth="1.4" />
+          <circle cx="32" cy="32" r="5" fill="#F97316" opacity="0.85" />
+          <circle cx="22" cy="22" r="2.2" fill="#FCA5A5" />
+          <circle cx="44" cy="46" r="2" fill="#FDBA74" />
+        </svg>
+      </div>
+    );
+  }
+
   return (
     <div
       className="relative flex items-center justify-center transition-transform duration-200 group-hover:scale-110"
@@ -151,6 +176,7 @@ export const GalaxyMapView: React.FC<GalaxyMapViewProps> = ({
   onBuyOrSelectSpaceship,
   onTrainOnPlanet,
   onChallengePlanetBoss,
+  onDestroyPlanet,
 }) => {
   const [eraFilter, setEraFilter] = useState<EraFilter>('ALL');
   const [selectedPlanetId, setSelectedPlanetId] = useState<string>(
@@ -159,6 +185,8 @@ export const GalaxyMapView: React.FC<GalaxyMapViewProps> = ({
   const [mapBgFailed, setMapBgFailed] = useState(false);
   const [lastPlanetSummary, setLastPlanetSummary] = useState<string | null>(null);
   const [mapFlightProgress, setMapFlightProgress] = useState<number>(0);
+  const [confirmDestroyId, setConfirmDestroyId] = useState<string | null>(null);
+  const [explodingPlanetId, setExplodingPlanetId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!activeFlight) {
@@ -195,6 +223,9 @@ export const GalaxyMapView: React.FC<GalaxyMapViewProps> = ({
 
   const selectedUnlocked = player.unlockedGalaxyPlanetIds.includes(selectedPlanet.id);
   const selectedActive = player.activeGalaxyPlanetId === selectedPlanet.id;
+  const selectedDestroyed = isGalaxyPlanetDestroyed(player, selectedPlanet.id);
+  const selectedCanDestroy = canDestroyGalaxyPlanet(selectedPlanet.id);
+  const destroyedCount = player.destroyedGalaxyPlanetIds?.length ?? 0;
   const selectedMeetsPL = player.basePowerLevel >= selectedPlanet.requiredBasePL;
   const selectedCanAfford = player.zeni >= selectedPlanet.travelCostZeni;
   const selectedCanUnlock = !selectedUnlocked && selectedMeetsPL && selectedCanAfford;
@@ -239,6 +270,14 @@ export const GalaxyMapView: React.FC<GalaxyMapViewProps> = ({
               <span className="font-mono-tabular text-emerald-300">
                 {defeatedPlanetBossCount} / {GALAXY_PLANETS.length} Planet Bosses Defeated
               </span>
+              {destroyedCount > 0 && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-mono-tabular text-rose-400">
+                    {destroyedCount} Destroyed
+                  </span>
+                </>
+              )}
             </div>
             <h2 className="font-display text-2xl tracking-wide text-white mt-0.5 [text-wrap:balance]">
               Physical Galaxy Map &amp; Planetary Bosses
@@ -405,7 +444,11 @@ export const GalaxyMapView: React.FC<GalaxyMapViewProps> = ({
                 {HYPERLANE_CONNECTIONS.map(([fromId, toId]) => {
                   const fromP = getGalaxyPlanetById(fromId);
                   const toP = getGalaxyPlanetById(toId);
+                  const anyDestroyed =
+                    isGalaxyPlanetDestroyed(player, fromId) ||
+                    isGalaxyPlanetDestroyed(player, toId);
                   const bothUnlocked =
+                    !anyDestroyed &&
                     player.unlockedGalaxyPlanetIds.includes(fromId) &&
                     player.unlockedGalaxyPlanetIds.includes(toId);
                   const matchesEra =
@@ -421,7 +464,9 @@ export const GalaxyMapView: React.FC<GalaxyMapViewProps> = ({
                       x2={toP.mapX * 10}
                       y2={toP.mapY * 5.6}
                       stroke={
-                        bothUnlocked
+                        anyDestroyed
+                          ? 'rgba(239, 68, 68, 0.25)'
+                          : bothUnlocked
                           ? 'rgba(250, 204, 21, 0.42)'
                           : 'rgba(148, 163, 184, 0.22)'
                       }
@@ -475,6 +520,8 @@ export const GalaxyMapView: React.FC<GalaxyMapViewProps> = ({
                 const unlocked = player.unlockedGalaxyPlanetIds.includes(planet.id);
                 const isActive = player.activeGalaxyPlanetId === planet.id;
                 const isSelected = selectedPlanet.id === planet.id;
+                const isDestroyed = isGalaxyPlanetDestroyed(player, planet.id);
+                const isExploding = explodingPlanetId === planet.id;
                 const bossDefeated = player.defeatedBossIds.includes(planet.bossId);
                 const planetStory = getPlanetStoryProgress(player, planet.id);
                 const isExiled = planetStory.status === 'EXILED';
@@ -489,8 +536,9 @@ export const GalaxyMapView: React.FC<GalaxyMapViewProps> = ({
                     onClick={() => {
                       soundEngine.playClick();
                       setSelectedPlanetId(planet.id);
+                      setConfirmDestroyId(null);
                     }}
-                    aria-label={`${planet.name} — Boss: ${planet.bossName}`}
+                    aria-label={`${planet.name}${isDestroyed ? ' (Destroyed)' : ''} — Boss: ${planet.bossName}`}
                     style={{
                       left: `${planet.mapX}%`,
                       top: `${planet.mapY}%`,
@@ -500,6 +548,17 @@ export const GalaxyMapView: React.FC<GalaxyMapViewProps> = ({
                     } ${isSelected ? 'z-20' : ''}`}
                   >
                     <div className="relative flex items-center justify-center">
+                      {isExploding && (
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute rounded-full bg-orange-500/75 blur-sm animate-battle-impact-burst"
+                          style={{
+                            width: sizePx + 36,
+                            height: sizePx + 36,
+                          }}
+                        />
+                      )}
+
                       {/* Selected Reticle Ring */}
                       {isSelected && (
                         <span
@@ -513,7 +572,7 @@ export const GalaxyMapView: React.FC<GalaxyMapViewProps> = ({
                       )}
 
                       {/* Exiled Blockade Ring */}
-                      {isExiled && (
+                      {isExiled && !isDestroyed && (
                         <span
                           aria-hidden="true"
                           className="pointer-events-none absolute rounded-full border border-rose-500/85"
@@ -525,7 +584,7 @@ export const GalaxyMapView: React.FC<GalaxyMapViewProps> = ({
                       )}
 
                       {/* Docked Ship Ring */}
-                      {isActive && (
+                      {isActive && !isDestroyed && (
                         <span
                           aria-hidden="true"
                           className="pointer-events-none absolute rounded-full border border-emerald-400/90"
@@ -540,10 +599,18 @@ export const GalaxyMapView: React.FC<GalaxyMapViewProps> = ({
                         planet={planet}
                         sizePx={sizePx}
                         isLocked={!unlocked || isExiled}
+                        isDestroyed={isDestroyed}
                       />
 
                       {/* Corner State Marker */}
-                      {!unlocked ? (
+                      {isDestroyed ? (
+                        <span
+                          aria-hidden="true"
+                          className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-rose-950 border border-orange-500 text-orange-300"
+                        >
+                          <Flame className="h-2.5 w-2.5" />
+                        </span>
+                      ) : !unlocked ? (
                         <span
                           aria-hidden="true"
                           className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-slate-950/90 border border-slate-700 text-slate-400"
@@ -584,7 +651,9 @@ export const GalaxyMapView: React.FC<GalaxyMapViewProps> = ({
                     {/* Planet Label */}
                     <span
                       className={`mt-1.5 px-1.5 py-0.5 rounded text-[11px] font-semibold leading-tight whitespace-nowrap ${
-                        isSelected
+                        isDestroyed
+                          ? 'bg-rose-950/90 text-orange-300 border border-orange-500/40 line-through'
+                          : isSelected
                           ? 'bg-slate-950/90 text-amber-300 border border-amber-400/50'
                           : isExiled
                           ? 'bg-rose-950/90 text-rose-200 border border-rose-500/40'
@@ -680,12 +749,13 @@ export const GalaxyMapView: React.FC<GalaxyMapViewProps> = ({
                 planet={selectedPlanet}
                 sizePx={46}
                 isLocked={!selectedUnlocked}
+                isDestroyed={selectedDestroyed}
               />
               <div className="min-w-0">
                 <p className="text-[11px] font-semibold text-slate-400 truncate">
                   {selectedPlanet.era} · {selectedPlanet.quadrant}
                 </p>
-                <h3 className={`font-display text-xl tracking-wide truncate ${selectedPlanet.accentText}`}>
+                <h3 className={`font-display text-xl tracking-wide truncate ${selectedDestroyed ? 'text-orange-300 line-through' : selectedPlanet.accentText}`}>
                   {selectedPlanet.name}
                 </h3>
                 <p className="text-[11px] text-slate-400">{selectedPlanet.gravityLabel}</p>
@@ -694,7 +764,9 @@ export const GalaxyMapView: React.FC<GalaxyMapViewProps> = ({
 
             <span
               className={`font-mono-tabular text-xs font-bold whitespace-nowrap shrink-0 ${
-                selectedExiled
+                selectedDestroyed
+                  ? 'text-orange-400'
+                  : selectedExiled
                   ? 'text-rose-400'
                   : selectedStoryProgress.status === 'REMATCH_READY'
                   ? 'text-amber-300'
@@ -705,7 +777,9 @@ export const GalaxyMapView: React.FC<GalaxyMapViewProps> = ({
                   : 'text-slate-400'
               }`}
             >
-              {selectedExiled && selectedPlanet.id === 'dbz_vegeta'
+              {selectedDestroyed
+                ? 'DESTROYED'
+                : selectedExiled && selectedPlanet.id === 'dbz_vegeta'
                 ? 'WASTES OF VEGETA'
                 : selectedExiled
                 ? 'EXILED'
@@ -873,9 +947,21 @@ export const GalaxyMapView: React.FC<GalaxyMapViewProps> = ({
             </div>
           </div>
 
-          {/* Unlock Requirements or Travel / Train Actions */}
+          {/* Unlock Requirements or Travel / Train / Destruction Actions */}
           <div className="space-y-2.5 border-t border-slate-800 pt-3">
-            {!selectedUnlocked ? (
+            {selectedDestroyed ? (
+              <div className="rounded-lg border border-orange-500/50 bg-orange-950/30 p-3.5 space-y-1.5">
+                <p className="text-xs font-bold text-orange-300 flex items-center gap-1.5">
+                  <Flame className="h-3.5 w-3.5 shrink-0" />
+                  Planet Obliterated into Debris
+                </p>
+                <p className="text-xs text-slate-200 leading-relaxed">
+                  {selectedPlanet.name.split(' (')[0]} was blown up. Landing and planetary training are impossible until you wish it back with the{' '}
+                  <strong className="text-teal-300">Namekian</strong> or{' '}
+                  <strong className="text-amber-300">Super Dragon Balls</strong>.
+                </p>
+              </div>
+            ) : !selectedUnlocked ? (
               <>
                 <div className="flex items-center justify-between text-xs font-mono-tabular">
                   <span className={selectedMeetsPL ? 'text-emerald-400' : 'text-rose-300'}>
@@ -973,6 +1059,68 @@ export const GalaxyMapView: React.FC<GalaxyMapViewProps> = ({
                 </button>
               </div>
             )}
+
+            {/* Planetary Destruction Action */}
+            {!selectedDestroyed && (
+              <div className="pt-1">
+                {!selectedCanDestroy ? (
+                  <div className="flex items-center gap-2 rounded-lg border border-cyan-500/35 bg-cyan-950/20 px-3 py-2 text-[11px] text-cyan-200">
+                    <Shield className="h-3.5 w-3.5 shrink-0 text-cyan-300" />
+                    <span>
+                      Protected Realm (Kais, Beerus &amp; Omni-King Palace) — cannot be blown up.
+                    </span>
+                  </div>
+                ) : confirmDestroyId === selectedPlanet.id ? (
+                  <div className="rounded-lg border border-rose-500/60 bg-rose-950/35 p-3 space-y-2">
+                    <p className="text-[11px] font-semibold text-rose-200">
+                      Obliterate {selectedPlanet.name.split(' (')[0]}? Only Namekian or Super Dragon Balls can bring it back.
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={Boolean(activeFlight)}
+                        onClick={() => {
+                          setConfirmDestroyId(null);
+                          setExplodingPlanetId(selectedPlanet.id);
+                          window.setTimeout(() => {
+                            setExplodingPlanetId((curr) =>
+                              curr === selectedPlanet.id ? null : curr
+                            );
+                          }, 700);
+                          onDestroyPlanet(selectedPlanet.id);
+                        }}
+                        className="flex-1 rounded-lg bg-rose-600 px-3 py-2 text-xs font-bold text-white hover:bg-rose-500 disabled:opacity-45 transition-colors whitespace-nowrap"
+                      >
+                        Confirm Blow Up
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundEngine.playClick();
+                          setConfirmDestroyId(null);
+                        }}
+                        className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-semibold text-slate-300 hover:text-white transition-colors whitespace-nowrap"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={Boolean(activeFlight)}
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setConfirmDestroyId(selectedPlanet.id);
+                    }}
+                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-rose-500/45 bg-rose-950/30 px-4 py-2 text-xs font-bold text-rose-200 hover:bg-rose-900/45 disabled:opacity-45 transition-colors whitespace-nowrap"
+                  >
+                    <Zap className="h-3.5 w-3.5 text-orange-400" />
+                    Blow Up {selectedPlanet.name.split(' (')[0]}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Dedicated Planet Boss Dossier */}
@@ -1017,6 +1165,7 @@ export const GalaxyMapView: React.FC<GalaxyMapViewProps> = ({
 
             <button
               type="button"
+              disabled={selectedDestroyed}
               onClick={() => {
                 soundEngine.playClick();
                 onChallengePlanetBoss(
@@ -1024,14 +1173,16 @@ export const GalaxyMapView: React.FC<GalaxyMapViewProps> = ({
                   selectedStoryProgress.status === 'REMATCH_READY'
                 );
               }}
-              className={`inline-flex w-full items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-xs font-bold transition-colors whitespace-nowrap ${
+              className={`inline-flex w-full items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-xs font-bold transition-colors whitespace-nowrap disabled:opacity-45 disabled:cursor-not-allowed ${
                 selectedExiled
                   ? 'bg-rose-500 text-white hover:bg-rose-400'
                   : 'border border-rose-500/50 bg-rose-500/15 text-rose-200 hover:bg-rose-500/25'
               }`}
             >
               <Swords className="h-3.5 w-3.5" />
-              {selectedExiled && selectedPlanet.id === 'dbz_vegeta'
+              {selectedDestroyed
+                ? 'Planet Destroyed — Restore to Challenge'
+                : selectedExiled && selectedPlanet.id === 'dbz_vegeta'
                 ? 'Challenge King Vegeta for the Throne'
                 : selectedExiled
                 ? `Challenge ${selectedPlanet.bossName.split(' (')[0]} to Lift Exile`

@@ -1,5 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { EyeOff, Shield, Sparkles, Swords, Wind, Zap } from 'lucide-react';
+import { EyeOff, Shield, Shirt, Sparkles, Swords, Wind, Zap } from 'lucide-react';
+import {
+  DragonBallOutfitEra,
+  OUTFIT_ERA_LABELS,
+  OUTFIT_STYLE_OPTIONS,
+  buildOutfitSwitchPatch,
+  isBareTorsoOutfitId,
+  isShortsOutfitId,
+} from '../data/characterCreationData';
 import {
   AGE_TRANSFORMATION_LOCK_AGE,
   ASSETS,
@@ -12,6 +20,9 @@ import {
   getActivePlayerForm,
   getAvailableFormsForPlayer,
   getDefaultAlignmentForRace,
+  getEffectiveAfterlifeClothing,
+  getEffectiveBattleClothing,
+  getEffectiveChamberClothing,
   getEffectivePowerLevel,
   getEffectiveStats,
   getFormById,
@@ -36,9 +47,11 @@ interface FighterStageProps {
   shakeKey: number;
   visualAction?: WarriorVisualAction | null;
   autoTrainingActive?: boolean;
+  isAutoSleeping?: boolean;
   onSelectForm: (formId: SaiyanFormId) => { ok: boolean; message: string } | void;
   onSelectKaiokenMultiplier: (multiplier: number) => void;
   onSetSuppressedPowerLevel: (targetPL: number | null) => void;
+  onUpdateChamberClothing?: (updater: (prev: PlayerProgress) => Partial<PlayerProgress>) => void;
   onNavigateTab?: (tab: ActiveTab) => void;
 }
 
@@ -51,6 +64,7 @@ interface Particle {
   alpha: number;
   life: number;
   maxLife: number;
+  kind: 'FLAME' | 'STARDUST' | 'GUST';
 }
 
 export const FighterStage: React.FC<FighterStageProps> = ({
@@ -60,9 +74,11 @@ export const FighterStage: React.FC<FighterStageProps> = ({
   shakeKey,
   visualAction,
   autoTrainingActive = false,
+  isAutoSleeping = false,
   onSelectForm,
   onSelectKaiokenMultiplier,
   onSetSuppressedPowerLevel,
+  onUpdateChamberClothing,
   onNavigateTab,
 }) => {
   const race = getRaceById(player.raceId);
@@ -160,21 +176,25 @@ export const FighterStage: React.FC<FighterStageProps> = ({
 
   const isVisualActionActive = Boolean(visualAction && visualAction.expiresAt > Date.now());
   const isStagePreviewActive = Boolean(stagePreview && stagePreview.expiresAt > Date.now());
-  const resolvedPose: WarriorTrainingPose = isVisualActionActive
-    ? visualAction!.pose
-    : isStagePreviewActive
+  const resolvedPose: WarriorTrainingPose = isStagePreviewActive
     ? stagePreview!.pose
     : showShockwave
     ? 'TRANSFORMING'
+    : isAutoSleeping
+    ? 'SLEEP'
+    : isVisualActionActive
+    ? visualAction!.pose
     : autoTrainingActive
     ? 'GRAVITY'
     : 'IDLE';
-  const resolvedPoseLabel = isVisualActionActive
-    ? visualAction!.label
-    : isStagePreviewActive
+  const resolvedPoseLabel = isStagePreviewActive
     ? stagePreview!.label
     : showShockwave
     ? `Transforming · ${activeForm.shortName}`
+    : isAutoSleeping
+    ? `Auto-Sleeping · ${Math.round(player.stamina)}/${player.maxStamina} Stamina`
+    : isVisualActionActive
+    ? visualAction!.label
     : autoTrainingActive
     ? 'Auto-Training Active'
     : null;
@@ -219,7 +239,7 @@ export const FighterStage: React.FC<FighterStageProps> = ({
     return () => window.clearTimeout(timer);
   }, [shakeKey]);
 
-  // Lightweight 60fps Aura Particle Canvas
+  // Enhanced 60fps Transformation Aura Particle Canvas (Flame Wisps, Stardust, Gusts & Lightning)
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -236,23 +256,66 @@ export const FighterStage: React.FC<FighterStageProps> = ({
 
     let rafId = 0;
     const particles: Particle[] = [];
-    const spawnCount = activeForm.id === 'base' ? 1 : activeForm.multiplier >= 100 ? 3 : 2;
+    const isTransformed = activeForm.id !== 'base' && activeForm.multiplier > 1;
+    const isDivineOrStardust =
+      activeForm.id === 'ssb' ||
+      activeForm.id === 'ssb_kaioken' ||
+      activeForm.id === 'ssg' ||
+      activeForm.id === 'ui' ||
+      activeForm.id === 'human_ui' ||
+      activeForm.id === 'half_beast' ||
+      activeForm.id === 'fr_golden' ||
+      activeForm.id === 'fr_true_golden' ||
+      activeForm.id === 'fr_black';
+    const spawnCount = !isTransformed ? 1 : activeForm.multiplier >= 100 ? 4 : 3;
 
     const render = () => {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
       for (let i = 0; i < spawnCount; i++) {
-        if (particles.length < 48) {
-          particles.push({
-            x: canvas.width * (0.25 + Math.random() * 0.5),
-            y: canvas.height * (0.72 + Math.random() * 0.22),
-            vx: (Math.random() - 0.5) * 0.9,
-            vy: -(1.2 + Math.random() * 2.2),
-            size: 1.5 + Math.random() * 3,
-            alpha: 0.75,
-            life: 0,
-            maxLife: 36 + Math.random() * 28,
-          });
+        if (particles.length < 72) {
+          const roll = Math.random();
+          if (roll < 0.18 && isTransformed) {
+            // Sweeping ground wind gust outward from feet
+            const goRight = Math.random() >= 0.5;
+            particles.push({
+              x: canvas.width * (0.44 + (Math.random() - 0.5) * 0.14),
+              y: canvas.height * (0.86 + Math.random() * 0.08),
+              vx: (goRight ? 1 : -1) * (1.8 + Math.random() * 2.2),
+              vy: -(0.15 + Math.random() * 0.35),
+              size: 10 + Math.random() * 14,
+              alpha: 0.52,
+              life: 0,
+              maxLife: 24 + Math.random() * 14,
+              kind: 'GUST',
+            });
+          } else if (roll < (isDivineOrStardust ? 0.58 : 0.34)) {
+            // Glowing stardust orb
+            particles.push({
+              x: canvas.width * (0.24 + Math.random() * 0.52),
+              y: canvas.height * (0.64 + Math.random() * 0.26),
+              vx: (Math.random() - 0.5) * 0.65,
+              vy: -(1.0 + Math.random() * 1.9),
+              size: 1.6 + Math.random() * 2.8,
+              alpha: 0.85,
+              life: 0,
+              maxLife: 42 + Math.random() * 26,
+              kind: 'STARDUST',
+            });
+          } else {
+            // Vertical tapered Ki flame ribbon
+            particles.push({
+              x: canvas.width * (0.26 + Math.random() * 0.48),
+              y: canvas.height * (0.72 + Math.random() * 0.2),
+              vx: (Math.random() - 0.5) * 0.5,
+              vy: -(2.4 + Math.random() * 2.8),
+              size: 2.2 + Math.random() * 2.8,
+              alpha: 0.72,
+              life: 0,
+              maxLife: 28 + Math.random() * 18,
+              kind: 'FLAME',
+            });
+          }
         }
       }
 
@@ -263,31 +326,75 @@ export const FighterStage: React.FC<FighterStageProps> = ({
         p.life += 1;
         const progress = p.life / p.maxLife;
         const opacity = (1 - progress) * p.alpha;
+        const color = i % 3 === 0 ? activeForm.auraSecondary : activeForm.auraColor;
 
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size * (1 - progress * 0.4), 0, Math.PI * 2);
-        ctx.fillStyle = i % 3 === 0 ? activeForm.auraSecondary : activeForm.auraColor;
-        ctx.globalAlpha = Math.max(0, opacity);
-        ctx.fill();
+        if (p.kind === 'GUST') {
+          ctx.beginPath();
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 1.8;
+          ctx.lineCap = 'round';
+          ctx.globalAlpha = Math.max(0, opacity);
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(p.x - p.vx * 5.5, p.y - p.vy * 4);
+          ctx.stroke();
+        } else if (p.kind === 'FLAME') {
+          const streakLen = 10 + (1 - progress) * 16;
+          ctx.beginPath();
+          ctx.strokeStyle = color;
+          ctx.lineWidth = p.size * (1 - progress * 0.45);
+          ctx.lineCap = 'round';
+          ctx.globalAlpha = Math.max(0, opacity * 0.85);
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(p.x - p.vx * 1.5, p.y + streakLen);
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.strokeStyle = '#FFFFFF';
+          ctx.lineWidth = Math.max(0.8, p.size * 0.35);
+          ctx.globalAlpha = Math.max(0, opacity * 0.6);
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(p.x, p.y + streakLen * 0.45);
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size * (1 - progress * 0.35), 0, Math.PI * 2);
+          ctx.fillStyle = i % 2 === 0 ? '#FFFFFF' : color;
+          ctx.globalAlpha = Math.max(0, opacity);
+          ctx.fill();
+        }
 
         if (p.life >= p.maxLife) {
           particles.splice(i, 1);
         }
       }
 
-      if (activeForm.hasLightning && Math.random() < 0.16) {
-        ctx.globalAlpha = 0.85;
-        ctx.strokeStyle = activeForm.auraSecondary;
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        let lx = canvas.width * (0.28 + Math.random() * 0.44);
-        let ly = canvas.height * (0.25 + Math.random() * 0.5);
-        ctx.moveTo(lx, ly);
+      if ((activeForm.hasLightning || showShockwave) && Math.random() < 0.24) {
+        const pts: Array<[number, number]> = [];
+        let lx = canvas.width * (0.24 + Math.random() * 0.52);
+        let ly = canvas.height * (0.2 + Math.random() * 0.52);
+        pts.push([lx, ly]);
         for (let seg = 0; seg < 4; seg++) {
-          lx += (Math.random() - 0.5) * 32;
-          ly += (Math.random() - 0.5) * 32;
-          ctx.lineTo(lx, ly);
+          lx += (Math.random() - 0.5) * 36;
+          ly += (Math.random() - 0.5) * 34;
+          pts.push([lx, ly]);
         }
+
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.globalAlpha = 0.88;
+        ctx.strokeStyle = activeForm.auraSecondary || activeForm.auraColor;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(pts[0][0], pts[0][1]);
+        for (let k = 1; k < pts.length; k++) ctx.lineTo(pts[k][0], pts[k][1]);
+        ctx.stroke();
+
+        ctx.globalAlpha = 0.95;
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(pts[0][0], pts[0][1]);
+        for (let k = 1; k < pts.length; k++) ctx.lineTo(pts[k][0], pts[k][1]);
         ctx.stroke();
       }
 
@@ -297,7 +404,7 @@ export const FighterStage: React.FC<FighterStageProps> = ({
 
     rafId = window.requestAnimationFrame(render);
     return () => window.cancelAnimationFrame(rafId);
-  }, [activeForm]);
+  }, [activeForm, showShockwave]);
 
   // Status labels — reflect King Yemma / HFIL / Otherworld Spirit state
   const soulAlignment = player.alignment ?? getDefaultAlignmentForRace(player.raceId);
@@ -348,10 +455,18 @@ export const FighterStage: React.FC<FighterStageProps> = ({
             style={{
               background:
                 activeForm.id === 'ssb_kaioken'
-                  ? `radial-gradient(circle at 50% 62%, ${activeForm.auraColor}44 0%, ${activeForm.auraSecondary}38 36%, transparent 68%)`
-                  : `radial-gradient(circle at 50% 62%, ${activeForm.auraColor}38 0%, transparent 62%)`,
+                  ? `radial-gradient(ellipse at 50% 62%, ${activeForm.auraColor}52 0%, ${activeForm.auraSecondary}42 36%, transparent 72%)`
+                  : `radial-gradient(ellipse at 50% 62%, ${activeForm.auraColor}48 0%, ${activeForm.auraSecondary}22 38%, transparent 70%)`,
             }}
           />
+          {activeForm.multiplier > 1 && (
+            <div
+              className="pointer-events-none absolute inset-x-10 bottom-0 h-56 opacity-45 animate-ki-flame-inner"
+              style={{
+                background: `radial-gradient(ellipse at 50% 88%, ${activeForm.auraSecondary}48 0%, ${activeForm.auraColor}20 45%, transparent 75%)`,
+              }}
+            />
+          )}
 
           <canvas
             ref={canvasRef}
@@ -420,6 +535,16 @@ export const FighterStage: React.FC<FighterStageProps> = ({
                     form={activeForm}
                     pose={resolvedPose}
                     weightLbs={resolvedWeightLbs}
+                    inGravityChamber={bgImage === ASSETS.dojoChamber}
+                    clothingOverride={
+                      bgImage === ASSETS.dojoChamber
+                        ? undefined
+                        : activeTab === 'BATTLES' || activeTab === 'TOURNAMENT'
+                        ? getEffectiveBattleClothing(player)
+                        : activeTab === 'OTHERWORLD'
+                        ? getEffectiveAfterlifeClothing(player)
+                        : undefined
+                    }
                     compact
                   />
                 </div>
@@ -452,6 +577,180 @@ export const FighterStage: React.FC<FighterStageProps> = ({
             </div>
           </div>
         </div>
+
+        {/* Quick Wardrobe & Gravity Chamber / Battle Clothing Strip */}
+        {onUpdateChamberClothing && (() => {
+          const isChamber = bgImage === ASSETS.dojoChamber;
+          const isBattle = activeTab === 'BATTLES';
+          const isTournament = activeTab === 'TOURNAMENT';
+          const isAfterlife = activeTab === 'OTHERWORLD';
+          const showGearStrip = isChamber || isBattle || isTournament || isAfterlife;
+          const cloth = isChamber
+            ? getEffectiveChamberClothing(player)
+            : isAfterlife
+            ? getEffectiveAfterlifeClothing(player)
+            : getEffectiveBattleClothing(player);
+          const clothField = isChamber
+            ? 'chamberClothing'
+            : isAfterlife
+            ? 'afterlifeClothing'
+            : 'battleClothing';
+          const getTargetCloth = (prev: PlayerProgress) =>
+            isChamber
+              ? getEffectiveChamberClothing(prev)
+              : isAfterlife
+              ? getEffectiveAfterlifeClothing(prev)
+              : getEffectiveBattleClothing(prev);
+          const gearHeading = isChamber
+            ? 'Gravity Chamber Gear'
+            : isAfterlife
+            ? 'Afterlife Gear'
+            : isTournament
+            ? 'Tournament Gear'
+            : 'Battle Gear';
+
+          const togglePiece = (
+            key: 'shirt' | 'armor' | 'shortsMode' | 'wristbands' | 'boots' | 'scouter'
+          ) => {
+            onUpdateChamberClothing((prev) => {
+              const curr = getTargetCloth(prev);
+              const nextVal = !curr[key];
+              const updates: Partial<PlayerProgress> = {
+                [clothField]: { ...curr, [key]: nextVal },
+              };
+              if (key === 'armor' && nextVal && (!prev.saiyanArmorStyle || prev.saiyanArmorStyle === 'none')) {
+                updates.saiyanArmorStyle = 'armor_classic';
+              }
+              if (key === 'wristbands' && nextVal && (!prev.wristbandStyle || prev.wristbandStyle === 'none')) {
+                updates.wristbandStyle = 'turtle_bands';
+              }
+              if (key === 'boots' && nextVal && (!prev.bootStyle || prev.bootStyle === 'none')) {
+                updates.bootStyle = 'martial_boots';
+              }
+              if (key === 'scouter' && nextVal && (!prev.scouterStyle || prev.scouterStyle === 'none')) {
+                updates.scouterStyle = 'scouter_classic';
+              }
+              return updates;
+            });
+          };
+
+          const eras: DragonBallOutfitEra[] = ['DB', 'DBZ', 'DBGT', 'DBS'];
+          return (
+            <div className="border-t border-slate-800/90 bg-[#090E19] px-4 py-2.5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="stage-quick-outfit"
+                  className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-300 shrink-0"
+                >
+                  <Shirt className="h-3.5 w-3.5 text-amber-400" />
+                  Outfit
+                </label>
+                <select
+                  id="stage-quick-outfit"
+                  value={player.outfitStyle ?? 'turtle_gi'}
+                  onChange={(e) => {
+                    const opt = OUTFIT_STYLE_OPTIONS.find((o) => o.id === e.target.value);
+                    if (!opt) return;
+                    onUpdateChamberClothing((prev) =>
+                      buildOutfitSwitchPatch(prev, opt, 'BOTH')
+                    );
+                  }}
+                  className="flex-1 min-w-0 rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] font-medium text-white focus:border-amber-400 focus:outline-none"
+                >
+                  {eras.map((era) => (
+                    <optgroup key={era} label={OUTFIT_ERA_LABELS[era]}>
+                      {OUTFIT_STYLE_OPTIONS.filter((o) => o.era === era).map((opt) => (
+                        <option key={opt.id} value={opt.id}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </select>
+              </div>
+
+              {showGearStrip && (
+                <>
+                  <div className="flex items-center justify-between gap-2 pt-0.5">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                      {gearHeading}
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onUpdateChamberClothing((prev) => ({
+                            [clothField]: {
+                              ...getTargetCloth(prev),
+                              shirt: false,
+                              armor: false,
+                              shortsMode: true,
+                              wristbands: false,
+                              boots: false,
+                              scouter: false,
+                            },
+                          }))
+                        }
+                        className="rounded border border-slate-700 bg-slate-900 px-2 py-0.5 text-[10px] font-semibold text-slate-300 hover:border-rose-400/70 hover:text-white transition-colors"
+                      >
+                        Strip All
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onUpdateChamberClothing((prev) => ({
+                            wristbandStyle:
+                              prev.wristbandStyle && prev.wristbandStyle !== 'none'
+                                ? prev.wristbandStyle
+                                : 'turtle_bands',
+                            bootStyle:
+                              prev.bootStyle && prev.bootStyle !== 'none'
+                                ? prev.bootStyle
+                                : 'martial_boots',
+                            [clothField]: {
+                              ...getTargetCloth(prev),
+                              shirt: !isBareTorsoOutfitId(prev.outfitStyle),
+                              armor: Boolean(prev.saiyanArmorStyle && prev.saiyanArmorStyle !== 'none'),
+                              shortsMode: isShortsOutfitId(prev.outfitStyle),
+                              wristbands: true,
+                              boots: true,
+                            },
+                          }))
+                        }
+                        className="rounded border border-slate-700 bg-slate-900 px-2 py-0.5 text-[10px] font-semibold text-amber-300 hover:border-amber-400/70 hover:text-white transition-colors"
+                      >
+                        Full Gear
+                      </button>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1">
+                    {[
+                      { key: 'shirt' as const, label: cloth.shirt ? 'Shirt: On' : 'Shirt: Off', active: cloth.shirt },
+                      { key: 'armor' as const, label: cloth.armor ? 'Armor: On' : 'Armor: Off', active: cloth.armor },
+                      { key: 'shortsMode' as const, label: cloth.shortsMode ? 'Shorts' : 'Gi Pants', active: cloth.shortsMode },
+                      { key: 'wristbands' as const, label: cloth.wristbands ? 'Bands: On' : 'Bands: Off', active: cloth.wristbands },
+                      { key: 'boots' as const, label: cloth.boots ? 'Boots: On' : 'Barefoot', active: cloth.boots },
+                      { key: 'scouter' as const, label: cloth.scouter ? 'Scouter: On' : 'Scouter: Off', active: cloth.scouter },
+                    ].map((item) => (
+                      <button
+                        key={item.key}
+                        type="button"
+                        onClick={() => togglePiece(item.key)}
+                        className={`rounded border px-1.5 py-1 text-[10px] font-semibold transition-colors whitespace-nowrap truncate ${
+                          item.active
+                            ? 'border-amber-400/70 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25'
+                            : 'border-slate-800 bg-slate-900/80 text-slate-400 hover:border-slate-600 hover:text-slate-200'
+                        }`}
+                      >
+                        {item.label}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+          );
+        })()}
 
         {/* Scouter Readout & Form Quick Switcher */}
         <div className="border-t border-slate-800/90 bg-[#0D1320] p-4 space-y-4">

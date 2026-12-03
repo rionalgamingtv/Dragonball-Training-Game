@@ -9,6 +9,7 @@ import {
   Pause,
   Play,
   Scale,
+  Shirt,
   Sparkles,
   Trophy,
   UserCheck,
@@ -20,10 +21,21 @@ import {
   getAfterlifeNodeById,
 } from '../data/afterlifeMapData';
 import {
+  DragonBallOutfitEra,
+  OUTFIT_ERA_LABELS,
+  OUTFIT_STYLE_OPTIONS,
+  SAIYAN_ARMOR_STYLE_OPTIONS,
+  buildOutfitSwitchPatch,
+  isBareTorsoOutfitId,
+  isShortsOutfitId,
+} from '../data/characterCreationData';
+import {
   ASSETS,
   formatDurationClock,
   formatPowerNumber,
+  getActivePlayerForm,
   getDefaultAlignmentForRace,
+  getEffectiveAfterlifeClothing,
   getKaiPlanetById,
 } from '../data/gameData';
 import {
@@ -42,12 +54,19 @@ import {
   OtherworldKaiMasterId,
   PlayerProgress,
   RestMethod,
+  TrainingSpeed,
 } from '../types/game';
 import { soundEngine } from '../utils/sound';
+import { AnimatedWarriorSprite } from './AnimatedWarriorSprite';
 
 interface AfterlifeViewProps {
   player: PlayerProgress;
   nowMs: number;
+  trainingSpeed: TrainingSpeed;
+  autoSleepLowStamina: boolean;
+  isAutoSleeping: boolean;
+  onChangeTrainingSpeed: (speed: TrainingSpeed) => void;
+  onToggleAutoSleepLowStamina: () => void;
   onSelectKaiMaster: (masterId: OtherworldKaiMasterId) => void;
   onSelectOrUnlockKaiPlanet: (planetId: KaiPlanetId) => void;
   onTrainAtAfterlifeNode: (node: AfterlifeMapNode) => { summary: string } | void;
@@ -55,12 +74,14 @@ interface AfterlifeViewProps {
   onChangeAfterlifeAutoFocus: (focus: AfterlifeAutoFocus) => void;
   onSelectAfterlifeAutoNode: (nodeId: string) => void;
   onEnterSpiritTrial: () => void;
+  onLeaveAfterlifeAsDivine?: () => void;
   onFaceKingYemmaJudgment: () => void;
   onTravelAfterlifeZone: (
     zone: AfterlifeRealmZone,
     autoSelectMasterId?: OtherworldKaiMasterId
   ) => void;
   onRestRecover: (method: RestMethod) => void;
+  onUpdateClothing?: (updater: (prev: PlayerProgress) => Partial<PlayerProgress>) => void;
   onNavigateTab: (tab: ActiveTab) => void;
 }
 
@@ -196,6 +217,11 @@ const OtherworldNodeGraphic: React.FC<{
 export const AfterlifeView: React.FC<AfterlifeViewProps> = ({
   player,
   nowMs,
+  trainingSpeed,
+  autoSleepLowStamina,
+  isAutoSleeping,
+  onChangeTrainingSpeed,
+  onToggleAutoSleepLowStamina,
   onSelectKaiMaster,
   onSelectOrUnlockKaiPlanet,
   onTrainAtAfterlifeNode,
@@ -203,14 +229,18 @@ export const AfterlifeView: React.FC<AfterlifeViewProps> = ({
   onChangeAfterlifeAutoFocus,
   onSelectAfterlifeAutoNode,
   onEnterSpiritTrial,
+  onLeaveAfterlifeAsDivine,
   onFaceKingYemmaJudgment,
   onTravelAfterlifeZone,
   onRestRecover,
+  onUpdateClothing,
   onNavigateTab,
 }) => {
-  const isPendingYemma = player.isDead && player.yemmaVerdict === 'PENDING';
-  const isHfil = player.isDead && player.yemmaVerdict === 'HFIL';
-  const isOtherworldAllowed = player.isDead && player.yemmaVerdict === 'OTHERWORLD';
+  const isImmortalOrGod = Boolean(player.hasGodhood || player.hasImmortality);
+  const isPendingYemma = !isImmortalOrGod && player.isDead && player.yemmaVerdict === 'PENDING';
+  const isHfil = !isImmortalOrGod && player.isDead && player.yemmaVerdict === 'HFIL';
+  const isOtherworldAllowed =
+    player.isDead && (player.yemmaVerdict === 'OTHERWORLD' || isImmortalOrGod);
   const soulAlignment = player.alignment ?? getDefaultAlignmentForRace(player.raceId);
 
   const [selectedNodeId, setSelectedNodeId] = useState<string>(
@@ -224,6 +254,7 @@ export const AfterlifeView: React.FC<AfterlifeViewProps> = ({
   );
   const [heroImgFailed, setHeroImgFailed] = useState(false);
   const [lastDrillNotice, setLastDrillNotice] = useState<string | null>(null);
+  const [afterlifeWardrobeOpen, setAfterlifeWardrobeOpen] = useState(false);
 
   useEffect(() => {
     if (isPendingYemma) {
@@ -331,7 +362,11 @@ export const AfterlifeView: React.FC<AfterlifeViewProps> = ({
                 : isHfil
                 ? `King Yemma sent you straight to HFIL! Upper Otherworld is sealed and auto-revival is disabled — gather 7 Dragon Balls to return to the living world.`
                 : isOtherworldAllowed
-                ? `Allowed into Otherworld (${currentZoneLabel}). Travel Snake Way, visit Grand Kai’s Palace, drill in the Training Grounds, or train under ${activeKai.name}.`
+                ? isImmortalOrGod
+                  ? `Divine / Immortal immunity active — King Yemma cannot judge you or force you into HFIL. Explore Otherworld freely (${currentZoneLabel}) or return to life anytime.`
+                  : `Allowed into Otherworld (${currentZoneLabel}). Travel Snake Way, visit Grand Kai’s Palace, drill in the Training Grounds, or train under ${activeKai.name}.`
+                : isImmortalOrGod
+                ? 'Divine / Immortal status active: you cannot die in battle, and King Yemma cannot judge you or send you to HFIL.'
                 : 'Explore every physical realm of Afterlife, pick your Kai mentor, or cross into Check-In Station to face King Yemma.'}
             </p>
           </div>
@@ -360,6 +395,16 @@ export const AfterlifeView: React.FC<AfterlifeViewProps> = ({
               </button>
             ) : isOtherworldAllowed ? (
               <>
+                {isImmortalOrGod && onLeaveAfterlifeAsDivine && (
+                  <button
+                    type="button"
+                    onClick={onLeaveAfterlifeAsDivine}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-cyan-500 px-3.5 py-2 text-xs font-bold text-slate-950 hover:bg-cyan-400 transition-colors whitespace-nowrap shrink-0"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    Return to Living World
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -392,11 +437,232 @@ export const AfterlifeView: React.FC<AfterlifeViewProps> = ({
                 className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-500/50 bg-cyan-500/15 px-3.5 py-2 text-xs font-bold text-cyan-200 hover:bg-cyan-500/25 transition-colors whitespace-nowrap shrink-0"
               >
                 <Sparkles className="h-3.5 w-3.5" />
-                Enter Afterlife Spirit Trial
+                {isImmortalOrGod ? 'Visit Otherworld Freely' : 'Enter Afterlife Spirit Trial'}
+              </button>
+            )}
+            {onUpdateClothing && (
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  setAfterlifeWardrobeOpen((open) => !open);
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                  afterlifeWardrobeOpen
+                    ? 'border-amber-400 bg-amber-500/20 text-amber-200'
+                    : 'border-slate-700 bg-slate-900 text-slate-200 hover:border-amber-400/60 hover:text-white'
+                }`}
+              >
+                <Shirt className="h-3.5 w-3.5 text-amber-300" />
+                Afterlife Clothing
               </button>
             )}
           </div>
         </div>
+
+        {/* Afterlife Add / Remove / Switch Clothing Drawer */}
+        {afterlifeWardrobeOpen && onUpdateClothing && (() => {
+          const cloth = getEffectiveAfterlifeClothing(player);
+          const activeForm = getActivePlayerForm(player);
+          const toggleAfterlifePiece = (
+            key: 'shirt' | 'armor' | 'shortsMode' | 'wristbands' | 'boots' | 'scouter'
+          ) => {
+            soundEngine.playClick();
+            onUpdateClothing((prev) => {
+              const curr = getEffectiveAfterlifeClothing(prev);
+              const nextVal = !curr[key];
+              const updates: Partial<PlayerProgress> = {
+                afterlifeClothing: { ...curr, [key]: nextVal },
+              };
+              if (key === 'armor' && nextVal && (!prev.saiyanArmorStyle || prev.saiyanArmorStyle === 'none')) {
+                updates.saiyanArmorStyle = 'armor_classic';
+              }
+              if (key === 'wristbands' && nextVal && (!prev.wristbandStyle || prev.wristbandStyle === 'none')) {
+                updates.wristbandStyle = 'turtle_bands';
+              }
+              if (key === 'boots' && nextVal && (!prev.bootStyle || prev.bootStyle === 'none')) {
+                updates.bootStyle = 'martial_boots';
+              }
+              if (key === 'scouter' && nextVal && (!prev.scouterStyle || prev.scouterStyle === 'none')) {
+                updates.scouterStyle = 'scouter_classic';
+              }
+              return updates;
+            });
+          };
+          const eras: DragonBallOutfitEra[] = ['DB', 'DBZ', 'DBGT', 'DBS'];
+          return (
+            <div className="rounded-lg border border-amber-500/35 bg-[#070B14] p-4 grid gap-4 md:grid-cols-12 items-center">
+              <div className="md:col-span-3 flex flex-col items-center justify-center rounded-lg border border-slate-800 bg-[#0B1120] p-2">
+                <div className="h-36 w-40">
+                  <AnimatedWarriorSprite
+                    player={player}
+                    form={activeForm}
+                    pose="IDLE"
+                    clothingOverride={cloth}
+                    compact
+                  />
+                </div>
+                <span className="mt-1 text-[10px] font-semibold text-amber-300">
+                  Afterlife Attire Preview
+                </span>
+              </div>
+
+              <div className="md:col-span-9 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-amber-200">
+                    Afterlife Wardrobe — Add, Remove, or Switch Clothing
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        onUpdateClothing((prev) => ({
+                          afterlifeClothing: {
+                            ...getEffectiveAfterlifeClothing(prev),
+                            shirt: false,
+                            armor: false,
+                            shortsMode: true,
+                            wristbands: false,
+                            boots: false,
+                            scouter: false,
+                          },
+                        }));
+                      }}
+                      className="rounded border border-slate-700 bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-slate-300 hover:border-rose-400/70 hover:text-white transition-colors"
+                    >
+                      Strip All (Bare Muscle)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        onUpdateClothing((prev) => ({
+                          wristbandStyle:
+                            prev.wristbandStyle && prev.wristbandStyle !== 'none'
+                              ? prev.wristbandStyle
+                              : 'turtle_bands',
+                          bootStyle:
+                            prev.bootStyle && prev.bootStyle !== 'none'
+                              ? prev.bootStyle
+                              : 'martial_boots',
+                          afterlifeClothing: {
+                            ...getEffectiveAfterlifeClothing(prev),
+                            shirt: !isBareTorsoOutfitId(prev.outfitStyle),
+                            armor: Boolean(prev.saiyanArmorStyle && prev.saiyanArmorStyle !== 'none'),
+                            shortsMode: isShortsOutfitId(prev.outfitStyle),
+                            wristbands: true,
+                            boots: true,
+                          },
+                        }));
+                      }}
+                      className="rounded border border-amber-500/40 bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-200 hover:bg-amber-500/25 transition-colors"
+                    >
+                      Full Outfit
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-6 gap-1.5">
+                  {[
+                    { key: 'shirt' as const, label: cloth.shirt ? 'Shirt / Gi: On' : 'Shirt / Gi: Off', active: cloth.shirt },
+                    { key: 'armor' as const, label: cloth.armor ? 'Armor: On' : 'Armor: Off', active: cloth.armor },
+                    { key: 'shortsMode' as const, label: cloth.shortsMode ? 'Training Shorts' : 'Gi Trousers', active: cloth.shortsMode },
+                    { key: 'wristbands' as const, label: cloth.wristbands ? 'Wristbands: On' : 'Wristbands: Off', active: cloth.wristbands },
+                    { key: 'boots' as const, label: cloth.boots ? 'Boots: On' : 'Barefoot', active: cloth.boots },
+                    { key: 'scouter' as const, label: cloth.scouter ? 'Scouter: On' : 'Scouter: Off', active: cloth.scouter },
+                  ].map((piece) => (
+                    <button
+                      key={piece.key}
+                      type="button"
+                      onClick={() => toggleAfterlifePiece(piece.key)}
+                      className={`rounded-md border px-2 py-1.5 text-[11px] font-semibold transition-colors ${
+                        piece.active
+                          ? 'border-amber-400/70 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25'
+                          : 'border-slate-800 bg-slate-900 text-slate-400 hover:border-slate-600 hover:text-white'
+                      }`}
+                    >
+                      {piece.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="grid sm:grid-cols-2 gap-2 pt-1 border-t border-slate-800/70">
+                  <div>
+                    <label htmlFor="afterlife-outfit-select" className="block text-[10px] font-semibold text-slate-400 mb-1">
+                      Switch DB / DBZ / DBGT / DBS Clothing
+                    </label>
+                    <select
+                      id="afterlife-outfit-select"
+                      value={player.outfitStyle ?? 'turtle_gi'}
+                      onChange={(e) => {
+                        const opt = OUTFIT_STYLE_OPTIONS.find((o) => o.id === e.target.value);
+                        if (!opt) return;
+                        soundEngine.playClick();
+                        onUpdateClothing((prev) => buildOutfitSwitchPatch(prev, opt, 'BOTH'));
+                      }}
+                      className="w-full rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-[11px] text-white focus:border-amber-400 focus:outline-none"
+                    >
+                      {eras.map((era) => (
+                        <optgroup key={era} label={OUTFIT_ERA_LABELS[era]}>
+                          {OUTFIT_STYLE_OPTIONS.filter((o) => o.era === era).map((opt) => (
+                            <option key={opt.id} value={opt.id}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="afterlife-armor-select" className="block text-[10px] font-semibold text-slate-400 mb-1">
+                      Battle Armor Style
+                    </label>
+                    <select
+                      id="afterlife-armor-select"
+                      value={cloth.armor ? (player.saiyanArmorStyle ?? 'armor_classic') : 'none'}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        const arm = SAIYAN_ARMOR_STYLE_OPTIONS.find((a) => a.id === val);
+                        soundEngine.playClick();
+                        onUpdateClothing((prev) => ({
+                          saiyanArmorStyle: val,
+                          saiyanArmorColor:
+                            val === 'none' ? prev.saiyanArmorColor : arm?.defaultColor ?? prev.saiyanArmorColor,
+                          afterlifeClothing: {
+                            ...getEffectiveAfterlifeClothing(prev),
+                            armor: val !== 'none',
+                          },
+                        }));
+                      }}
+                      className="w-full rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-[11px] text-white focus:border-amber-400 focus:outline-none"
+                    >
+                      {SAIYAN_ARMOR_STYLE_OPTIONS.map((arm) => (
+                        <option key={arm.id} value={arm.id}>
+                          {arm.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* Divine / Immortal Immunity Banner */}
+        {isImmortalOrGod && (
+          <div className="rounded-lg border border-cyan-500/45 bg-cyan-950/25 p-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-0.5 text-xs">
+              <p className="font-bold text-cyan-200">
+                {player.hasGodhood ? 'Divine Godhood' : 'Eternal Immortality'} — Immune to King Yemma &amp; HFIL
+              </p>
+              <p className="text-slate-300">
+                King Yemma has no authority to judge you or force you into HFIL, regardless of Good or Evil alignment.
+              </p>
+            </div>
+          </div>
+        )}
 
         {/* King Yemma Judgment Desk (When Pending) */}
         {isPendingYemma && (
@@ -557,7 +823,8 @@ export const AfterlifeView: React.FC<AfterlifeViewProps> = ({
               <div className="space-y-0.5 text-xs">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-bold text-emerald-300">
-                    Afterlife Auto-Training (Every 3s)
+                    Afterlife Auto-Training (Every{' '}
+                    {trainingSpeed === 'FAST' ? '1.2s' : trainingSpeed === 'SLOW' ? '5.0s' : '3.0s'})
                   </span>
                   <span
                     className={`font-mono-tabular font-semibold ${
@@ -594,6 +861,36 @@ export const AfterlifeView: React.FC<AfterlifeViewProps> = ({
               </div>
 
               <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <div className="flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-900 p-0.5">
+                  <span className="text-[11px] font-semibold text-slate-400 px-1.5">Speed:</span>
+                  {(
+                    [
+                      { id: 'SLOW', label: 'Slow' },
+                      { id: 'MEDIUM', label: 'Medium' },
+                      { id: 'FAST', label: 'Fast' },
+                    ] as Array<{ id: TrainingSpeed; label: string }>
+                  ).map((spd) => (
+                    <button
+                      key={spd.id}
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        onChangeTrainingSpeed(spd.id);
+                      }}
+                      className={`rounded px-2 py-1 text-[11px] font-bold transition-colors whitespace-nowrap ${
+                        trainingSpeed === spd.id
+                          ? spd.id === 'FAST'
+                            ? 'bg-rose-500 text-white'
+                            : spd.id === 'MEDIUM'
+                            ? 'bg-amber-500 text-slate-950'
+                            : 'bg-sky-500 text-slate-950'
+                          : 'text-slate-300 hover:text-white'
+                      }`}
+                    >
+                      {spd.label}
+                    </button>
+                  ))}
+                </div>
                 <button
                   type="button"
                   onClick={() => {
@@ -601,10 +898,30 @@ export const AfterlifeView: React.FC<AfterlifeViewProps> = ({
                     onRestRecover('SLEEP');
                   }}
                   title="Sleep to recover 100% Stamina, +1 Endurance & +6% Zenkai Surge"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-semibold text-sky-300 hover:border-sky-400/60 hover:text-white transition-colors whitespace-nowrap"
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
+                    isAutoSleeping
+                      ? 'border-sky-400 bg-sky-500/20 text-sky-200'
+                      : 'border-slate-700 bg-slate-900 text-sky-300 hover:border-sky-400/60 hover:text-white'
+                  }`}
                 >
                   <Moon className="h-3.5 w-3.5" />
-                  Sleep (Rest)
+                  {isAutoSleeping ? 'Sleeping...' : 'Sleep (Rest)'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    onToggleAutoSleepLowStamina();
+                  }}
+                  title="Automatically sleep whenever stamina drops low"
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
+                    autoSleepLowStamina
+                      ? 'border-sky-400/60 bg-sky-500/15 text-sky-200 hover:bg-sky-500/25'
+                      : 'border-slate-700 bg-slate-900 text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  <Moon className="h-3.5 w-3.5" />
+                  Auto-Sleep: {autoSleepLowStamina ? 'ON' : 'OFF'}
                 </button>
                 <button
                   type="button"

@@ -414,6 +414,31 @@ export const GALAXY_PLANETS: GalaxyPlanet[] = [
   },
 ];
 
+export const PROTECTED_GALAXY_PLANET_IDS = new Set<string>([
+  'dbz_king_kai',
+  'dbz_sacred_kai',
+  'dbs_beerus',
+  'dbs_zeno_palace',
+]);
+
+export function isProtectedGalaxyPlanet(planetId: string): boolean {
+  return PROTECTED_GALAXY_PLANET_IDS.has(planetId);
+}
+
+export function canDestroyGalaxyPlanet(planetId: string): boolean {
+  return !PROTECTED_GALAXY_PLANET_IDS.has(planetId);
+}
+
+export function isGalaxyPlanetDestroyed(
+  player: { destroyedGalaxyPlanetIds?: string[] },
+  planetId: string
+): boolean {
+  return (
+    canDestroyGalaxyPlanet(planetId) &&
+    Boolean(player.destroyedGalaxyPlanetIds?.includes(planetId))
+  );
+}
+
 export function getGalaxyPlanetById(planetId?: string): GalaxyPlanet {
   return GALAXY_PLANETS.find((p) => p.id === planetId) ?? GALAXY_PLANETS[0];
 }

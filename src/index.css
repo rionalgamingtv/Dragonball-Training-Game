@@ -339,6 +339,210 @@ html.a11y-reduced-motion *::after {
   animation: shenron-lightning 1.6s ease-in-out infinite;
 }
 
+@keyframes ki-flame-outer {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scaleX(0.97) scaleY(0.98);
+    opacity: 0.78;
+  }
+  35% {
+    transform: translate3d(-1.5px, -4px, 0) scaleX(1.03) scaleY(1.05);
+    opacity: 0.96;
+  }
+  70% {
+    transform: translate3d(1.5px, -2px, 0) scaleX(0.99) scaleY(1.02);
+    opacity: 0.86;
+  }
+}
+
+@keyframes ki-flame-inner {
+  0%, 100% {
+    transform: translate3d(0, 1px, 0) scaleX(0.95) scaleY(0.96);
+    opacity: 0.42;
+  }
+  50% {
+    transform: translate3d(0, -6px, 0) scaleX(1.05) scaleY(1.07);
+    opacity: 0.72;
+  }
+}
+
+@keyframes ki-flame-tongue {
+  0%, 100% {
+    transform: translate3d(0, 2px, 0) scaleY(0.92);
+    opacity: 0.5;
+  }
+  50% {
+    transform: translate3d(0, -9px, 0) scaleY(1.1);
+    opacity: 0.92;
+  }
+}
+
+@keyframes ki-ground-wave {
+  0% {
+    transform: scaleX(0.72) scaleY(0.75);
+    opacity: 0.82;
+  }
+  100% {
+    transform: scaleX(1.32) scaleY(1.25);
+    opacity: 0;
+  }
+}
+
+@keyframes ki-lightning-flicker {
+  0%, 100% { opacity: 0.12; transform: scale(0.98); }
+  14% { opacity: 1; transform: scale(1.02); }
+  26% { opacity: 0.18; transform: scale(0.99); }
+  44% { opacity: 0.95; transform: scale(1.03); }
+  58% { opacity: 0.08; transform: scale(0.97); }
+  78% { opacity: 0.88; transform: scale(1.01); }
+  90% { opacity: 0.2; transform: scale(0.99); }
+}
+
+@keyframes ki-stardust-rise {
+  0% {
+    transform: translate3d(0, 8px, 0) scale(0.6);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translate3d(0, -48px, 0) scale(1.15);
+    opacity: 0;
+  }
+}
+
+@keyframes battle-lunge-right {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  36% { transform: translate3d(68px, -8px, 0) scale(1.07); }
+  62% { transform: translate3d(52px, -2px, 0) scale(1.04); }
+  100% { transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes battle-lunge-left {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  36% { transform: translate3d(-68px, -8px, 0) scale(1.07); }
+  62% { transform: translate3d(-52px, -2px, 0) scale(1.04); }
+  100% { transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes battle-hit-recoil-left {
+  0%, 100% { transform: translate3d(0, 0, 0); filter: brightness(1); }
+  20% { transform: translate3d(-16px, -4px, 0) rotate(-4deg); filter: brightness(1.85); }
+  50% { transform: translate3d(8px, 2px, 0) rotate(2deg); filter: brightness(1.25); }
+  75% { transform: translate3d(-6px, 0, 0) rotate(-1deg); filter: brightness(1.1); }
+}
+
+@keyframes battle-hit-recoil-right {
+  0%, 100% { transform: translate3d(0, 0, 0); filter: brightness(1); }
+  20% { transform: translate3d(16px, -4px, 0) rotate(4deg); filter: brightness(1.85); }
+  50% { transform: translate3d(-8px, 2px, 0) rotate(-2deg); filter: brightness(1.25); }
+  75% { transform: translate3d(6px, 0, 0) rotate(1deg); filter: brightness(1.1); }
+}
+
+@keyframes battle-beam-right {
+  0% { transform: scaleX(0.08) scaleY(0.5); opacity: 0.35; }
+  30% { transform: scaleX(1.02) scaleY(1.15); opacity: 1; }
+  75% { transform: scaleX(1) scaleY(1); opacity: 0.95; }
+  100% { transform: scaleX(1) scaleY(0.2); opacity: 0; }
+}
+
+@keyframes battle-beam-left {
+  0% { transform: scaleX(0.08) scaleY(0.5); opacity: 0.35; }
+  30% { transform: scaleX(1.02) scaleY(1.15); opacity: 1; }
+  75% { transform: scaleX(1) scaleY(1); opacity: 0.95; }
+  100% { transform: scaleX(1) scaleY(0.2); opacity: 0; }
+}
+
+@keyframes battle-impact-burst {
+  0% { transform: scale(0.25) rotate(0deg); opacity: 1; }
+  45% { transform: scale(1.18) rotate(18deg); opacity: 0.95; }
+  100% { transform: scale(1.6) rotate(32deg); opacity: 0; }
+}
+
+@keyframes battle-float-dmg {
+  0% { transform: translate3d(0, 8px, 0) scale(0.8); opacity: 0; }
+  20% { transform: translate3d(0, -6px, 0) scale(1.12); opacity: 1; }
+  75% { transform: translate3d(0, -26px, 0) scale(1); opacity: 0.95; }
+  100% { transform: translate3d(0, -40px, 0) scale(0.92); opacity: 0; }
+}
+
+@keyframes battle-arena-shake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  15% { transform: translate3d(-8px, 4px, 0); }
+  30% { transform: translate3d(8px, -4px, 0); }
+  45% { transform: translate3d(-6px, -3px, 0); }
+  65% { transform: translate3d(5px, 3px, 0); }
+  85% { transform: translate3d(-3px, 1px, 0); }
+}
+
+.animate-ki-flame-outer {
+  transform-origin: 160px 280px;
+  animation: ki-flame-outer 0.62s ease-in-out infinite;
+}
+
+.animate-ki-flame-inner {
+  transform-origin: 160px 280px;
+  animation: ki-flame-inner 0.44s ease-in-out infinite;
+}
+
+.animate-ki-flame-tongue {
+  transform-origin: 160px 276px;
+  animation: ki-flame-tongue 0.52s ease-in-out infinite;
+}
+
+.animate-ki-ground-wave {
+  transform-origin: 160px 286px;
+  animation: ki-ground-wave 1.15s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.animate-ki-lightning-flicker {
+  transform-origin: center;
+  animation: ki-lightning-flicker 0.85s linear infinite;
+}
+
+.animate-ki-stardust-rise {
+  animation: ki-stardust-rise 1.4s ease-out infinite;
+}
+
+.animate-battle-lunge-right {
+  animation: battle-lunge-right 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-battle-lunge-left {
+  animation: battle-lunge-left 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-battle-hit-left {
+  animation: battle-hit-recoil-left 0.34s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-battle-hit-right {
+  animation: battle-hit-recoil-right 0.34s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-battle-beam-right {
+  transform-origin: left center;
+  animation: battle-beam-right 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-battle-beam-left {
+  transform-origin: right center;
+  animation: battle-beam-left 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-battle-impact-burst {
+  transform-origin: center;
+  animation: battle-impact-burst 0.36s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-battle-float-dmg {
+  animation: battle-float-dmg 0.95s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-battle-arena-shake {
+  animation: battle-arena-shake 0.36s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
 .animate-shenron-particle-rise {
   animation: shenron-particle-rise 1.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
@@ -365,7 +569,22 @@ html.a11y-reduced-motion *::after {
   .animate-shenron-stage-enter,
   .animate-shenron-orbit,
   .animate-shenron-lightning,
-  .animate-shenron-particle-rise {
+  .animate-shenron-particle-rise,
+  .animate-ki-flame-outer,
+  .animate-ki-flame-inner,
+  .animate-ki-flame-tongue,
+  .animate-ki-ground-wave,
+  .animate-ki-lightning-flicker,
+  .animate-ki-stardust-rise,
+  .animate-battle-lunge-right,
+  .animate-battle-lunge-left,
+  .animate-battle-hit-left,
+  .animate-battle-hit-right,
+  .animate-battle-beam-right,
+  .animate-battle-beam-left,
+  .animate-battle-impact-burst,
+  .animate-battle-float-dmg,
+  .animate-battle-arena-shake {
     animation: none !important;
   }
 }

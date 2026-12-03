@@ -565,7 +565,7 @@ export const TransformationTree: React.FC<TransformationTreeProps> = ({
                 className="inline-flex items-center gap-1.5 rounded-lg border border-lime-500/50 bg-lime-500/15 px-3.5 py-2 text-xs font-semibold text-lime-200 hover:bg-lime-500/25 transition-colors whitespace-nowrap shrink-0"
               >
                 <Dices className="h-3.5 w-3.5 text-lime-300" />
-                Create Random Saiyan
+                New Random Saiyan
               </button>
             )}
             {onNavigateTab && (

@@ -1,6 +1,7 @@
 import {
   AfterlifeTrainingState,
   GearItem,
+  GravityChamberClothing,
   GravityTier,
   KaiPlanet,
   KaiPlanetId,
@@ -1403,7 +1404,7 @@ export const RACE_FORMS: Record<WarriorRaceId, SaiyanForm[]> = {
   god_of_destruction: DESTROYER_FORMS,
 };
 
-export const MAX_GRAVITY_MULTIPLIER = 100;
+export const MAX_GRAVITY_MULTIPLIER = 800;
 
 export function computeGravityTierMetrics(mult: number): {
   gainBoost: number;
@@ -1418,6 +1419,10 @@ export function computeGravityTierMetrics(mult: number): {
     { g: 25, boost: 45 },
     { g: 50, boost: 145 },
     { g: 100, boost: 500 },
+    { g: 200, boost: 1400 },
+    { g: 400, boost: 3800 },
+    { g: 600, boost: 7200 },
+    { g: 800, boost: 12000 },
   ];
 
   let gainBoost = 1;
@@ -1430,11 +1435,22 @@ export function computeGravityTierMetrics(mult: number): {
       break;
     }
   }
-  if (clamped >= 100) gainBoost = 500;
+  if (clamped >= 800) gainBoost = 12000;
 
-  const staminaCost = Math.round(18 + Math.sqrt((clamped - 1) / 99) * 22);
+  const staminaCost =
+    clamped <= 100
+      ? Math.round(18 + Math.sqrt((clamped - 1) / 99) * 22)
+      : Math.round(40 + Math.sqrt((clamped - 100) / 700) * 25);
   const chamberLabel =
-    clamped >= 100
+    clamped >= 800
+      ? 'Ultra Gravity Singularity'
+      : clamped >= 600
+      ? 'God-Tier Gravity Forge'
+      : clamped >= 400
+      ? 'Hyper-Extreme Gravity Room'
+      : clamped >= 200
+      ? 'Hyper-Gravity Chamber'
+      : clamped >= 100
       ? 'Extreme Gravity Room'
       : clamped >= 50
       ? 'Heavy Gravity Simulator'
@@ -1447,13 +1463,13 @@ export function computeGravityTierMetrics(mult: number): {
   return { gainBoost, staminaCost, chamberLabel };
 }
 
-export const GRAVITY_TIERS: GravityTier[] = Array.from(
-  { length: MAX_GRAVITY_MULTIPLIER },
+const BASE_GRAVITY_TIERS: GravityTier[] = Array.from(
+  { length: 100 },
   (_, index) => {
     const mult = index + 1;
     const id = `g${mult}`;
     let name = `${mult}x Gravity Chamber`;
-    let desc = `Training chamber calibrated to ${mult}x normal gravity. Body must acclimate before stepping to ${Math.min(MAX_GRAVITY_MULTIPLIER, mult + 1)}x.`;
+    let desc = `Training chamber calibrated to ${mult}x normal gravity. Body must acclimate before stepping to ${mult < 100 ? mult + 1 : 200}x.`;
     if (mult === 1) {
       name = '1x Earth Dojo (Standard)';
       desc = 'Standard planetary gravity ideal for building slow foundational form.';
@@ -1465,7 +1481,7 @@ export const GRAVITY_TIERS: GravityTier[] = Array.from(
       desc = 'Advanced high-pressure training chamber.';
     } else if (mult === 100) {
       name = '100x Extreme Gravity Room';
-      desc = 'Reinforced extreme gravity simulator built to forge elite Super Saiyans.';
+      desc = 'Reinforced extreme gravity simulator built to forge elite Super Saiyans before leaping to 200x.';
     }
 
     const { gainBoost, staminaCost } = computeGravityTierMetrics(mult);
@@ -1484,6 +1500,60 @@ export const GRAVITY_TIERS: GravityTier[] = Array.from(
     };
   }
 );
+
+const EXTREME_GRAVITY_MILESTONES: Array<{
+  mult: number;
+  name: string;
+  desc: string;
+  costZeni: number;
+  requiredBasePL: number;
+}> = [
+  {
+    mult: 200,
+    name: '200x Hyper-Gravity Chamber',
+    desc: 'Heavy Capsule Corp overhaul pushing mortal bodies past standard Super Saiyan conditioning toward 400x.',
+    costZeni: 35000,
+    requiredBasePL: 250000,
+  },
+  {
+    mult: 400,
+    name: '400x Hyper-Extreme Gravity Room',
+    desc: 'Brutal planetary-core gravity calibration modeled after Vegeta’s relentless pre-Buu training regimen.',
+    costZeni: 95000,
+    requiredBasePL: 3000000,
+  },
+  {
+    mult: 600,
+    name: '600x God-Tier Gravity Forge',
+    desc: 'Quantum-reinforced chamber compressing space-time weight to temper ascended warriors.',
+    costZeni: 240000,
+    requiredBasePL: 15000000,
+  },
+  {
+    mult: 800,
+    name: '800x Ultra Gravity Singularity',
+    desc: 'Apex Capsule Corp gravity singularity built to push warriors into godlike endurance and power.',
+    costZeni: 550000,
+    requiredBasePL: 45000000,
+  },
+];
+
+export const GRAVITY_TIERS: GravityTier[] = [
+  ...BASE_GRAVITY_TIERS,
+  ...EXTREME_GRAVITY_MILESTONES.map((spec) => {
+    const { gainBoost, staminaCost } = computeGravityTierMetrics(spec.mult);
+    return {
+      id: `g${spec.mult}`,
+      name: spec.name,
+      multiplier: spec.mult,
+      gainBoost,
+      staminaCost,
+      costZeni: spec.costZeni,
+      requiredBasePL: spec.requiredBasePL,
+      description: spec.desc,
+    };
+  }),
+];
 
 export const TRAINING_GEAR: GearItem[] = [
   {
@@ -1792,11 +1862,11 @@ export const SAGA_BOSSES: SagaBoss[] = [
     title: 'Deadly Red Ribbon Assassin',
     saga: 'Dragon Ball · Commander Red Saga',
     era: 'DB',
-    powerLevel: 1800,
-    maxHp: 750,
-    attack: 62,
-    defense: 24,
-    speed: 45,
+    powerLevel: 2100,
+    maxHp: 1200,
+    attack: 95,
+    defense: 38,
+    speed: 65,
     rewardPowerBoost: 450,
     rewardZeni: 420,
     rewardSenzu: 1,
@@ -1813,11 +1883,11 @@ export const SAGA_BOSSES: SagaBoss[] = [
     title: 'Demon King of Earth',
     saga: 'Dragon Ball · King Piccolo Saga',
     era: 'DB',
-    powerLevel: 3800,
-    maxHp: 1450,
-    attack: 110,
-    defense: 42,
-    speed: 62,
+    powerLevel: 4400,
+    maxHp: 2400,
+    attack: 165,
+    defense: 68,
+    speed: 90,
     rewardPowerBoost: 950,
     rewardZeni: 750,
     rewardSenzu: 1,
@@ -1834,11 +1904,11 @@ export const SAGA_BOSSES: SagaBoss[] = [
     title: 'Reincarnated Demon Heir',
     saga: 'Dragon Ball · 23rd World Tournament',
     era: 'DB',
-    powerLevel: 8500,
-    maxHp: 2800,
-    attack: 185,
-    defense: 75,
-    speed: 95,
+    powerLevel: 9800,
+    maxHp: 4600,
+    attack: 280,
+    defense: 120,
+    speed: 140,
     rewardPowerBoost: 2400,
     rewardZeni: 1300,
     rewardSenzu: 1,
@@ -1855,11 +1925,11 @@ export const SAGA_BOSSES: SagaBoss[] = [
     title: '10x Gravity Master',
     saga: 'DBZ · End of Snake Way',
     era: 'DBZ',
-    powerLevel: 12000,
-    maxHp: 3600,
-    attack: 220,
-    defense: 95,
-    speed: 120,
+    powerLevel: 14000,
+    maxHp: 6200,
+    attack: 340,
+    defense: 155,
+    speed: 175,
     rewardPowerBoost: 3600,
     rewardZeni: 1600,
     rewardSenzu: 1,
@@ -1878,11 +1948,11 @@ export const SAGA_BOSSES: SagaBoss[] = [
     title: 'Low-Class Saiyan Scout',
     saga: 'DBZ · Saiyan Saga',
     era: 'DBZ',
-    powerLevel: 15000,
-    maxHp: 4500,
-    attack: 260,
-    defense: 110,
-    speed: 135,
+    powerLevel: 18000,
+    maxHp: 7800,
+    attack: 410,
+    defense: 185,
+    speed: 205,
     rewardPowerBoost: 4500,
     rewardZeni: 1800,
     rewardSenzu: 1,
@@ -1899,11 +1969,11 @@ export const SAGA_BOSSES: SagaBoss[] = [
     title: 'Saiyan Elite General',
     saga: 'DBZ · Saiyan Saga',
     era: 'DBZ',
-    powerLevel: 42000,
-    maxHp: 11000,
-    attack: 490,
-    defense: 210,
-    speed: 210,
+    powerLevel: 52000,
+    maxHp: 19500,
+    attack: 780,
+    defense: 360,
+    speed: 310,
     rewardPowerBoost: 14000,
     rewardZeni: 3200,
     rewardSenzu: 1,
@@ -1920,11 +1990,11 @@ export const SAGA_BOSSES: SagaBoss[] = [
     title: 'Prince of All Saiyans',
     saga: 'DBZ · Saiyan Saga',
     era: 'DBZ',
-    powerLevel: 180000,
-    maxHp: 32000,
-    attack: 1200,
-    defense: 520,
-    speed: 480,
+    powerLevel: 210000,
+    maxHp: 58000,
+    attack: 1900,
+    defense: 880,
+    speed: 740,
     rewardPowerBoost: 65000,
     rewardZeni: 6500,
     rewardSenzu: 1,
@@ -1941,11 +2011,11 @@ export const SAGA_BOSSES: SagaBoss[] = [
     title: 'Time-Freeze Psychic',
     saga: 'DBZ · Namek Ginyu Force',
     era: 'DBZ',
-    powerLevel: 380000,
-    maxHp: 58000,
-    attack: 1900,
-    defense: 900,
-    speed: 780,
+    powerLevel: 440000,
+    maxHp: 98000,
+    attack: 3000,
+    defense: 1450,
+    speed: 1180,
     rewardPowerBoost: 120000,
     rewardZeni: 8200,
     rewardSenzu: 1,
@@ -1962,11 +2032,11 @@ export const SAGA_BOSSES: SagaBoss[] = [
     title: 'Heavy Brawler of the Force',
     saga: 'DBZ · Namek Ginyu Force',
     era: 'DBZ',
-    powerLevel: 950000,
-    maxHp: 135000,
-    attack: 4200,
-    defense: 2100,
-    speed: 1450,
+    powerLevel: 1150000,
+    maxHp: 235000,
+    attack: 6800,
+    defense: 3400,
+    speed: 2250,
     rewardPowerBoost: 320000,
     rewardZeni: 12000,
     rewardSenzu: 1,
@@ -1983,11 +2053,11 @@ export const SAGA_BOSSES: SagaBoss[] = [
     title: 'Blue Hurricane',
     saga: 'DBZ · Namek Ginyu Force',
     era: 'DBZ',
-    powerLevel: 1400000,
-    maxHp: 175000,
-    attack: 5800,
-    defense: 2400,
-    speed: 3200,
+    powerLevel: 1650000,
+    maxHp: 305000,
+    attack: 9400,
+    defense: 4000,
+    speed: 4800,
     rewardPowerBoost: 480000,
     rewardZeni: 14500,
     rewardSenzu: 1,
@@ -2004,11 +2074,11 @@ export const SAGA_BOSSES: SagaBoss[] = [
     title: 'Red Magma Crusher',
     saga: 'DBZ · Namek Ginyu Force',
     era: 'DBZ',
-    powerLevel: 1850000,
-    maxHp: 220000,
-    attack: 7400,
-    defense: 3000,
-    speed: 3600,
+    powerLevel: 2150000,
+    maxHp: 390000,
+    attack: 12000,
+    defense: 5100,
+    speed: 5500,
     rewardPowerBoost: 680000,
     rewardZeni: 16500,
     rewardSenzu: 1,
@@ -2025,11 +2095,11 @@ export const SAGA_BOSSES: SagaBoss[] = [
     title: 'Commander of the Ginyu Force',
     saga: 'DBZ · Namek Ginyu Force',
     era: 'DBZ',
-    powerLevel: 4200000,
-    maxHp: 460000,
-    attack: 14500,
-    defense: 6200,
-    speed: 5800,
+    powerLevel: 4900000,
+    maxHp: 820000,
+    attack: 24000,
+    defense: 10500,
+    speed: 8800,
     rewardPowerBoost: 1800000,
     rewardZeni: 24000,
     rewardSenzu: 1,
@@ -2046,11 +2116,11 @@ export const SAGA_BOSSES: SagaBoss[] = [
     title: 'Sovereign of Planet Vegeta',
     saga: 'DBZ · Saiyan Homeworld',
     era: 'DBZ',
-    powerLevel: 28000000,
-    maxHp: 2400000,
-    attack: 58000,
-    defense: 24000,
-    speed: 22000,
+    powerLevel: 34000000,
+    maxHp: 4400000,
+    attack: 96000,
+    defense: 41000,
+    speed: 35000,
     rewardPowerBoost: 9500000,
     rewardZeni: 42000,
     rewardSenzu: 1,
@@ -2067,11 +2137,11 @@ export const SAGA_BOSSES: SagaBoss[] = [
     title: 'Emperor of Universe 7',
     saga: 'DBZ · Frieza Saga',
     era: 'DBZ',
-    powerLevel: 120000000,
-    maxHp: 8500000,
-    attack: 180000,
-    defense: 75000,
-    speed: 68000,
+    powerLevel: 150000000,
+    maxHp: 16500000,
+    attack: 310000,
+    defense: 130000,
+    speed: 112000,
     rewardPowerBoost: 45000000,
     rewardZeni: 65000,
     rewardSenzu: 2,
@@ -2088,11 +2158,11 @@ export const SAGA_BOSSES: SagaBoss[] = [
     title: 'Big Gete Star Avatar',
     saga: 'DBZ · New Planet Namek',
     era: 'DBZ',
-    powerLevel: 680000000,
-    maxHp: 42000000,
-    attack: 760000,
-    defense: 320000,
-    speed: 310000,
+    powerLevel: 820000000,
+    maxHp: 82000000,
+    attack: 1300000,
+    defense: 560000,
+    speed: 500000,
     rewardPowerBoost: 240000000,
     rewardZeni: 155000,
     rewardSenzu: 2,
@@ -2109,11 +2179,11 @@ export const SAGA_BOSSES: SagaBoss[] = [
     title: 'Infinite Energy Cyborg',
     saga: 'DBZ · Android Saga',
     era: 'DBZ',
-    powerLevel: 420000000,
-    maxHp: 28000000,
-    attack: 520000,
-    defense: 220000,
-    speed: 210000,
+    powerLevel: 500000000,
+    maxHp: 54000000,
+    attack: 900000,
+    defense: 380000,
+    speed: 340000,
     rewardPowerBoost: 150000000,
     rewardZeni: 110000,
     rewardSenzu: 2,
@@ -2130,11 +2200,11 @@ export const SAGA_BOSSES: SagaBoss[] = [
     title: 'Ultimate Bio-Android',
     saga: 'DBZ · Cell Games',
     era: 'DBZ',
-    powerLevel: 3200000000,
-    maxHp: 185000000,
-    attack: 2900000,
-    defense: 1250000,
-    speed: 1100000,
+    powerLevel: 3800000000,
+    maxHp: 350000000,
+    attack: 5000000,
+    defense: 2200000,
+    speed: 1850000,
     rewardPowerBoost: 1100000000,
     rewardZeni: 240000,
     rewardSenzu: 2,
@@ -2151,11 +2221,11 @@ export const SAGA_BOSSES: SagaBoss[] = [
     title: 'Pure Primordial Chaos',
     saga: 'DBZ · Majin Buu Saga',
     era: 'DBZ',
-    powerLevel: 45000000000,
-    maxHp: 1900000000,
-    attack: 24000000,
-    defense: 10500000,
-    speed: 9800000,
+    powerLevel: 54000000000,
+    maxHp: 3600000000,
+    attack: 42000000,
+    defense: 18500000,
+    speed: 16500000,
     rewardPowerBoost: 16000000000,
     rewardZeni: 550000,
     rewardSenzu: 2,
@@ -2174,11 +2244,11 @@ export const SAGA_BOSSES: SagaBoss[] = [
     title: 'Strongest Blade of Imecka',
     saga: 'DBGT · Planet Imecka Saga',
     era: 'DBGT',
-    powerLevel: 65000000000,
-    maxHp: 2600000000,
-    attack: 32000000,
-    defense: 14000000,
-    speed: 13000000,
+    powerLevel: 78000000000,
+    maxHp: 4900000000,
+    attack: 56000000,
+    defense: 24500000,
+    speed: 22000000,
     rewardPowerBoost: 22000000000,
     rewardZeni: 640000,
     rewardSenzu: 2,
@@ -2195,11 +2265,11 @@ export const SAGA_BOSSES: SagaBoss[] = [
     title: 'Machine Mutant Supreme',
     saga: 'DBGT · Planet M2 Saga',
     era: 'DBGT',
-    powerLevel: 140000000000,
-    maxHp: 5200000000,
-    attack: 64000000,
-    defense: 28000000,
-    speed: 25000000,
+    powerLevel: 170000000000,
+    maxHp: 9800000000,
+    attack: 112000000,
+    defense: 48000000,
+    speed: 42000000,
     rewardPowerBoost: 45000000000,
     rewardZeni: 850000,
     rewardSenzu: 2,
@@ -2216,11 +2286,11 @@ export const SAGA_BOSSES: SagaBoss[] = [
     title: 'Colossal Machine Idol',
     saga: 'DBGT · Planet Luud Saga',
     era: 'DBGT',
-    powerLevel: 320000000000,
-    maxHp: 11000000000,
-    attack: 130000000,
-    defense: 58000000,
-    speed: 48000000,
+    powerLevel: 380000000000,
+    maxHp: 21000000000,
+    attack: 230000000,
+    defense: 98000000,
+    speed: 82000000,
     rewardPowerBoost: 100000000000,
     rewardZeni: 1150000,
     rewardSenzu: 2,
@@ -2237,11 +2307,11 @@ export const SAGA_BOSSES: SagaBoss[] = [
     title: 'Tuffle Parasite Sovereign',
     saga: 'DBGT · Baby Saga',
     era: 'DBGT',
-    powerLevel: 750000000000,
-    maxHp: 24000000000,
-    attack: 280000000,
-    defense: 120000000,
-    speed: 110000000,
+    powerLevel: 900000000000,
+    maxHp: 46000000000,
+    attack: 490000000,
+    defense: 210000000,
+    speed: 190000000,
     rewardPowerBoost: 240000000000,
     rewardZeni: 1500000,
     rewardSenzu: 2,
@@ -2258,11 +2328,11 @@ export const SAGA_BOSSES: SagaBoss[] = [
     title: 'Ultimate Hell Fighter Fusion',
     saga: 'DBGT · Super 17 Saga',
     era: 'DBGT',
-    powerLevel: 2000000000000,
-    maxHp: 62000000000,
-    attack: 720000000,
-    defense: 310000000,
-    speed: 280000000,
+    powerLevel: 2400000000000,
+    maxHp: 118000000000,
+    attack: 1280000000,
+    defense: 540000000,
+    speed: 490000000,
     rewardPowerBoost: 650000000000,
     rewardZeni: 2600000,
     rewardSenzu: 2,
@@ -2279,11 +2349,11 @@ export const SAGA_BOSSES: SagaBoss[] = [
     title: 'Four-Star Solar Dragon',
     saga: 'DBGT · Shadow Dragon Saga',
     era: 'DBGT',
-    powerLevel: 4500000000000,
-    maxHp: 135000000000,
-    attack: 1600000000,
-    defense: 680000000,
-    speed: 720000000,
+    powerLevel: 5400000000000,
+    maxHp: 260000000000,
+    attack: 2800000000,
+    defense: 1200000000,
+    speed: 1250000000,
     rewardPowerBoost: 1500000000000,
     rewardZeni: 4200000,
     rewardSenzu: 2,
@@ -2300,11 +2370,11 @@ export const SAGA_BOSSES: SagaBoss[] = [
     title: 'Shadow Dragon of Minus Energy',
     saga: 'DBGT · Shadow Dragon Saga',
     era: 'DBGT',
-    powerLevel: 10000000000000,
-    maxHp: 280000000000,
-    attack: 3200000000,
-    defense: 1400000000,
-    speed: 1300000000,
+    powerLevel: 12000000000000,
+    maxHp: 560000000000,
+    attack: 5800000000,
+    defense: 2500000000,
+    speed: 2300000000,
     rewardPowerBoost: 3200000000000,
     rewardZeni: 7500000,
     rewardSenzu: 3,
@@ -2316,24 +2386,24 @@ export const SAGA_BOSSES: SagaBoss[] = [
     auraColor: '#C084FC',
   },
 
-  // Dragon Ball Super
+  // Dragon Ball Super (Beerus & Up — Very Hard Divine Tier)
   {
     id: 'beerus',
     name: 'Beerus (God of Destruction)',
-    title: 'Destroyer of Universe 7',
+    title: 'Destroyer of Universe 7 (Very Hard)',
     saga: 'DBS · Battle of Gods',
     era: 'DBS',
-    powerLevel: 25000000000000,
-    maxHp: 680000000000,
-    attack: 7800000000,
-    defense: 3500000000,
-    speed: 3300000000,
+    powerLevel: 38000000000000,
+    maxHp: 1900000000000,
+    attack: 18500000000,
+    defense: 9200000000,
+    speed: 8800000000,
     rewardPowerBoost: 8000000000000,
     rewardZeni: 15000000,
     rewardSenzu: 3,
-    description: 'Feline God of Destruction wielding Hakai erasure and Beerus Balls.',
+    description: 'Feline God of Destruction wielding Hakai erasure, Destroyer instinct, and Sphere of Destruction.',
     specialAttack: 'Sphere of Destruction',
-    taunt: '“Show me a fight worth delaying my nap for.”',
+    taunt: '“Don’t bore me—only 70% of my Destroyer power will erase a mortal!”',
     imageSrc: ASSETS.blueFighter,
     imageFilter: 'hue-rotate(265deg) saturate(1.5)',
     auraColor: '#A855F7',
@@ -2341,18 +2411,18 @@ export const SAGA_BOSSES: SagaBoss[] = [
   {
     id: 'hit',
     name: 'Hit (Time-Skip Assassin)',
-    title: 'Legendary Assassin of U6',
+    title: 'Legendary Assassin of U6 (Very Hard)',
     saga: 'DBS · Universe 6 Saga',
     era: 'DBS',
-    powerLevel: 55000000000000,
-    maxHp: 1450000000000,
-    attack: 16000000000,
-    defense: 7200000000,
-    speed: 9000000000,
+    powerLevel: 80000000000000,
+    maxHp: 4200000000000,
+    attack: 38000000000,
+    defense: 18500000000,
+    speed: 24000000000,
     rewardPowerBoost: 16000000000000,
     rewardZeni: 28000000,
     rewardSenzu: 3,
-    description: 'Master of Time-Skip who stores skipped moments in a parallel dimension.',
+    description: 'Master of Time-Skip who stores skipped moments in a parallel dimension to pierce vitals.',
     specialAttack: 'Time-Skip Molotov',
     taunt: '“Your movements are already frozen in my Time-Skip.”',
     imageSrc: ASSETS.blueFighter,
@@ -2362,20 +2432,20 @@ export const SAGA_BOSSES: SagaBoss[] = [
   {
     id: 'fused_zamasu',
     name: 'Fused Zamasu',
-    title: 'Immortal Divine Halo',
+    title: 'Immortal Divine Halo (Very Hard)',
     saga: 'DBS · Future Trunks Saga',
     era: 'DBS',
-    powerLevel: 110000000000000,
-    maxHp: 2800000000000,
-    attack: 31000000000,
-    defense: 14000000000,
-    speed: 13000000000,
+    powerLevel: 155000000000000,
+    maxHp: 8500000000000,
+    attack: 74000000000,
+    defense: 36000000000,
+    speed: 33000000000,
     rewardPowerBoost: 32000000000000,
     rewardZeni: 48000000,
     rewardSenzu: 3,
-    description: 'Potara fusion radiating Holy Wrath and Blades of Judgment.',
+    description: 'Potara fusion radiating Holy Wrath, Blades of Judgment, and relentless divine regeneration.',
     specialAttack: 'Lightning of Absolution',
-    taunt: '“Revere this supreme, immortal god!”',
+    taunt: '“Revere this supreme, immortal god—Zero Mortals begins now!”',
     imageSrc: ASSETS.mythicalSsj5Fighter,
     imageFilter: 'hue-rotate(110deg) brightness(1.15)',
     auraColor: '#FDE047',
@@ -2383,18 +2453,18 @@ export const SAGA_BOSSES: SagaBoss[] = [
   {
     id: 'jiren',
     name: 'Jiren (Limit-Broken Full Power)',
-    title: 'Strongest Mortal of U11',
+    title: 'Strongest Mortal of U11 (Very Hard)',
     saga: 'DBS · Tournament of Power',
     era: 'DBS',
-    powerLevel: 210000000000000,
-    maxHp: 5200000000000,
-    attack: 58000000000,
-    defense: 26000000000,
-    speed: 25000000000,
+    powerLevel: 280000000000000,
+    maxHp: 16000000000000,
+    attack: 138000000000,
+    defense: 68000000000,
+    speed: 64000000000,
     rewardPowerBoost: 60000000000000,
     rewardZeni: 95000000,
     rewardSenzu: 4,
-    description: 'Pride Trooper titan whose sheer glare deflects Spirit Bombs.',
+    description: 'Pride Trooper titan whose sheer glare deflects Spirit Bombs and crushes entire dimensions.',
     specialAttack: 'Overheat Magnetron',
     taunt: '“Power is absolute. Nothing else matters.”',
     imageSrc: ASSETS.ssjFighter,
@@ -2404,18 +2474,18 @@ export const SAGA_BOSSES: SagaBoss[] = [
   {
     id: 'broly_dbs',
     name: 'Broly (Full Power LSSJ)',
-    title: 'Legendary Beast of Vampa',
+    title: 'Legendary Beast of Vampa (Very Hard)',
     saga: 'DBS · Broly Movie',
     era: 'DBS',
-    powerLevel: 340000000000000,
-    maxHp: 8200000000000,
-    attack: 92000000000,
-    defense: 41000000000,
-    speed: 39000000000,
+    powerLevel: 440000000000000,
+    maxHp: 26000000000000,
+    attack: 220000000000,
+    defense: 105000000000,
+    speed: 98000000000,
     rewardPowerBoost: 90000000000000,
     rewardZeni: 165000000,
     rewardSenzu: 4,
-    description: 'Shatters dimensions with Gigantic Omegas as his power climbs endlessly.',
+    description: 'Shatters dimensions with Gigantic Omegas as his feral rage climbs without limit.',
     specialAttack: 'Gigantic Roar',
     taunt: '“KAKAROT!! GRAAAHHH!!”',
     imageSrc: ASSETS.ssjFighter,
@@ -2425,20 +2495,20 @@ export const SAGA_BOSSES: SagaBoss[] = [
   {
     id: 'black_frieza',
     name: 'Black Frieza',
-    title: 'Ten-Year Hyperbolic Apex',
+    title: 'Ten-Year Hyperbolic Apex (Very Hard)',
     saga: 'DBS · Granolah / Black Frieza',
     era: 'DBS',
-    powerLevel: 480000000000000,
-    maxHp: 11500000000000,
-    attack: 125000000000,
-    defense: 58000000000,
-    speed: 55000000000,
+    powerLevel: 600000000000000,
+    maxHp: 38000000000000,
+    attack: 310000000000,
+    defense: 148000000000,
+    speed: 142000000000,
     rewardPowerBoost: 130000000000000,
     rewardZeni: 320000000,
     rewardSenzu: 4,
-    description: 'Obsidian-chrome emperor forged inside a hidden Time Chamber.',
+    description: 'Obsidian-chrome emperor forged inside a hidden Time Chamber capable of one-shotting Ultra forms.',
     specialAttack: 'Black Emperor Burst',
-    taunt: '“Ten years of training—and now I rule the cosmos.”',
+    taunt: '“Ten years of training—and now I eclipse Gods and Saiyans alike.”',
     imageSrc: ASSETS.mythicalSsj5Fighter,
     imageFilter: 'saturate(0.25) contrast(1.35) brightness(0.9)',
     auraColor: '#CBD5E1',
@@ -2446,18 +2516,18 @@ export const SAGA_BOSSES: SagaBoss[] = [
   {
     id: 'whis',
     name: 'Whis (Angel Attendant)',
-    title: 'Master of Autonomous Ultra Instinct',
+    title: 'Master of Autonomous UI (Very Hard)',
     saga: 'DBS · Angel Realm',
     era: 'DBS',
-    powerLevel: 640000000000000,
-    maxHp: 14500000000000,
-    attack: 155000000000,
-    defense: 75000000000,
-    speed: 85000000000,
+    powerLevel: 760000000000000,
+    maxHp: 52000000000000,
+    attack: 390000000000,
+    defense: 195000000000,
+    speed: 225000000000,
     rewardPowerBoost: 180000000000000,
     rewardZeni: 750000000,
     rewardSenzu: 5,
-    description: 'Universe 7 Angel teacher dodging nearly every strike effortlessly.',
+    description: 'Universe 7 Angel teacher dodging nearly every strike effortlessly with autonomous Ultra Instinct.',
     specialAttack: 'Symphonic Angel Strike',
     taunt: '“Oh my, still thinking before your fists move?”',
     imageSrc: ASSETS.blueFighter,
@@ -2471,10 +2541,10 @@ export const SAGA_BOSSES: SagaBoss[] = [
     saga: 'DBS · Zeno’s Palace',
     era: 'DBS',
     powerLevel: GRAND_PRIEST_POWER_LEVEL,
-    maxHp: 18000000000000,
-    attack: 185000000000,
-    defense: 92000000000,
-    speed: 100000000000,
+    maxHp: 68000000000000,
+    attack: 480000000000,
+    defense: 240000000000,
+    speed: 280000000000,
     rewardPowerBoost: 250000000000000,
     rewardZeni: 5000000000,
     rewardSenzu: 8,
@@ -2490,14 +2560,14 @@ export const SAGA_BOSSES: SagaBoss[] = [
   {
     id: 'grand_zeno',
     name: 'Grand Zeno (Omni-King)',
-    title: 'Supreme Ruler of All Universes',
+    title: 'Supreme Ruler of All Universes (Very Hard)',
     saga: 'DBS · Omni-King Throne',
     era: 'DBS',
     powerLevel: ZENO_BOSS_POWER_LEVEL,
-    maxHp: 22000000000000,
-    attack: 220000000000,
-    defense: 110000000000,
-    speed: 120000000000,
+    maxHp: 95000000000000,
+    attack: 620000000000,
+    defense: 320000000000,
+    speed: 350000000000,
     rewardPowerBoost: 300000000000000,
     rewardZeni: 10000000000,
     rewardSenzu: 10,
@@ -2517,6 +2587,66 @@ export function getSagaBossById(id: string): SagaBoss {
 
 export function getDefaultAlignmentForRace(raceId: WarriorRaceId): WarriorAlignment {
   return raceId === 'frieza' || raceId === 'majin' ? 'EVIL' : 'GOOD';
+}
+
+export function getEffectiveChamberClothing(
+  player: Pick<PlayerProgress, 'chamberClothing' | 'wristbandStyle' | 'bootStyle' | 'scouterStyle'>
+): GravityChamberClothing {
+  const c = player.chamberClothing;
+  return {
+    shirt: c?.shirt ?? false,
+    armor: c?.armor ?? false,
+    shortsMode: c?.shortsMode ?? false,
+    wristbands: c?.wristbands ?? Boolean(player.wristbandStyle && player.wristbandStyle !== 'none'),
+    boots: c?.boots ?? Boolean(player.bootStyle && player.bootStyle !== 'none'),
+    scouter: c?.scouter ?? Boolean(player.scouterStyle && player.scouterStyle !== 'none'),
+  };
+}
+
+export function getEffectiveBattleClothing(
+  player: Pick<
+    PlayerProgress,
+    'battleClothing' | 'outfitStyle' | 'saiyanArmorStyle' | 'wristbandStyle' | 'bootStyle' | 'scouterStyle'
+  >
+): GravityChamberClothing {
+  const c = player.battleClothing;
+  const isBareTorsoOutfit =
+    player.outfitStyle === 'dbz_majin_pants' || player.outfitStyle === 'gt_ssj4_pants';
+  const isShortsOutfit =
+    player.outfitStyle === 'db_roshi_aloha' ||
+    player.outfitStyle === 'gt_trunks_coat' ||
+    player.outfitStyle === 'gt_pan_outfit';
+  return {
+    shirt: c?.shirt ?? !isBareTorsoOutfit,
+    armor: c?.armor ?? Boolean(player.saiyanArmorStyle && player.saiyanArmorStyle !== 'none'),
+    shortsMode: c?.shortsMode ?? isShortsOutfit,
+    wristbands: c?.wristbands ?? Boolean(player.wristbandStyle && player.wristbandStyle !== 'none'),
+    boots: c?.boots ?? Boolean(player.bootStyle && player.bootStyle !== 'none'),
+    scouter: c?.scouter ?? Boolean(player.scouterStyle && player.scouterStyle !== 'none'),
+  };
+}
+
+export function getEffectiveAfterlifeClothing(
+  player: Pick<
+    PlayerProgress,
+    'afterlifeClothing' | 'outfitStyle' | 'saiyanArmorStyle' | 'wristbandStyle' | 'bootStyle' | 'scouterStyle'
+  >
+): GravityChamberClothing {
+  const c = player.afterlifeClothing;
+  const isBareTorsoOutfit =
+    player.outfitStyle === 'dbz_majin_pants' || player.outfitStyle === 'gt_ssj4_pants';
+  const isShortsOutfit =
+    player.outfitStyle === 'db_roshi_aloha' ||
+    player.outfitStyle === 'gt_trunks_coat' ||
+    player.outfitStyle === 'gt_pan_outfit';
+  return {
+    shirt: c?.shirt ?? !isBareTorsoOutfit,
+    armor: c?.armor ?? Boolean(player.saiyanArmorStyle && player.saiyanArmorStyle !== 'none'),
+    shortsMode: c?.shortsMode ?? isShortsOutfit,
+    wristbands: c?.wristbands ?? Boolean(player.wristbandStyle && player.wristbandStyle !== 'none'),
+    boots: c?.boots ?? Boolean(player.bootStyle && player.bootStyle !== 'none'),
+    scouter: c?.scouter ?? Boolean(player.scouterStyle && player.scouterStyle !== 'none'),
+  };
 }
 
 export const INITIAL_PLAYER_PROGRESS: PlayerProgress = {
@@ -2596,6 +2726,7 @@ export const INITIAL_PLAYER_PROGRESS: PlayerProgress = {
   unlockedKaiPlanetIds: [...DEFAULT_UNLOCKED_KAI_PLANETS],
   activeGalaxyPlanetId: 'dbz_earth',
   unlockedGalaxyPlanetIds: ['dbz_earth'],
+  destroyedGalaxyPlanetIds: [],
   planetStorylines: {},
   defeatedBossIds: [],
   bossDefeatCounts: {},
@@ -2701,7 +2832,7 @@ export function getGravityAcclimationPct(
 export function getNextSequentialGravityTier(player: PlayerProgress): GravityTier | null {
   const maxUnlocked = getMaxUnlockedGravity(player);
   if (maxUnlocked >= MAX_GRAVITY_MULTIPLIER) return null;
-  return GRAVITY_TIERS.find((g) => g.multiplier === maxUnlocked + 1) ?? null;
+  return GRAVITY_TIERS.find((g) => g.multiplier > maxUnlocked) ?? null;
 }
 
 export function computeGravityAcclimationGain(

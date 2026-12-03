@@ -1,14 +1,24 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Crown,
   Flame,
   HeartPulse,
   Shield,
+  Shirt,
   Sparkles,
   Swords,
   Zap,
 } from 'lucide-react';
+import {
+  DragonBallOutfitEra,
+  OUTFIT_ERA_LABELS,
+  OUTFIT_STYLE_OPTIONS,
+  SAIYAN_ARMOR_STYLE_OPTIONS,
+  buildOutfitSwitchPatch,
+  isBareTorsoOutfitId,
+  isShortsOutfitId,
+} from '../data/characterCreationData';
 import {
   ASSETS,
   KAIOKEN_MULTIPLIERS,
@@ -20,6 +30,7 @@ import {
   formatPowerNumber,
   getActivePlayerForm,
   getAvailableFormsForPlayer,
+  getEffectiveBattleClothing,
   getEffectivePowerLevel,
   getEffectiveStats,
   getFormById,
@@ -40,10 +51,163 @@ import {
   hasCapsuleTech,
 } from '../data/mentorsData';
 import { getPlanetStoryProgress, isKingOfSaiyans } from '../data/planetStorylines';
-import { ActiveTab, KiTechniqueId, PlayerProgress, SagaBoss, SagaEra, SaiyanFormId } from '../types/game';
+import {
+  ActiveTab,
+  KiTechniqueId,
+  PlayerProgress,
+  SagaBoss,
+  SagaEra,
+  SaiyanFormId,
+  WarriorTrainingPose,
+} from '../types/game';
 import { soundEngine } from '../utils/sound';
+import { AnimatedWarriorSprite } from './AnimatedWarriorSprite';
+import { BossSpritePose, SagaBossSprite } from './SagaBossSprite';
 
 type BossEraFilter = 'ALL' | SagaEra;
+type BossIntent =
+  | 'RUSH_COMBO'
+  | 'KI_BARRAGE'
+  | 'CHARGING_ULTIMATE'
+  | 'GUARD_COUNTER'
+  | 'REGEN_SURGE';
+
+const REGENERATING_BOSS_IDS = new Set([
+  'cell_perfect',
+  'kid_buu',
+  'metal_cooler',
+  'fused_zamasu',
+  'omega_shenron',
+]);
+
+const BEERUS_AND_UP_IDS = new Set([
+  'beerus',
+  'hit',
+  'fused_zamasu',
+  'jiren',
+  'broly_dbs',
+  'black_frieza',
+  'whis',
+  'grand_priest',
+  'grand_zeno',
+]);
+
+function isBeerusOrUpBoss(boss: SagaBoss): boolean {
+  return (
+    BEERUS_AND_UP_IDS.has(boss.id) ||
+    Boolean(boss.isAlmostUnbeatable || boss.isZeno || boss.isGrandPriest)
+  );
+}
+
+function getBossMitigationFactor(boss: SagaBoss): number {
+  const isZenoFight = Boolean(boss.isZeno || boss.id === 'grand_zeno');
+  if (isZenoFight) return 0.34;
+  if (boss.isAlmostUnbeatable || boss.isGrandPriest || boss.id === 'grand_priest') return 0.38;
+  switch (boss.id) {
+    case 'whis':
+      return 0.44;
+    case 'black_frieza':
+      return 0.48;
+    case 'broly_dbs':
+    case 'jiren':
+      return 0.52;
+    case 'fused_zamasu':
+      return 0.56;
+    case 'hit':
+    case 'beerus':
+      return 0.62;
+    default:
+      return 0.85;
+  }
+}
+
+function getBossParryChance(boss: SagaBoss, blinded: boolean): number {
+  let base = 0;
+  if (boss.isZeno || boss.id === 'grand_zeno') base = 0.28;
+  else if (boss.isAlmostUnbeatable || boss.id === 'grand_priest') base = 0.36;
+  else if (boss.id === 'whis') base = 0.34;
+  else if (boss.id === 'hit') base = 0.24;
+  else if (boss.id === 'black_frieza') base = 0.24;
+  else if (boss.id === 'jiren' || boss.id === 'broly_dbs') base = 0.22;
+  else if (boss.id === 'beerus' || boss.id === 'fused_zamasu') base = 0.19;
+  return blinded ? base * 0.45 : base;
+}
+
+function getBossIntentLabel(intent: BossIntent, boss: SagaBoss, bossGuarding: boolean): string {
+  if (bossGuarding) return `Counter Barrier Active`;
+  switch (intent) {
+    case 'CHARGING_ULTIMATE':
+      return `Charging ${boss.specialAttack}`;
+    case 'GUARD_COUNTER':
+      return 'Preparing Energy Barrier';
+    case 'REGEN_SURGE':
+      return 'Regenerating Cells & Ki';
+    case 'KI_BARRAGE':
+      return 'Locking On Energy Wave';
+    default:
+      return 'Ready for Rush Combo';
+  }
+}
+
+function chooseNextBossIntent(
+  boss: SagaBoss,
+  nextEnemyHp: number,
+  enemyMaxHp: number,
+  nextBossKi: number,
+  enraged: boolean,
+  playerUsedKiAttack: boolean,
+  turn: number
+): BossIntent {
+  const hpRatio = nextEnemyHp / Math.max(1, enemyMaxHp);
+  const ultimateThreshold = isBeerusOrUpBoss(boss) ? 58 : 70;
+  if (nextBossKi >= ultimateThreshold) {
+    return 'CHARGING_ULTIMATE';
+  }
+  if (REGENERATING_BOSS_IDS.has(boss.id) && hpRatio < 0.72 && turn % 3 === 0) {
+    return 'REGEN_SURGE';
+  }
+  if (playerUsedKiAttack && hpRatio < 0.85 && Math.random() < (isBeerusOrUpBoss(boss) ? 0.38 : 0.3)) {
+    return 'GUARD_COUNTER';
+  }
+  if (enraged && Math.random() < 0.52) {
+    return 'KI_BARRAGE';
+  }
+  const roll = Math.random();
+  if (roll < 0.44) return 'RUSH_COMBO';
+  if (roll < 0.82) return 'KI_BARRAGE';
+  return 'GUARD_COUNTER';
+}
+
+interface CombatVisualState {
+  seqId: number;
+  playerPose: WarriorTrainingPose;
+  bossPose: BossSpritePose;
+  playerAnimClass: string;
+  bossAnimClass: string;
+  arenaShake: boolean;
+  beam: {
+    direction: 'RIGHT' | 'LEFT';
+    color: string;
+    secondary: string;
+    label: string;
+  } | null;
+  impactOnBoss: { key: number; text: string; tone: 'DAMAGE' | 'CRIT' | 'PARRY' | 'GUARD' } | null;
+  impactOnPlayer: { key: number; text: string; tone: 'DAMAGE' | 'EVADE' | 'BLOCK' | 'HEAL' } | null;
+  playerGuardShield: boolean;
+}
+
+const INITIAL_COMBAT_VISUAL: CombatVisualState = {
+  seqId: 0,
+  playerPose: 'IDLE',
+  bossPose: 'IDLE',
+  playerAnimClass: '',
+  bossAnimClass: '',
+  arenaShake: false,
+  beam: null,
+  impactOnBoss: null,
+  impactOnPlayer: null,
+  playerGuardShield: false,
+};
 
 interface SagaBattleArenaProps {
   player: PlayerProgress;
@@ -54,6 +218,7 @@ interface SagaBattleArenaProps {
   onSelectForm: (formId: SaiyanFormId) => { ok: boolean; message: string } | void;
   onSelectKaiokenMultiplier: (multiplier: number) => void;
   onUseSenzu: () => void;
+  onUpdateClothing?: (updater: (prev: PlayerProgress) => Partial<PlayerProgress>) => void;
   onBattleVictory: (boss: SagaBoss, damageDealt: number, isGrandPriestRematch?: boolean) => void;
   onPlayerDeath: (defeatedBy: string) => void;
   onKingVegetaDefeatPlayer: (isThroneChallenge: boolean) => void;
@@ -73,11 +238,16 @@ interface ActiveBattleState {
   turn: number;
   totalDamage: number;
   zenkaiCharge: number;
+  lethalHitsSurvived: number;
   techniqueCooldowns: Record<string, number>;
   bossBlindedTurns: number;
   playerEvadeBoost: number;
+  bossKi: number;
+  bossIntent: BossIntent;
+  bossGuarding: boolean;
+  bossEnraged: boolean;
   log: string[];
-  outcome: 'ONGOING' | 'VICTORY' | 'DEFEAT' | 'THROWN_OUT';
+  outcome: 'ONGOING' | 'VICTORY' | 'DEFEAT' | 'THROWN_OUT' | 'BOSS_RETREATED';
 }
 
 export const SagaBattleArena: React.FC<SagaBattleArenaProps> = ({
@@ -89,6 +259,7 @@ export const SagaBattleArena: React.FC<SagaBattleArenaProps> = ({
   onSelectForm,
   onSelectKaiokenMultiplier,
   onUseSenzu,
+  onUpdateClothing,
   onBattleVictory,
   onPlayerDeath,
   onKingVegetaDefeatPlayer,
@@ -99,7 +270,26 @@ export const SagaBattleArena: React.FC<SagaBattleArenaProps> = ({
   const [selectedBossId, setSelectedBossId] = useState<string>(SAGA_BOSSES[0].id);
   const [battle, setBattle] = useState<ActiveBattleState | null>(null);
   const [bgFailed, setBgFailed] = useState(false);
+  const [arenaBgFailed, setArenaBgFailed] = useState(false);
+  const [battleWardrobeOpen, setBattleWardrobeOpen] = useState(false);
+  const [isAnimatingTurn, setIsAnimatingTurn] = useState(false);
+  const [combatVisual, setCombatVisual] = useState<CombatVisualState>(INITIAL_COMBAT_VISUAL);
+  const animTimersRef = useRef<number[]>([]);
   const availableKaiokenMults = KAIOKEN_MULTIPLIERS;
+  const isImmortalOrGod = Boolean(player.hasGodhood || player.hasImmortality);
+
+  const clearCombatTimers = () => {
+    for (const id of animTimersRef.current) {
+      window.clearTimeout(id);
+    }
+    animTimersRef.current = [];
+  };
+
+  useEffect(() => {
+    return () => {
+      clearCombatTimers();
+    };
+  }, []);
 
   const effectivePL = getEffectivePowerLevel(player);
   const effectiveStats = getEffectiveStats(player);
@@ -157,6 +347,10 @@ export const SagaBattleArena: React.FC<SagaBattleArenaProps> = ({
     isRematch = false,
     isKingVegetaRematch = false
   ) => {
+    clearCombatTimers();
+    setIsAnimatingTurn(false);
+    setArenaBgFailed(false);
+    setCombatVisual(INITIAL_COMBAT_VISUAL);
     soundEngine.playTransform();
     const playerMaxHp = computePlayerMaxHp(player);
     const activeBoss: SagaBoss = isRematch
@@ -187,9 +381,14 @@ export const SagaBattleArena: React.FC<SagaBattleArenaProps> = ({
       turn: 1,
       totalDamage: 0,
       zenkaiCharge: player.zenkaiCharge,
+      lethalHitsSurvived: 0,
       techniqueCooldowns: {},
       bossBlindedTurns: 0,
       playerEvadeBoost: 0,
+      bossKi: 35,
+      bossIntent: 'RUSH_COMBO',
+      bossGuarding: false,
+      bossEnraged: false,
       log: [
         isRematch
           ? 'The Former Grand Priest descends from Otherworld to reclaim the Grand Priest seat!'
@@ -216,19 +415,207 @@ export const SagaBattleArena: React.FC<SagaBattleArenaProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialBossId, initialIsPlanetThroneRematch, onConsumeInitialBoss]);
 
+  const triggerVisualSequence = (opts: {
+    playerKind: 'MELEE' | 'BEAM' | 'ZENKAI' | 'GUARD' | 'PARRIED';
+    playerBeamLabel?: string;
+    playerDmg: number;
+    playerCrit?: boolean;
+    bossCounter?: {
+      intent: BossIntent;
+      dmg: number;
+      evaded: boolean;
+      blocked: boolean;
+      beamLabel: string;
+      heavyImpact: boolean;
+      restingBossPose: BossSpritePose;
+    };
+    bossDefeated?: boolean;
+    playerDefeated?: boolean;
+  }) => {
+    clearCombatTimers();
+    const seqId = Date.now();
+    const isMelee = opts.playerKind === 'MELEE';
+    const isBeam = opts.playerKind === 'BEAM' || opts.playerKind === 'ZENKAI';
+    const isGuard = opts.playerKind === 'GUARD';
+    const bossColor = battle?.boss.auraColor || '#F43F5E';
+
+    setIsAnimatingTurn(true);
+    setCombatVisual({
+      seqId,
+      playerPose: isMelee ? 'STRIKE' : isBeam ? 'KI_CHARGE' : 'IDLE',
+      bossPose: opts.playerKind === 'PARRIED' ? 'GUARD' : opts.playerDmg > 0 ? 'HIT' : 'IDLE',
+      playerAnimClass: isMelee ? 'animate-battle-lunge-right' : '',
+      bossAnimClass:
+        opts.playerDmg > 0 && opts.playerKind !== 'PARRIED' ? 'animate-battle-hit-right' : '',
+      arenaShake: opts.playerKind === 'ZENKAI' || Boolean(opts.playerCrit),
+      beam: isBeam
+        ? {
+            direction: 'RIGHT',
+            color: activeForm.auraColor,
+            secondary: activeForm.auraSecondary || activeForm.auraColor,
+            label: opts.playerBeamLabel || 'Energy Wave',
+          }
+        : null,
+      impactOnBoss:
+        opts.playerKind === 'PARRIED'
+          ? { key: seqId + 1, text: 'PARRIED!', tone: 'PARRY' }
+          : opts.playerDmg > 0
+          ? {
+              key: seqId + 1,
+              text: `${opts.playerCrit ? 'CRIT! ' : ''}-${formatPowerNumber(opts.playerDmg)}`,
+              tone: opts.playerCrit ? 'CRIT' : 'DAMAGE',
+            }
+          : isGuard
+          ? { key: seqId + 1, text: 'CHARGING', tone: 'GUARD' }
+          : null,
+      impactOnPlayer: null,
+      playerGuardShield: isGuard,
+    });
+
+    if (opts.bossDefeated || !opts.bossCounter) {
+      const endTimer = window.setTimeout(() => {
+        setCombatVisual((prev) => ({
+          ...prev,
+          playerPose: 'IDLE',
+          bossPose: opts.bossDefeated ? 'DEFEATED' : 'IDLE',
+          playerAnimClass: '',
+          bossAnimClass: '',
+          arenaShake: false,
+          beam: null,
+          impactOnBoss: null,
+          playerGuardShield: false,
+        }));
+        setIsAnimatingTurn(false);
+      }, 650);
+      animTimersRef.current.push(endTimer);
+      return;
+    }
+
+    const counter = opts.bossCounter;
+    const isBossBeam =
+      counter.intent === 'KI_BARRAGE' || counter.intent === 'CHARGING_ULTIMATE';
+    const isBossGuard = counter.intent === 'GUARD_COUNTER';
+
+    const t1 = window.setTimeout(() => {
+      if (isBossBeam) {
+        soundEngine.playKiBlast();
+      } else {
+        soundEngine.playStrike(!counter.evaded);
+      }
+      setCombatVisual({
+        seqId: seqId + 2,
+        playerPose: 'IDLE',
+        bossPose: isBossGuard
+          ? 'GUARD'
+          : isBossBeam
+          ? 'KI_BLAST'
+          : counter.intent === 'REGEN_SURGE'
+          ? 'CHARGE'
+          : 'ATTACK',
+        playerAnimClass:
+          counter.dmg > 0 && !counter.evaded && !isBossGuard
+            ? 'animate-battle-hit-left'
+            : '',
+        bossAnimClass:
+          !isBossBeam && !isBossGuard && counter.intent !== 'REGEN_SURGE'
+            ? 'animate-battle-lunge-left'
+            : '',
+        arenaShake: counter.heavyImpact && !counter.evaded,
+        beam: isBossBeam
+          ? {
+              direction: 'LEFT',
+              color: bossColor,
+              secondary: counter.intent === 'CHARGING_ULTIMATE' ? '#FDE047' : '#FFFFFF',
+              label: counter.beamLabel,
+            }
+          : null,
+        impactOnBoss:
+          counter.intent === 'GUARD_COUNTER'
+            ? { key: seqId + 3, text: 'BARRIER UP!', tone: 'GUARD' }
+            : counter.intent === 'REGEN_SURGE'
+            ? { key: seqId + 3, text: 'REGEN!', tone: 'GUARD' }
+            : null,
+        impactOnPlayer: {
+          key: seqId + 4,
+          text: counter.evaded
+            ? `EVADED! (-${formatPowerNumber(counter.dmg)})`
+            : counter.blocked
+            ? `GUARDED! (-${formatPowerNumber(counter.dmg)})`
+            : `-${formatPowerNumber(counter.dmg)}`,
+          tone: counter.evaded ? 'EVADE' : counter.blocked ? 'BLOCK' : 'DAMAGE',
+        },
+        playerGuardShield: isGuard,
+      });
+    }, 390);
+
+    const t2 = window.setTimeout(() => {
+      setCombatVisual({
+        seqId: seqId + 5,
+        playerPose: 'IDLE',
+        bossPose: opts.playerDefeated
+          ? 'IDLE'
+          : counter.restingBossPose,
+        playerAnimClass: '',
+        bossAnimClass: '',
+        arenaShake: false,
+        beam: null,
+        impactOnBoss: null,
+        impactOnPlayer: null,
+        playerGuardShield: false,
+      });
+      setIsAnimatingTurn(false);
+    }, 820);
+
+    animTimersRef.current.push(t1, t2);
+  };
+
   const applyBossCounterAndEndTurn = (
     state: ActiveBattleState,
-    playerDmg: number,
+    rawPlayerDmg: number,
     nextKi: number,
     guardMult: number,
-    playerLog: string
+    playerLog: string,
+    actionMeta: {
+      kind: 'MELEE' | 'BEAM' | 'ZENKAI' | 'GUARD' | 'PARRIED';
+      beamLabel?: string;
+      crit?: boolean;
+      piercesBarrier?: boolean;
+    }
   ) => {
     const boss = state.boss;
     const isZenoFight = Boolean(boss.isZeno || boss.id === 'grand_zeno');
-    const rawEnemyHp = state.enemyHp - playerDmg;
-    const nextEnemyHp = Math.max(0, rawEnemyHp);
-    const nextTotalDamage = state.totalDamage + playerDmg;
-    const nextLogs = [playerLog, ...state.log];
+    const nextLogs = [...state.log];
+
+    // Check if boss had Barrier Counter stance active!
+    let finalPlayerDmg = rawPlayerDmg;
+    let barrierCounterDamage = 0;
+    let adjustedPlayerLog = playerLog;
+    let bossBarrierStillUp = state.bossGuarding;
+
+    if (state.bossGuarding && rawPlayerDmg > 0) {
+      if (actionMeta.piercesBarrier) {
+        finalPlayerDmg = Math.round(rawPlayerDmg * 1.15);
+        bossBarrierStillUp = false;
+        adjustedPlayerLog = `${playerLog} Barrier SHATTERED!`;
+      } else if (actionMeta.kind === 'MELEE') {
+        finalPlayerDmg = Math.round(rawPlayerDmg * 0.65);
+        barrierCounterDamage = Math.max(8, Math.round(state.playerMaxHp * 0.08));
+        bossBarrierStillUp = false;
+        adjustedPlayerLog = `${playerLog} (${boss.name}'s Barrier absorbed 35% & shocked you for ${formatPowerNumber(barrierCounterDamage)}!)`;
+      } else {
+        finalPlayerDmg = Math.round(rawPlayerDmg * 0.85);
+        bossBarrierStillUp = false;
+        adjustedPlayerLog = `${playerLog} (Broke through ${boss.name}'s Barrier!)`;
+      }
+    } else if (actionMeta.kind === 'GUARD') {
+      bossBarrierStillUp = false;
+    }
+
+    nextLogs.unshift(adjustedPlayerLog);
+
+    const rawEnemyHp = state.enemyHp - finalPlayerDmg;
+    let nextEnemyHp = Math.max(0, rawEnemyHp);
+    const nextTotalDamage = state.totalDamage + finalPlayerDmg;
 
     if (nextEnemyHp <= 0) {
       soundEngine.playVictory();
@@ -238,6 +625,7 @@ export const SagaBattleArena: React.FC<SagaBattleArenaProps> = ({
         enemyHp: 0,
         ki: nextKi,
         totalDamage: nextTotalDamage,
+        bossGuarding: false,
         outcome: 'VICTORY',
         log: [
           isZenoFight
@@ -256,23 +644,91 @@ export const SagaBattleArena: React.FC<SagaBattleArenaProps> = ({
           ...nextLogs,
         ].slice(0, 7),
       });
+      triggerVisualSequence({
+        playerKind: actionMeta.kind,
+        playerBeamLabel: actionMeta.beamLabel,
+        playerDmg: finalPlayerDmg,
+        playerCrit: actionMeta.crit,
+        bossDefeated: true,
+      });
       return;
     }
 
-    // Enemy turn damage calculation
-    const ratio = Math.max(0.05, Math.min(25, boss.powerLevel / Math.max(1, effectivePL)));
-    const blindFactor = state.bossBlindedTurns > 0 ? 0.25 : 1;
+    // Check Enrage Phase (<60% HP for Beerus & up, <50% for standard)
+    const beerusTier = isBeerusOrUpBoss(boss);
+    const enrageThreshold = beerusTier ? 0.6 : 0.5;
+    const triggeredEnrageNow = !state.bossEnraged && nextEnemyHp <= state.enemyMaxHp * enrageThreshold;
+    const bossEnraged = state.bossEnraged || triggeredEnrageNow;
+    if (triggeredEnrageNow) {
+      nextLogs.unshift(
+        `${boss.name} ROARS in fury — Limit-Break Enrage awakened! (+${beerusTier ? '28%' : '20%'} Attack Power)`
+      );
+    }
+
+    // Execute Boss's Telegraphed / Chosen Turn Action
+    const executedIntent = state.bossIntent;
+    const ratio = Math.max(0.08, Math.min(28, boss.powerLevel / Math.max(1, effectivePL)));
+    const blindFactor = state.bossBlindedTurns > 0 ? 0.35 : 1;
+    const enrageFactor = bossEnraged ? (beerusTier ? 1.28 : 1.2) : 1;
     const mentorFusionMitigation = Math.max(
-      0.4,
+      0.45,
       1 - mentorMods.battleDefenseReduction - (activeFusion?.damageReductionPct ?? 0)
     );
+
+    const counterScale = isZenoFight
+      ? 0.46
+      : boss.isAlmostUnbeatable || boss.isGrandPriest
+      ? 0.42
+      : beerusTier
+      ? 0.35
+      : 0.25;
+
+    const baseCounterDmg =
+      state.playerMaxHp * counterScale * Math.min(3.8, Math.pow(ratio, 0.33));
+
+    let intentDmgMult = 1;
+    let nextBossKi = state.bossKi;
+    let nextBossGuarding = false;
+    let bossMoveVerb = `strikes with ${boss.specialAttack}`;
+    let effectiveGuardMult = guardMult;
+
+    if (executedIntent === 'CHARGING_ULTIMATE') {
+      intentDmgMult = beerusTier ? 1.95 : 1.75;
+      nextBossKi = Math.max(0, state.bossKi - (beerusTier ? 58 : 70));
+      bossMoveVerb = `unleashes FULL-POWER ${boss.specialAttack}`;
+      // Guarding specifically counters telegraphed Ultimates!
+      if (guardMult < 1) {
+        effectiveGuardMult = beerusTier ? 0.35 : 0.28;
+      }
+    } else if (executedIntent === 'KI_BARRAGE') {
+      intentDmgMult = beerusTier ? 1.24 : 1.15;
+      nextBossKi = Math.min(100, state.bossKi + (beerusTier ? 26 : 20));
+      bossMoveVerb = `fires a relentless ${boss.specialAttack} barrage`;
+    } else if (executedIntent === 'GUARD_COUNTER') {
+      intentDmgMult = beerusTier ? 0.72 : 0.6;
+      nextBossGuarding = true;
+      nextBossKi = Math.min(100, state.bossKi + (beerusTier ? 30 : 24));
+      bossMoveVerb = `raises an Energy Barrier & strikes back`;
+    } else if (executedIntent === 'REGEN_SURGE') {
+      const healAmt = Math.max(60, Math.round(state.enemyMaxHp * (beerusTier ? 0.06 : 0.045)));
+      nextEnemyHp = Math.min(state.enemyMaxHp, nextEnemyHp + healAmt);
+      intentDmgMult = beerusTier ? 0.88 : 0.75;
+      nextBossKi = Math.min(100, state.bossKi + 32);
+      bossMoveVerb = `regenerates +${formatPowerNumber(healAmt)} HP & blasts`;
+    } else {
+      // RUSH_COMBO
+      intentDmgMult = beerusTier ? 1.18 : 1.08;
+      nextBossKi = Math.min(100, state.bossKi + (beerusTier ? 28 : 22));
+      bossMoveVerb = `rushes in with a fierce combo & ${boss.specialAttack}`;
+    }
+
     let enemyAttackDmg = Math.max(
-      12,
+      16,
       Math.round(
-        state.playerMaxHp *
-          (isZenoFight ? 0.36 : boss.isAlmostUnbeatable ? 0.34 : 0.18) *
-          Math.min(3.5, Math.pow(ratio, 0.32)) *
-          guardMult *
+        baseCounterDmg *
+          intentDmgMult *
+          enrageFactor *
+          effectiveGuardMult *
           blindFactor *
           mentorFusionMitigation
       )
@@ -291,9 +747,19 @@ export const SagaBattleArena: React.FC<SagaBattleArenaProps> = ({
       activeForm.evadeBonus * 0.7 + state.playerEvadeBoost + mentorMods.battleEvadeBonus
     );
     let dodgeNote = '';
+    let didEvade = false;
     if (evadeRoll < totalEvadeChance) {
       enemyAttackDmg = Math.round(enemyAttackDmg * 0.25);
       dodgeNote = ' (Evaded!)';
+      didEvade = true;
+    }
+
+    // Perfect Guard reflection on a telegraphed Ultimate!
+    let guardReflectNote = '';
+    if (executedIntent === 'CHARGING_ULTIMATE' && guardMult < 1 && !didEvade) {
+      const shockReflect = Math.max(15, Math.round(boss.maxHp * 0.06));
+      nextEnemyHp = Math.max(1, nextEnemyHp - shockReflect);
+      guardReflectNote = ` (Guarded Ultimate — Reflected ${formatPowerNumber(shockReflect)}!)`;
     }
 
     // Racial & Form Regeneration (Namekian +3%, Majin +4%, Super Saiyan God +4%)
@@ -302,20 +768,114 @@ export const SagaBattleArena: React.FC<SagaBattleArenaProps> = ({
       (activeForm.id === 'ssg' || (activeForm.id as string) === 'half_ssg' ? 0.04 : 0);
     const regenHeal = regenPct > 0 ? Math.round(state.playerMaxHp * regenPct) : 0;
 
-    const rawNextHp = Math.max(0, state.playerHp - enemyAttackDmg - recoil);
-    const nextPlayerHp =
+    const totalIncomingToPlayer = enemyAttackDmg + barrierCounterDamage + recoil;
+    const rawNextHp = Math.max(0, state.playerHp - totalIncomingToPlayer);
+    let nextPlayerHp =
       rawNextHp > 0 && regenHeal > 0
         ? Math.min(state.playerMaxHp, rawNextHp + regenHeal)
         : rawNextHp;
-    const bossMoveMsg = `${boss.name} strikes with ${boss.specialAttack} for ${enemyAttackDmg.toLocaleString()} damage${
+    let nextLethalHitsSurvived = state.lethalHitsSurvived;
+    let survivedFatalAsGodOrImmortal = false;
+
+    const bossMoveMsg = `${boss.name} ${bossMoveVerb} for ${enemyAttackDmg.toLocaleString()} damage${
       state.bossBlindedTurns > 0 ? ' (Blinded!)' : ''
-    }${dodgeNote}${
+    }${dodgeNote}${guardReflectNote}${
       recoil > 0 ? ` (+${recoil.toLocaleString()} Kaioken recoil)` : ''
     }${rawNextHp > 0 && regenHeal > 0 ? ` · Regenerated +${formatPowerNumber(regenHeal)} HP` : ''}!`;
     nextLogs.unshift(bossMoveMsg);
 
+    const upcomingIntent = chooseNextBossIntent(
+      boss,
+      nextEnemyHp,
+      state.enemyMaxHp,
+      nextBossKi,
+      bossEnraged,
+      actionMeta.kind === 'BEAM' || actionMeta.kind === 'ZENKAI',
+      state.turn + 1
+    );
+    const restingBossPose: BossSpritePose = nextBossGuarding
+      ? 'GUARD'
+      : upcomingIntent === 'CHARGING_ULTIMATE'
+      ? 'CHARGE'
+      : 'IDLE';
+
+    if (nextPlayerHp <= 0 && isImmortalOrGod) {
+      survivedFatalAsGodOrImmortal = true;
+      nextLethalHitsSurvived += 1;
+      const divineTag = player.hasGodhood && player.hasImmortality
+        ? 'Godhood & Immortality'
+        : player.hasGodhood
+        ? 'Divine Godhood'
+        : 'Eternal Immortality';
+      nextPlayerHp = Math.max(
+        1,
+        Math.round(state.playerMaxHp * (player.hasImmortality ? 0.14 : 0.08))
+      );
+
+      const opponentRetreats =
+        nextLethalHitsSurvived >= 6 &&
+        (nextLethalHitsSurvived >= 9 || Math.random() < 0.35);
+
+      if (opponentRetreats) {
+        soundEngine.playVictory();
+        setBattle({
+          ...state,
+          playerHp: nextPlayerHp,
+          enemyHp: nextEnemyHp,
+          ki: Math.min(player.maxKi, nextKi + 20),
+          totalDamage: nextTotalDamage,
+          lethalHitsSurvived: nextLethalHitsSurvived,
+          bossKi: nextBossKi,
+          bossGuarding: false,
+          bossEnraged,
+          outcome: 'BOSS_RETREATED',
+          log: [
+            `OPPONENT RETREATED! Unable to kill a warrior protected by ${divineTag}, ${boss.name} withdrew from the arena!`,
+            ...nextLogs,
+          ].slice(0, 7),
+        });
+        triggerVisualSequence({
+          playerKind: actionMeta.kind,
+          playerBeamLabel: actionMeta.beamLabel,
+          playerDmg: finalPlayerDmg,
+          playerCrit: actionMeta.crit,
+          bossCounter: {
+            intent: executedIntent,
+            dmg: enemyAttackDmg + barrierCounterDamage,
+            evaded: didEvade,
+            blocked: guardMult < 1,
+            beamLabel: boss.specialAttack,
+            heavyImpact: executedIntent === 'CHARGING_ULTIMATE',
+            restingBossPose: 'IDLE',
+          },
+        });
+        return;
+      }
+
+      nextLogs.unshift(
+        `${divineTag} defies death — ${player.warriorName} cannot die and endures the blow (${formatPowerNumber(nextPlayerHp)} HP restored)!`
+      );
+    }
+
     if (nextPlayerHp <= 0) {
       soundEngine.playDefeat();
+      triggerVisualSequence({
+        playerKind: actionMeta.kind,
+        playerBeamLabel: actionMeta.beamLabel,
+        playerDmg: finalPlayerDmg,
+        playerCrit: actionMeta.crit,
+        bossCounter: {
+          intent: executedIntent,
+          dmg: enemyAttackDmg + barrierCounterDamage,
+          evaded: didEvade,
+          blocked: guardMult < 1,
+          beamLabel: boss.specialAttack,
+          heavyImpact: executedIntent === 'CHARGING_ULTIMATE',
+          restingBossPose: 'IDLE',
+        },
+        playerDefeated: true,
+      });
+
       if (boss.id === 'king_vegeta') {
         onKingVegetaDefeatPlayer(Boolean(state.isKingVegetaThroneRematch));
         setBattle({
@@ -324,6 +884,9 @@ export const SagaBattleArena: React.FC<SagaBattleArenaProps> = ({
           enemyHp: nextEnemyHp,
           ki: nextKi,
           totalDamage: nextTotalDamage,
+          bossKi: nextBossKi,
+          bossGuarding: false,
+          bossEnraged,
           outcome: 'THROWN_OUT',
           log: [
             state.isKingVegetaThroneRematch
@@ -346,6 +909,9 @@ export const SagaBattleArena: React.FC<SagaBattleArenaProps> = ({
         enemyHp: nextEnemyHp,
         ki: nextKi,
         totalDamage: nextTotalDamage,
+        bossKi: nextBossKi,
+        bossGuarding: false,
+        bossEnraged,
         outcome: 'DEFEAT',
         log: [
           state.isGrandPriestRematch
@@ -378,50 +944,76 @@ export const SagaBattleArena: React.FC<SagaBattleArenaProps> = ({
       ki: netKi,
       turn: state.turn + 1,
       totalDamage: nextTotalDamage,
+      lethalHitsSurvived: nextLethalHitsSurvived,
       techniqueCooldowns: tickedCooldowns,
       bossBlindedTurns: Math.max(0, state.bossBlindedTurns - 1),
       playerEvadeBoost: 0,
+      bossKi: nextBossKi,
+      bossIntent: upcomingIntent,
+      bossGuarding: bossBarrierStillUp || nextBossGuarding,
+      bossEnraged,
       zenkaiCharge:
         player.raceId === 'saiyan' ? Math.min(100, state.zenkaiCharge + 18) : state.zenkaiCharge,
       log: nextLogs.slice(0, 7),
     });
+
+    if (survivedFatalAsGodOrImmortal) {
+      soundEngine.playTransform();
+    }
+
+    triggerVisualSequence({
+      playerKind: actionMeta.kind,
+      playerBeamLabel: actionMeta.beamLabel,
+      playerDmg: finalPlayerDmg,
+      playerCrit: actionMeta.crit,
+      bossCounter: {
+        intent: executedIntent,
+        dmg: enemyAttackDmg + barrierCounterDamage,
+        evaded: didEvade,
+        blocked: guardMult < 1,
+        beamLabel: boss.specialAttack,
+        heavyImpact: executedIntent === 'CHARGING_ULTIMATE',
+        restingBossPose,
+      },
+    });
   };
 
   const handleBattleAction = (action: 'STRIKE' | 'KI_BLAST' | 'GUARD' | 'ZENKAI') => {
-    if (!battle || battle.outcome !== 'ONGOING') return;
+    if (!battle || battle.outcome !== 'ONGOING' || isAnimatingTurn) return;
     const boss = battle.boss;
+    const beerusTier = isBeerusOrUpBoss(boss);
 
     const plAdvantage = Math.max(
-      0.04,
-      Math.min(16, Math.pow(effectivePL / Math.max(1, boss.powerLevel), 0.36))
+      0.03,
+      Math.min(beerusTier ? 5.2 : 7.5, Math.pow(effectivePL / Math.max(1, boss.powerLevel), beerusTier ? 0.28 : 0.31))
     );
     const friezaDmgBonus = player.raceId === 'frieza' ? 1.1 : 1;
     const kaiokenStrikeBonus = isKaiokenFormId(activeForm.id) ? 1.15 : 1;
     const statFactor =
-      (1 + (effectiveStats.strength + effectiveStats.kiControl) * 0.002) *
+      (1 + Math.min(2.6, Math.sqrt(Math.max(1, effectiveStats.strength + effectiveStats.kiControl)) * 0.032)) *
       friezaDmgBonus;
     const isZenoFight = Boolean(boss.isZeno || boss.id === 'grand_zeno');
-    const almostUnbeatableMitigation = isZenoFight
-      ? 0.42
-      : boss.isAlmostUnbeatable
-      ? 0.38
-      : 1;
+    const bossMitigation = getBossMitigationFactor(boss);
+    const parryChance = getBossParryChance(boss, battle.bossBlindedTurns > 0);
 
-    // Grand Priest angelic evasion or Zeno Omni-Guard chance
+    // Beerus & Up Divine / Time-Skip / Ultra Instinct Reflex Parry
     if (
-      (boss.isAlmostUnbeatable || isZenoFight) &&
+      parryChance > 0 &&
       (action === 'STRIKE' || action === 'KI_BLAST') &&
-      Math.random() < (isZenoFight ? 0.22 : 0.36)
+      Math.random() < parryChance
     ) {
       soundEngine.playStrike(false);
       applyBossCounterAndEndTurn(
         battle,
-        Math.max(1, Math.round(boss.maxHp * 0.02)),
+        Math.max(1, Math.round(boss.maxHp * 0.015)),
         battle.ki,
         1,
         isZenoFight
           ? `${boss.name} deflected your wave with an Omni-Guard barrier!`
-          : `${boss.name} effortlessly parried your assault with angelic instinct!`
+          : boss.id === 'hit'
+          ? `${boss.name} stepped through Time-Skip to slip past your attack!`
+          : `${boss.name} effortlessly parried your assault with divine battle instinct!`,
+        { kind: 'PARRIED' }
       );
       return;
     }
@@ -435,7 +1027,8 @@ export const SagaBattleArena: React.FC<SagaBattleArenaProps> = ({
         0,
         restoredKi,
         0.4,
-        `${player.warriorName} charges Ki and guards (+${Math.round(guardKiPct * 100)}% Ki, 60% damage guard).`
+        `${player.warriorName} charges Ki and guards (+${Math.round(guardKiPct * 100)}% Ki, 60% damage guard).`,
+        { kind: 'GUARD' }
       );
       return;
     }
@@ -455,13 +1048,17 @@ export const SagaBattleArena: React.FC<SagaBattleArenaProps> = ({
       }
       soundEngine.playKiBlast();
       const dmg = Math.max(
-        25,
+        20,
         Math.round(
-          boss.maxHp * 0.24 * plAdvantage * statFactor * almostUnbeatableMitigation * critBonusMult
+          boss.maxHp * 0.2 * plAdvantage * statFactor * bossMitigation * critBonusMult
         )
       );
       const note = `Blasted ${boss.name} with Full-Power Energy Wave for ${formatPowerNumber(dmg)} damage${critTag}!`;
-      applyBossCounterAndEndTurn(battle, dmg, battle.ki - kiCost, 1, note);
+      applyBossCounterAndEndTurn(battle, dmg, battle.ki - kiCost, 1, note, {
+        kind: 'BEAM',
+        beamLabel: 'Energy Wave',
+        crit: critBonusMult > 1,
+      });
       return;
     }
 
@@ -469,9 +1066,9 @@ export const SagaBattleArena: React.FC<SagaBattleArenaProps> = ({
       if (player.raceId !== 'saiyan' || battle.zenkaiCharge < 100) return;
       soundEngine.playTransform();
       const dmg = Math.max(
-        40,
+        35,
         Math.round(
-          boss.maxHp * 0.45 * plAdvantage * statFactor * almostUnbeatableMitigation * critBonusMult
+          boss.maxHp * 0.36 * plAdvantage * statFactor * bossMitigation * critBonusMult
         )
       );
       const updated = { ...battle, zenkaiCharge: 0 };
@@ -480,7 +1077,13 @@ export const SagaBattleArena: React.FC<SagaBattleArenaProps> = ({
         dmg,
         Math.min(player.maxKi, battle.ki + 30),
         0.75,
-        `SAIYAN ZENKAI SURGE! Crushed ${boss.name} for ${formatPowerNumber(dmg)} damage${critTag}!`
+        `SAIYAN ZENKAI SURGE! Crushed ${boss.name} for ${formatPowerNumber(dmg)} damage${critTag}!`,
+        {
+          kind: 'ZENKAI',
+          beamLabel: 'Zenkai Surge',
+          crit: true,
+          piercesBarrier: true,
+        }
       );
       return;
     }
@@ -488,14 +1091,14 @@ export const SagaBattleArena: React.FC<SagaBattleArenaProps> = ({
     // Strike
     soundEngine.playStrike(true);
     const dmg = Math.max(
-      14,
+      12,
       Math.round(
         boss.maxHp *
-          0.16 *
+          0.14 *
           plAdvantage *
           statFactor *
           kaiokenStrikeBonus *
-          almostUnbeatableMitigation *
+          bossMitigation *
           critBonusMult
       )
     );
@@ -505,12 +1108,16 @@ export const SagaBattleArena: React.FC<SagaBattleArenaProps> = ({
       dmg,
       Math.min(player.maxKi, battle.ki + 10),
       1,
-      note
+      note,
+      {
+        kind: 'MELEE',
+        crit: critBonusMult > 1,
+      }
     );
   };
 
   const handleUseTechnique = (techId: KiTechniqueId) => {
-    if (!battle || battle.outcome !== 'ONGOING') return;
+    if (!battle || battle.outcome !== 'ONGOING' || isAnimatingTurn) return;
     const tech = getTechniqueById(techId);
     if (!tech) return;
 
@@ -534,20 +1141,21 @@ export const SagaBattleArena: React.FC<SagaBattleArenaProps> = ({
     }
 
     const boss = battle.boss;
+    const beerusTier = isBeerusOrUpBoss(boss);
     const rank = getTechniqueRank(techRanks, tech.id);
     const techMult = getTechniqueDamageMultiplier(tech, rank);
     const plAdvantage = Math.max(
-      0.04,
-      Math.min(16, Math.pow(effectivePL / Math.max(1, boss.powerLevel), 0.36))
+      0.03,
+      Math.min(beerusTier ? 5.2 : 7.5, Math.pow(effectivePL / Math.max(1, boss.powerLevel), beerusTier ? 0.28 : 0.31))
     );
     const friezaDmgBonus = player.raceId === 'frieza' ? 1.1 : 1;
     const statFactor =
-      (1 + (effectiveStats.strength + effectiveStats.kiControl) * 0.0022) * friezaDmgBonus;
-    const isZenoFight = Boolean(boss.isZeno || boss.id === 'grand_zeno');
-    const baseMitigation = isZenoFight ? 0.42 : boss.isAlmostUnbeatable ? 0.38 : 1;
+      (1 + Math.min(2.6, Math.sqrt(Math.max(1, effectiveStats.strength + effectiveStats.kiControl)) * 0.032)) *
+      friezaDmgBonus;
+    const baseMitigation = getBossMitigationFactor(boss);
     const pierceMitigation =
       tech.effectType === 'PIERCE' || tech.effectType === 'DESTRUCTION'
-        ? Math.max(baseMitigation, 0.72)
+        ? Math.max(baseMitigation, beerusTier ? 0.68 : 0.86)
         : baseMitigation;
 
     let extraMult = 1;
@@ -558,12 +1166,12 @@ export const SagaBattleArena: React.FC<SagaBattleArenaProps> = ({
     }
 
     const hakaiBonus =
-      tech.effectType === 'DESTRUCTION' ? Math.round(boss.maxHp * 0.06) : 0;
+      tech.effectType === 'DESTRUCTION' ? Math.round(boss.maxHp * (beerusTier ? 0.04 : 0.06)) : 0;
 
     const dmg = Math.max(
-      18,
+      16,
       Math.round(
-        boss.maxHp * 0.14 * techMult * plAdvantage * statFactor * pierceMitigation * extraMult
+        boss.maxHp * 0.12 * techMult * plAdvantage * statFactor * pierceMitigation * extraMult
       ) + hakaiBonus
     );
 
@@ -586,7 +1194,7 @@ export const SagaBattleArena: React.FC<SagaBattleArenaProps> = ({
 
     const effectSuffix =
       tech.effectType === 'BLIND'
-        ? ' (Enemy Blinded -75% attack!)'
+        ? ' (Enemy Blinded -65% attack!)'
         : tech.id === 'instant_transmission'
         ? ' (+65% Evade!)'
         : tech.id === 'masenko'
@@ -602,7 +1210,12 @@ export const SagaBattleArena: React.FC<SagaBattleArenaProps> = ({
       dmg,
       battle.ki - scaledKiCost,
       1,
-      `${player.warriorName} ${tech.battleLine} (Lv ${rank}) for ${formatPowerNumber(dmg)} damage${effectSuffix}!`
+      `${player.warriorName} ${tech.battleLine} (Lv ${rank}) for ${formatPowerNumber(dmg)} damage${effectSuffix}!`,
+      {
+        kind: tech.id === 'dragon_fist' || tech.id === 'instant_transmission' ? 'MELEE' : 'BEAM',
+        beamLabel: tech.name,
+        piercesBarrier: tech.effectType === 'PIERCE' || tech.effectType === 'DESTRUCTION',
+      }
     );
   };
 
@@ -749,74 +1362,235 @@ export const SagaBattleArena: React.FC<SagaBattleArenaProps> = ({
               </p>
             </div>
 
-            {battle.outcome !== 'ONGOING' ? (
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playClick();
-                  setBattle(null);
-                }}
-                className="rounded-lg bg-amber-500 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400 transition-colors"
-              >
-                Return to Saga Roster
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playClick();
-                  setBattle(null);
-                }}
-                className="rounded-lg border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs font-semibold text-slate-300 hover:text-white transition-colors"
-              >
-                Retreat
-              </button>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {onUpdateClothing && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setBattleWardrobeOpen((open) => !open);
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors ${
+                    battleWardrobeOpen
+                      ? 'border-amber-400 bg-amber-500/20 text-amber-200'
+                      : 'border-slate-700 bg-slate-800 text-slate-200 hover:border-amber-400/60 hover:text-white'
+                  }`}
+                >
+                  <Shirt className="h-3.5 w-3.5 text-amber-300" />
+                  Battle Clothing
+                </button>
+              )}
+
+              {battle.outcome !== 'ONGOING' ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearCombatTimers();
+                    setIsAnimatingTurn(false);
+                    soundEngine.playClick();
+                    setBattle(null);
+                  }}
+                  className="rounded-lg bg-amber-500 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400 transition-colors"
+                >
+                  Return to Saga Roster
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearCombatTimers();
+                    setIsAnimatingTurn(false);
+                    soundEngine.playClick();
+                    setBattle(null);
+                  }}
+                  className="rounded-lg border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs font-semibold text-slate-300 hover:text-white transition-colors"
+                >
+                  Retreat
+                </button>
+              )}
+            </div>
           </div>
 
-          {/* Visual Battle Clash Stage */}
-          <div className="relative overflow-hidden rounded-xl border border-slate-700 bg-gradient-to-r from-slate-950 via-[#0D1320] to-slate-950 p-6 flex flex-col sm:flex-row items-center justify-between gap-6">
-            <div className="flex items-center gap-3.5 z-10">
-              <div className="relative flex h-16 w-16 sm:h-20 sm:w-20 items-center justify-center rounded-xl border-2 border-emerald-500/60 bg-emerald-500/10 shadow-lg shadow-emerald-500/20">
-                <div className="absolute inset-0 rounded-xl bg-gradient-to-tr from-emerald-500/20 to-sky-500/20 animate-pulse" />
-                <Swords className="h-8 w-8 text-emerald-300 relative z-10" />
-              </div>
+          {/* Live Animated Visual Battle Stage */}
+          <div
+            className={`relative h-72 sm:h-80 w-full overflow-hidden rounded-xl border border-slate-700 bg-[#060913] ${
+              combatVisual.arenaShake ? 'animate-battle-arena-shake' : ''
+            }`}
+          >
+            {!arenaBgFailed ? (
+              <img
+                src={ASSETS.arenaWasteland}
+                alt="Saga Battle Wasteland"
+                referrerPolicy="no-referrer"
+                onError={() => setArenaBgFailed(true)}
+                className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-50"
+              />
+            ) : (
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-slate-900 via-[#0D1320] to-slate-950" />
+            )}
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#060913] via-[#060913]/20 to-[#060913]/65" />
+
+            {/* Dual Aura Ground Lighting */}
+            <div
+              className="pointer-events-none absolute inset-0 opacity-65"
+              style={{
+                background: `radial-gradient(circle at 24% 72%, ${activeForm.auraColor}36 0%, transparent 42%), radial-gradient(circle at 76% 72%, ${battle.boss.auraColor}38 0%, transparent 44%)`,
+              }}
+            />
+
+            {/* Top HUD Readout Over Stage */}
+            <div className="relative z-20 flex items-start justify-between gap-2 px-4 pt-3">
               <div className="space-y-0.5">
-                <span className="inline-block rounded bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300 uppercase">
-                  {player.raceId} · {activeForm.shortName}
+                <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-300 drop-shadow">
+                  {player.warriorName} · {activeForm.shortName}
+                </p>
+                <p className="font-mono-tabular text-[11px] text-slate-200 drop-shadow">
+                  PL {formatPowerNumber(effectivePL)}
+                </p>
+              </div>
+
+              <div className="text-center">
+                <span className="font-display text-sm sm:text-base tracking-widest text-amber-300 drop-shadow">
+                  TURN {battle.turn}
                 </span>
-                <h4 className="font-display text-lg text-white">{player.warriorName}</h4>
-                <p className="font-mono-tabular text-xs text-emerald-400">PL {formatPowerNumber(effectivePL)}</p>
+                {battle.bossIntent === 'CHARGING_ULTIMATE' && battle.outcome === 'ONGOING' && (
+                  <p className="text-[11px] font-bold text-rose-300 drop-shadow">
+                    ALERT: Guard Incoming Ultimate!
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-0.5 text-right">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-rose-300 drop-shadow">
+                  {battle.boss.name}
+                  {battle.bossEnraged ? ' (ENRAGED)' : ''}
+                </p>
+                <p className="font-mono-tabular text-[11px] text-amber-200 drop-shadow">
+                  {getBossIntentLabel(battle.bossIntent, battle.boss, battle.bossGuarding)}
+                </p>
               </div>
             </div>
 
-            <div className="relative flex flex-col items-center justify-center z-10 py-2 sm:py-0">
-              <div className="absolute -inset-4 bg-rose-500/10 blur-xl rounded-full animate-pulse" />
-              <div className="flex items-center gap-2 font-display text-xl sm:text-2xl tracking-widest text-rose-400 drop-shadow-[0_0_12px_rgba(244,63,94,0.6)]">
-                <span>VS</span>
+            {/* Active Fight Sprites Layer */}
+            <div className="relative z-10 flex h-[calc(100%-52px)] w-full items-end justify-between px-2 sm:px-8 pb-2">
+              {/* Player Fighter (Left) */}
+              <div className="relative flex h-52 w-40 sm:h-60 sm:w-52 items-end justify-center">
+                <div
+                  className={`relative h-full w-full ${combatVisual.playerAnimClass}`}
+                >
+                  <AnimatedWarriorSprite
+                    player={player}
+                    form={activeForm}
+                    pose={combatVisual.playerPose}
+                    clothingOverride={getEffectiveBattleClothing(player)}
+                    compact
+                  />
+                  {combatVisual.playerGuardShield && (
+                    <div
+                      className="pointer-events-none absolute inset-4 rounded-full border-2 border-emerald-400/80 bg-emerald-400/15 shadow-[0_0_24px_rgba(16,185,129,0.5)]"
+                      aria-hidden="true"
+                    />
+                  )}
+                </div>
+
+                {combatVisual.impactOnPlayer && (
+                  <>
+                    {combatVisual.impactOnPlayer.tone === 'DAMAGE' && (
+                      <div
+                        key={`p-burst-${combatVisual.impactOnPlayer.key}`}
+                        className="pointer-events-none absolute left-1/2 top-1/2 h-20 w-20 -translate-x-1/2 -translate-y-1/2 rounded-full bg-rose-400/60 blur-sm animate-battle-impact-burst"
+                      />
+                    )}
+                    <div
+                      key={`p-dmg-${combatVisual.impactOnPlayer.key}`}
+                      className={`pointer-events-none absolute left-1/2 top-4 z-30 -translate-x-1/2 font-display text-lg sm:text-2xl tracking-wide drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)] whitespace-nowrap animate-battle-float-dmg ${
+                        combatVisual.impactOnPlayer.tone === 'EVADE'
+                          ? 'text-sky-300'
+                          : combatVisual.impactOnPlayer.tone === 'BLOCK'
+                          ? 'text-emerald-300'
+                          : combatVisual.impactOnPlayer.tone === 'HEAL'
+                          ? 'text-emerald-400'
+                          : 'text-rose-400'
+                      }`}
+                    >
+                      {combatVisual.impactOnPlayer.text}
+                    </div>
+                  </>
+                )}
               </div>
-              <div className="flex items-center gap-1 mt-1">
-                <div className="h-1.5 w-12 rounded-full bg-gradient-to-r from-emerald-500 to-rose-500 animate-pulse" />
-                <div className="h-2 w-2 rounded-full bg-white animate-ping" />
-                <div className="h-1.5 w-12 rounded-full bg-gradient-to-r from-rose-500 to-amber-400 animate-pulse" />
+
+              {/* Center Beam / Clash VFX Lane */}
+              {combatVisual.beam && (
+                <div
+                  key={`beam-${combatVisual.seqId}`}
+                  className="pointer-events-none absolute left-[22%] right-[22%] top-[48%] z-20 -translate-y-1/2"
+                >
+                  <div
+                    className={`relative h-5 sm:h-7 w-full rounded-full ${
+                      combatVisual.beam.direction === 'RIGHT'
+                        ? 'animate-battle-beam-right'
+                        : 'animate-battle-beam-left'
+                    }`}
+                    style={{
+                      background: `linear-gradient(90deg, ${combatVisual.beam.color}, #FFFFFF, ${combatVisual.beam.secondary})`,
+                      boxShadow: `0 0 22px ${combatVisual.beam.color}, 0 0 10px #FFFFFF`,
+                    }}
+                  >
+                    <div className="absolute inset-y-1.5 inset-x-1 rounded-full bg-white/90" />
+                  </div>
+                  <p className="mt-1 text-center font-display text-xs tracking-wider text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)]">
+                    {combatVisual.beam.label}
+                  </p>
+                </div>
+              )}
+
+              {/* Boss Fighter (Right, facing Left) */}
+              <div className="relative flex h-52 w-40 sm:h-60 sm:w-52 items-end justify-center">
+                <div className={`relative h-full w-full ${combatVisual.bossAnimClass}`}>
+                  <SagaBossSprite
+                    boss={battle.boss}
+                    pose={
+                      battle.outcome === 'VICTORY'
+                        ? 'DEFEATED'
+                        : combatVisual.bossPose !== 'IDLE'
+                        ? combatVisual.bossPose
+                        : battle.bossGuarding
+                        ? 'GUARD'
+                        : battle.bossIntent === 'CHARGING_ULTIMATE'
+                        ? 'CHARGE'
+                        : 'IDLE'
+                    }
+                    enraged={battle.bossEnraged}
+                  />
+                </div>
+
+                {combatVisual.impactOnBoss && (
+                  <>
+                    {(combatVisual.impactOnBoss.tone === 'DAMAGE' ||
+                      combatVisual.impactOnBoss.tone === 'CRIT') && (
+                      <div
+                        key={`b-burst-${combatVisual.impactOnBoss.key}`}
+                        className="pointer-events-none absolute left-1/2 top-1/2 h-24 w-24 -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber-300/65 blur-sm animate-battle-impact-burst"
+                      />
+                    )}
+                    <div
+                      key={`b-dmg-${combatVisual.impactOnBoss.key}`}
+                      className={`pointer-events-none absolute left-1/2 top-4 z-30 -translate-x-1/2 font-display text-lg sm:text-2xl tracking-wide drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)] whitespace-nowrap animate-battle-float-dmg ${
+                        combatVisual.impactOnBoss.tone === 'CRIT'
+                          ? 'text-amber-300'
+                          : combatVisual.impactOnBoss.tone === 'PARRY'
+                          ? 'text-cyan-300'
+                          : combatVisual.impactOnBoss.tone === 'GUARD'
+                          ? 'text-sky-300'
+                          : 'text-white'
+                      }`}
+                    >
+                      {combatVisual.impactOnBoss.text}
+                    </div>
+                  </>
+                )}
               </div>
             </div>
-
-            <div className="flex items-center gap-3.5 z-10 sm:flex-row-reverse sm:text-right">
-              <div className="relative flex h-16 w-16 sm:h-20 sm:w-20 items-center justify-center rounded-xl border-2 border-rose-500/60 bg-rose-500/10 shadow-lg shadow-rose-500/20">
-                <div className="absolute inset-0 rounded-xl bg-gradient-to-tr from-rose-500/20 to-amber-500/20 animate-pulse" />
-                <Flame className="h-8 w-8 text-rose-300 relative z-10" />
-              </div>
-              <div className="space-y-0.5">
-                <span className="inline-block rounded bg-rose-500/20 px-2 py-0.5 text-[10px] font-bold text-rose-300 uppercase">
-                  {battle.boss.saga}
-                </span>
-                <h4 className="font-display text-lg text-white">{battle.boss.name}</h4>
-                <p className="font-mono-tabular text-xs text-rose-400">PL {formatPowerNumber(battle.boss.powerLevel)}</p>
-              </div>
-            </div>
-
-            <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(244,63,94,0.12),transparent_70%)]" />
           </div>
 
           {/* HP & Ki Bars */}
@@ -839,6 +1613,11 @@ export const SagaBattleArena: React.FC<SagaBattleArenaProps> = ({
               <div className="flex items-center justify-between text-[11px] font-mono-tabular text-sky-300">
                 <span>
                   Ki: {battle.ki} / {player.maxKi}
+                  {isImmortalOrGod && (
+                    <span className="ml-2 font-sans font-bold text-amber-300">
+                      · {player.hasGodhood ? 'Godhood' : 'Immortal'} (Cannot Die)
+                    </span>
+                  )}
                 </span>
                 <span>Combat PL: {formatPowerNumber(effectivePL)}</span>
               </div>
@@ -846,7 +1625,10 @@ export const SagaBattleArena: React.FC<SagaBattleArenaProps> = ({
 
             <div className="rounded-lg border border-slate-800 bg-[#070B14] p-4 space-y-2.5">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-rose-300">{battle.boss.name}</span>
+                <span className="font-semibold text-rose-300">
+                  {battle.boss.name}
+                  {battle.bossEnraged ? ' · Enraged' : ''}
+                </span>
                 <span className="font-mono-tabular text-slate-200">
                   {formatPowerNumber(battle.enemyHp)} / {formatPowerNumber(battle.enemyMaxHp)} HP
                 </span>
@@ -857,16 +1639,206 @@ export const SagaBattleArena: React.FC<SagaBattleArenaProps> = ({
                   style={{ width: `${(battle.enemyHp / battle.enemyMaxHp) * 100}%` }}
                 />
               </div>
-              <p className="text-[11px] text-slate-400">
-                Signature: <span className="text-slate-200">{battle.boss.specialAttack}</span>
-              </p>
+              <div className="flex items-center justify-between gap-2 text-[11px] font-mono-tabular text-slate-400">
+                <span>
+                  Boss Ki: <strong className="text-amber-300">{battle.bossKi} / 100</strong>
+                </span>
+                <span className="truncate text-rose-200">
+                  {getBossIntentLabel(battle.bossIntent, battle.boss, battle.bossGuarding)}
+                </span>
+              </div>
             </div>
           </div>
+
+          {/* Mid-Battle Add / Remove Clothing Wardrobe */}
+          {battleWardrobeOpen && onUpdateClothing && (() => {
+            const cloth = getEffectiveBattleClothing(player);
+            const toggleBattlePiece = (
+              key: 'shirt' | 'armor' | 'shortsMode' | 'wristbands' | 'boots' | 'scouter'
+            ) => {
+              soundEngine.playClick();
+              onUpdateClothing((prev) => {
+                const curr = getEffectiveBattleClothing(prev);
+                const nextVal = !curr[key];
+                const updates: Partial<PlayerProgress> = {
+                  battleClothing: { ...curr, [key]: nextVal },
+                };
+                if (key === 'armor' && nextVal && (!prev.saiyanArmorStyle || prev.saiyanArmorStyle === 'none')) {
+                  updates.saiyanArmorStyle = 'armor_classic';
+                }
+                if (key === 'wristbands' && nextVal && (!prev.wristbandStyle || prev.wristbandStyle === 'none')) {
+                  updates.wristbandStyle = 'turtle_bands';
+                }
+                if (key === 'boots' && nextVal && (!prev.bootStyle || prev.bootStyle === 'none')) {
+                  updates.bootStyle = 'martial_boots';
+                }
+                if (key === 'scouter' && nextVal && (!prev.scouterStyle || prev.scouterStyle === 'none')) {
+                  updates.scouterStyle = 'scouter_classic';
+                }
+                return updates;
+              });
+            };
+            const eras: DragonBallOutfitEra[] = ['DB', 'DBZ', 'DBGT', 'DBS'];
+            return (
+              <div className="rounded-lg border border-amber-500/35 bg-[#070B14] p-3.5 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-amber-200">
+                    Mid-Battle Wardrobe — Add, Remove, or Switch Clothing
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        onUpdateClothing((prev) => ({
+                          battleClothing: {
+                            ...getEffectiveBattleClothing(prev),
+                            shirt: false,
+                            armor: false,
+                            shortsMode: true,
+                            wristbands: false,
+                            boots: false,
+                            scouter: false,
+                          },
+                        }));
+                      }}
+                      className="rounded border border-slate-700 bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-slate-300 hover:border-rose-400/70 hover:text-white transition-colors"
+                    >
+                      Strip All (Bare Muscle)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        onUpdateClothing((prev) => ({
+                          wristbandStyle:
+                            prev.wristbandStyle && prev.wristbandStyle !== 'none'
+                              ? prev.wristbandStyle
+                              : 'turtle_bands',
+                          bootStyle:
+                            prev.bootStyle && prev.bootStyle !== 'none'
+                              ? prev.bootStyle
+                              : 'martial_boots',
+                          battleClothing: {
+                            ...getEffectiveBattleClothing(prev),
+                            shirt: !isBareTorsoOutfitId(prev.outfitStyle),
+                            armor: Boolean(prev.saiyanArmorStyle && prev.saiyanArmorStyle !== 'none'),
+                            shortsMode: isShortsOutfitId(prev.outfitStyle),
+                            wristbands: true,
+                            boots: true,
+                          },
+                        }));
+                      }}
+                      className="rounded border border-amber-500/40 bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-200 hover:bg-amber-500/25 transition-colors"
+                    >
+                      Full Outfit
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-6 gap-1.5">
+                  {[
+                    { key: 'shirt' as const, label: cloth.shirt ? 'Shirt / Gi: On' : 'Shirt / Gi: Off', active: cloth.shirt },
+                    { key: 'armor' as const, label: cloth.armor ? 'Armor: On' : 'Armor: Off', active: cloth.armor },
+                    { key: 'shortsMode' as const, label: cloth.shortsMode ? 'Training Shorts' : 'Gi Trousers', active: cloth.shortsMode },
+                    { key: 'wristbands' as const, label: cloth.wristbands ? 'Wristbands: On' : 'Wristbands: Off', active: cloth.wristbands },
+                    { key: 'boots' as const, label: cloth.boots ? 'Boots: On' : 'Barefoot', active: cloth.boots },
+                    { key: 'scouter' as const, label: cloth.scouter ? 'Scouter: On' : 'Scouter: Off', active: cloth.scouter },
+                  ].map((piece) => (
+                    <button
+                      key={piece.key}
+                      type="button"
+                      onClick={() => toggleBattlePiece(piece.key)}
+                      className={`rounded-md border px-2 py-1.5 text-[11px] font-semibold transition-colors ${
+                        piece.active
+                          ? 'border-amber-400/70 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25'
+                          : 'border-slate-800 bg-slate-900 text-slate-400 hover:border-slate-600 hover:text-white'
+                      }`}
+                    >
+                      {piece.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="grid sm:grid-cols-2 gap-2 pt-1 border-t border-slate-800/70">
+                  <div>
+                    <label htmlFor="battle-outfit-select" className="block text-[10px] font-semibold text-slate-400 mb-1">
+                      Switch DB / DBZ / DBGT / DBS Clothing
+                    </label>
+                    <select
+                      id="battle-outfit-select"
+                      value={player.outfitStyle ?? 'turtle_gi'}
+                      onChange={(e) => {
+                        const opt = OUTFIT_STYLE_OPTIONS.find((o) => o.id === e.target.value);
+                        if (!opt) return;
+                        soundEngine.playClick();
+                        onUpdateClothing((prev) => buildOutfitSwitchPatch(prev, opt, 'BOTH'));
+                      }}
+                      className="w-full rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-[11px] text-white focus:border-amber-400 focus:outline-none"
+                    >
+                      {eras.map((era) => (
+                        <optgroup key={era} label={OUTFIT_ERA_LABELS[era]}>
+                          {OUTFIT_STYLE_OPTIONS.filter((o) => o.era === era).map((opt) => (
+                            <option key={opt.id} value={opt.id}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="battle-armor-select" className="block text-[10px] font-semibold text-slate-400 mb-1">
+                      Battle Armor Style
+                    </label>
+                    <select
+                      id="battle-armor-select"
+                      value={cloth.armor ? (player.saiyanArmorStyle ?? 'armor_classic') : 'none'}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        const arm = SAIYAN_ARMOR_STYLE_OPTIONS.find((a) => a.id === val);
+                        soundEngine.playClick();
+                        onUpdateClothing((prev) => ({
+                          saiyanArmorStyle: val,
+                          saiyanArmorColor:
+                            val === 'none' ? prev.saiyanArmorColor : arm?.defaultColor ?? prev.saiyanArmorColor,
+                          battleClothing: {
+                            ...getEffectiveBattleClothing(prev),
+                            armor: val !== 'none',
+                          },
+                        }));
+                      }}
+                      className="w-full rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-[11px] text-white focus:border-amber-400 focus:outline-none"
+                    >
+                      {SAIYAN_ARMOR_STYLE_OPTIONS.map((arm) => (
+                        <option key={arm.id} value={arm.id}>
+                          {arm.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
 
           {battle.boss.isZeno && effectivePL > ZENO_BOSS_POWER_LEVEL && (
             <p className="text-xs font-semibold text-amber-300">
               Your Scouter Power Level exceeds Grand Zeno — finish him to ascend as the New Omni-King!
             </p>
+          )}
+
+          {battle.outcome === 'BOSS_RETREATED' && (
+            <div className="rounded-xl border border-amber-400/60 bg-amber-950/30 p-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-1 max-w-2xl">
+                <p className="text-sm font-bold text-amber-200">
+                  {battle.boss.name} Retreated — Immortal / Divine Victory!
+                </p>
+                <p className="text-xs text-slate-200 leading-relaxed">
+                  Because you hold {player.hasGodhood ? 'Divine Godhood' : 'Eternal Immortality'}, you cannot die. {battle.boss.name} exhausted every lethal strike and retreated from the battlefield.
+                </p>
+              </div>
+            </div>
           )}
 
           {battle.outcome === 'THROWN_OUT' && (
@@ -902,35 +1874,46 @@ export const SagaBattleArena: React.FC<SagaBattleArenaProps> = ({
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                 <button
                   type="button"
+                  disabled={isAnimatingTurn}
                   onClick={() => handleBattleAction('STRIKE')}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-amber-500 px-3 py-2.5 text-xs font-bold text-slate-950 hover:bg-amber-400 transition-colors"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-amber-500 px-3 py-2.5 text-xs font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-50 transition-colors"
                 >
                   <Swords className="h-3.5 w-3.5" />
                   Strike
                 </button>
                 <button
                   type="button"
+                  disabled={isAnimatingTurn}
                   onClick={() => handleBattleAction('KI_BLAST')}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-sky-500 px-3 py-2.5 text-xs font-bold text-slate-950 hover:bg-sky-400 transition-colors"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-sky-500 px-3 py-2.5 text-xs font-bold text-slate-950 hover:bg-sky-400 disabled:opacity-50 transition-colors"
                 >
                   <Zap className="h-3.5 w-3.5" />
                   Ki Blast
                 </button>
                 <button
                   type="button"
+                  disabled={isAnimatingTurn}
                   onClick={() => handleBattleAction('GUARD')}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2.5 text-xs font-semibold text-slate-200 hover:bg-slate-700 transition-colors"
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2.5 text-xs font-semibold disabled:opacity-50 transition-colors ${
+                    battle.bossIntent === 'CHARGING_ULTIMATE'
+                      ? 'border border-emerald-400 bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30'
+                      : 'border border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
+                  }`}
                 >
                   <Shield className="h-3.5 w-3.5 text-emerald-400" />
                   Charge &amp; Guard
                 </button>
                 <button
                   type="button"
-                  disabled={player.senzuBeans <= 0}
+                  disabled={player.senzuBeans <= 0 || isAnimatingTurn}
                   onClick={() => {
-                    if (player.senzuBeans <= 0) return;
+                    if (player.senzuBeans <= 0 || isAnimatingTurn) return;
                     soundEngine.playVictory();
                     onUseSenzu();
+                    setCombatVisual((prev) => ({
+                      ...prev,
+                      impactOnPlayer: { key: Date.now(), text: 'FULL HEAL!', tone: 'HEAL' },
+                    }));
                     setBattle({
                       ...battle,
                       playerHp: battle.playerMaxHp,
@@ -949,7 +1932,7 @@ export const SagaBattleArena: React.FC<SagaBattleArenaProps> = ({
                 {player.raceId === 'saiyan' && (
                   <button
                     type="button"
-                    disabled={battle.zenkaiCharge < 100}
+                    disabled={battle.zenkaiCharge < 100 || isAnimatingTurn}
                     onClick={() => handleBattleAction('ZENKAI')}
                     className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-rose-500 px-3 py-2.5 text-xs font-bold text-white hover:bg-rose-400 disabled:bg-slate-900 disabled:text-slate-500 disabled:border disabled:border-slate-800 transition-colors"
                   >
@@ -978,7 +1961,7 @@ export const SagaBattleArena: React.FC<SagaBattleArenaProps> = ({
                         tech.kiCost,
                         Math.round(player.maxKi * Math.min(0.45, tech.kiCost / 100))
                       );
-                      const disabled = cd > 0 || battle.ki < scaledKi;
+                      const disabled = cd > 0 || battle.ki < scaledKi || isAnimatingTurn;
                       return (
                         <button
                           key={tech.id}
@@ -1014,8 +1997,25 @@ export const SagaBattleArena: React.FC<SagaBattleArenaProps> = ({
                       <button
                         key={f.id}
                         type="button"
-                        disabled={isActive || !attempt.meetsReqs}
-                        onClick={() => onSelectForm(f.id)}
+                        disabled={isActive || !attempt.meetsReqs || isAnimatingTurn}
+                        onClick={() => {
+                          onSelectForm(f.id);
+                          clearCombatTimers();
+                          setCombatVisual((prev) => ({
+                            ...prev,
+                            seqId: Date.now(),
+                            playerPose: 'TRANSFORMING',
+                            arenaShake: true,
+                          }));
+                          const timer = window.setTimeout(() => {
+                            setCombatVisual((prev) => ({
+                              ...prev,
+                              playerPose: 'IDLE',
+                              arenaShake: false,
+                            }));
+                          }, 580);
+                          animTimersRef.current.push(timer);
+                        }}
                         className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-colors whitespace-nowrap ${
                           isActive
                             ? 'bg-amber-500 text-slate-950'

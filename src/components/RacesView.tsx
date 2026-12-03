@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Dices, Dna, Flame, Sparkles, UserCheck } from 'lucide-react';
+import { Check, Dices, Dna, Flame, Lock, Sparkles, UserCheck } from 'lucide-react';
 import {
   AGE_STAT_DECLINE_START,
   AGE_TRANSFORMATION_LOCK_AGE,
@@ -73,16 +73,6 @@ export const RacesView: React.FC<RacesViewProps> = ({
     onUpdateIdentity(nameInput, player.raceId, 18);
   };
 
-  const handleSwitchRace = (targetRaceId: WarriorRaceId) => {
-    if (targetRaceId === player.raceId) return;
-    soundEngine.playTransform();
-    onUpdateIdentity(
-      nameInput,
-      targetRaceId,
-      ageValid ? Math.round(parsedAge) : effectiveStats.ageVitality.age
-    );
-  };
-
   const previewRace = getRaceById(selectedPreviewRaceId);
   const previewForms = getFormsForRace(selectedPreviewRaceId);
   const peakPreviewForm = previewForms[previewForms.length - 1];
@@ -100,7 +90,7 @@ export const RacesView: React.FC<RacesViewProps> = ({
               </h2>
             </div>
             <p className="text-xs text-slate-400">
-              Switch between all {WARRIOR_RACES.length} warrior species, customize your fighter identity, and manage your biological age.
+              Inspect all {WARRIOR_RACES.length} warrior species, customize your fighter identity, and manage your biological age. Race is permanently locked once created — even with the Dragon Balls.
             </p>
           </div>
 
@@ -122,7 +112,7 @@ export const RacesView: React.FC<RacesViewProps> = ({
                 className="inline-flex items-center gap-1.5 rounded-lg border border-lime-500/50 bg-lime-500/15 px-3.5 py-2 text-xs font-semibold text-lime-200 hover:bg-lime-500/25 transition-colors whitespace-nowrap shrink-0"
               >
                 <Dices className="h-3.5 w-3.5 text-lime-300" />
-                Create Random Saiyan
+                New Random Saiyan
               </button>
             )}
             <button
@@ -234,7 +224,9 @@ export const RacesView: React.FC<RacesViewProps> = ({
                 </div>
               </div>
               <p className="text-[11px] text-slate-400">
-                {player.isDead
+                {player.hasGodhood || player.hasImmortality
+                  ? 'Godhood / Immortality active — King Yemma cannot judge you or force you into HFIL.'
+                  : player.isDead
                   ? 'Soul alignment is locked while dead — King Yemma judges your living deeds.'
                   : (player.alignment ?? getDefaultAlignmentForRace(player.raceId)) === 'EVIL'
                   ? 'Evil souls are sent straight to HFIL on death and cannot return without Dragon Balls.'
@@ -323,7 +315,7 @@ export const RacesView: React.FC<RacesViewProps> = ({
             All {WARRIOR_RACES.length} Warrior Species
           </h3>
           <p className="text-xs text-slate-400">
-            Select a race to inspect its full transformation path or switch your active lineage
+            Select any race below to inspect its passive trait and full transformation path (race cannot be switched after creation, even with Dragon Balls)
           </p>
         </div>
 
@@ -388,31 +380,29 @@ export const RacesView: React.FC<RacesViewProps> = ({
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
-                      if (!isActive) {
-                        handleSwitchRace(race.id);
+                      soundEngine.playClick();
+                      if (isActive) {
+                        onNavigateTab('FORMS');
+                      } else {
+                        setSelectedPreviewRaceId(race.id);
                       }
-                      onNavigateTab('FORMS');
                     }}
                     className="text-xs font-semibold text-slate-300 hover:text-white underline underline-offset-2 whitespace-nowrap shrink-0"
                   >
-                    View Form Path
+                    {isActive ? 'Open Form Path' : 'Inspect Form Path'}
                   </button>
 
-                  <button
-                    type="button"
-                    disabled={isActive}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleSwitchRace(race.id);
-                    }}
-                    className={`rounded-lg px-3.5 py-2 text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
-                      isActive
-                        ? 'bg-emerald-500 text-slate-950'
-                        : 'bg-amber-500 text-slate-950 hover:bg-amber-400'
-                    }`}
-                  >
-                    {isActive ? 'Active Race' : `Switch to ${race.shortName}`}
-                  </button>
+                  {isActive ? (
+                    <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-bold text-slate-950 whitespace-nowrap shrink-0">
+                      <Check className="h-3.5 w-3.5" />
+                      Active Race
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900/80 px-3 py-1.5 text-xs font-semibold text-slate-400 whitespace-nowrap shrink-0">
+                      <Lock className="h-3 w-3 text-slate-500" />
+                      Locked
+                    </span>
+                  )}
                 </div>
               </article>
             );
@@ -436,13 +426,10 @@ export const RacesView: React.FC<RacesViewProps> = ({
           </div>
 
           {previewRace.id !== player.raceId ? (
-            <button
-              type="button"
-              onClick={() => handleSwitchRace(previewRace.id)}
-              className="rounded-lg bg-amber-500 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400 transition-colors whitespace-nowrap shrink-0"
-            >
-              Become {previewRace.shortName}
-            </button>
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-[#070B14] px-3.5 py-2 text-xs font-semibold text-slate-300 whitespace-nowrap shrink-0">
+              <Lock className="h-3.5 w-3.5 text-amber-400" />
+              Locked as {activeRace.shortName} (Permanent)
+            </span>
           ) : (
             <button
               type="button"

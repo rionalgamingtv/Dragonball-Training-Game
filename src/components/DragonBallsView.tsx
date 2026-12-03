@@ -23,7 +23,8 @@ export type DragonWishId =
   | 'UNLOCK_SUPER_SAIYAN'
   | 'SURGE_POWER'
   | 'FORTUNE_SENZU'
-  | 'RESET_POWER_LEVEL';
+  | 'RESET_POWER_LEVEL'
+  | 'RESTORE_DESTROYED_PLANETS';
 
 interface DragonBallsViewProps {
   player: PlayerProgress;
@@ -383,10 +384,26 @@ export const DragonBallsView: React.FC<DragonBallsViewProps> = ({
           : 'Grants 250,000 Zeni & 4 Senzu Beans.',
     },
     {
-      id: 'RESET_POWER_LEVEL',
-      title: 'Reset Power Level to 1,500',
+      id: 'RESTORE_DESTROYED_PLANETS',
+      title: 'Restore Destroyed Planets',
       description:
-        'Resets Base Power Level and auto-training power gains back to 1,500 for a disciplined fresh climb.',
+        (player.destroyedGalaxyPlanetIds?.length ?? 0) > 0
+          ? `Brings back all ${player.destroyedGalaxyPlanetIds?.length ?? 0} destroyed planet${
+              (player.destroyedGalaxyPlanetIds?.length ?? 0) > 1 ? 's' : ''
+            } in the galaxy. Only Namekian Porunga or Super Shenron can fulfill this wish.`
+          : 'Restores obliterated planets across the galaxy. Only Namekian (Porunga) or Super Dragon Balls can grant this wish.',
+      disabled: selectedSet === 'EARTH' || (player.destroyedGalaxyPlanetIds?.length ?? 0) === 0,
+      disabledReason:
+        selectedSet === 'EARTH'
+          ? 'Namek or Super Dragon Balls Only'
+          : 'No Destroyed Planets',
+      highlight: selectedSet !== 'EARTH' && (player.destroyedGalaxyPlanetIds?.length ?? 0) > 0,
+    },
+    {
+      id: 'RESET_POWER_LEVEL',
+      title: 'Reset Power Level & Stats to 1,500',
+      description:
+        'Resets Base Power Level to 1,500 and resets all combat stats (Strength, Ki Control, Speed, Endurance & Max Ki) back to starting levels.',
     },
   ];
 
@@ -600,9 +617,14 @@ export const DragonBallsView: React.FC<DragonBallsViewProps> = ({
       {/* Wishes Grid */}
       <section className="space-y-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h3 className="font-display text-xl tracking-wide text-white">
-            Speak Your Wish to {selectedSet === 'EARTH' ? 'Shenron' : selectedSet === 'NAMEK' ? 'Porunga' : 'Super Shenron'}
-          </h3>
+          <div className="space-y-0.5">
+            <h3 className="font-display text-xl tracking-wide text-white">
+              Speak Your Wish to {selectedSet === 'EARTH' ? 'Shenron' : selectedSet === 'NAMEK' ? 'Porunga' : 'Super Shenron'}
+            </h3>
+            <p className="text-[11px] text-slate-400">
+              Even the Eternal Dragons cannot alter a warrior&apos;s race once created.
+            </p>
+          </div>
           <p className="text-xs text-slate-400">
             {canSummon
               ? 'All 7 Dragon Balls are shining — choose any wish below!'

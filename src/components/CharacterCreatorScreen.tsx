@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { ArrowLeft, Check, Dices, Play, Sparkles, UserCheck } from 'lucide-react';
+import { ArrowLeft, Check, Dices, Lock, Play, Sparkles, UserCheck } from 'lucide-react';
 import {
   BODY_TYPE_OPTIONS,
   CharacterDraft,
+  DragonBallOutfitEra,
   EYE_COLOR_PRESETS,
   HAIR_COLOR_PRESETS,
   HEIGHT_MAX_CM,
@@ -84,6 +85,7 @@ export const CharacterCreatorScreen: React.FC<CharacterCreatorScreenProps> = ({
   }));
 
   const [ageText, setAgeText] = useState<string>(() => String(getPlayerAge(player)));
+  const [outfitEra, setOutfitEra] = useState<'ALL' | DragonBallOutfitEra>('ALL');
 
   const resolvedName = resolveCharacterName({
     nameMode: draft.nameMode,
@@ -524,12 +526,46 @@ export const CharacterCreatorScreen: React.FC<CharacterCreatorScreenProps> = ({
             </div>
 
             {/* Outfit Style Selection */}
-            <div className="space-y-2.5 pt-2 border-t border-slate-800">
-              <span className="block text-xs font-semibold text-slate-300">
-                Body Outfit / Gi Style
-              </span>
-              <div className="grid gap-2 sm:grid-cols-2">
-                {OUTFIT_STYLE_OPTIONS.map((outfit) => {
+            <div className="space-y-3 pt-2 border-t border-slate-800">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="block text-xs font-semibold text-slate-300">
+                  Body Outfit / Gi Style ({OUTFIT_STYLE_OPTIONS.length} Series Outfits)
+                </span>
+                <div className="flex flex-wrap items-center gap-1">
+                  {(
+                    [
+                      { id: 'ALL', label: `All (${OUTFIT_STYLE_OPTIONS.length})` },
+                      { id: 'DB', label: 'DB' },
+                      { id: 'DBZ', label: 'DBZ' },
+                      { id: 'DBGT', label: 'DBGT' },
+                      { id: 'DBS', label: 'DB Super' },
+                    ] as Array<{ id: 'ALL' | DragonBallOutfitEra; label: string }>
+                  ).map((tab) => {
+                    const active = outfitEra === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => {
+                          soundEngine.playClick();
+                          setOutfitEra(tab.id);
+                        }}
+                        className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors whitespace-nowrap ${
+                          active
+                            ? 'bg-amber-500 text-slate-950'
+                            : 'border border-slate-800 bg-[#070B14] text-slate-300 hover:border-slate-600 hover:text-white'
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2 max-h-72 overflow-y-auto pr-1">
+                {OUTFIT_STYLE_OPTIONS.filter(
+                  (outfit) => outfitEra === 'ALL' || outfit.era === outfitEra
+                ).map((outfit) => {
                   const active = draft.outfitStyle === outfit.id;
                   return (
                     <button
@@ -542,17 +578,32 @@ export const CharacterCreatorScreen: React.FC<CharacterCreatorScreenProps> = ({
                           outfitStyle: outfit.id,
                           outfitPrimaryColor: outfit.defaultPrimary,
                           outfitSecondaryColor: outfit.defaultSecondary,
+                          saiyanArmorStyle: outfit.armorStyle ?? 'none',
+                          saiyanArmorColor: outfit.armorColor ?? prev.saiyanArmorColor,
+                          wristbandStyle: outfit.wristbandStyle ?? 'none',
+                          wristbandColor: outfit.wristbandColor ?? prev.wristbandColor,
+                          bootStyle: outfit.bootStyle ?? 'martial_boots',
+                          bootColor: outfit.bootColor ?? prev.bootColor,
                         }));
                       }}
                       className={`rounded-lg border p-2.5 text-left transition-colors ${
                         active ? 'border-amber-400 bg-amber-500/15' : 'border-slate-800 bg-[#070B14] hover:border-slate-600'
                       }`}
                     >
-                      <div className="flex items-center justify-between">
-                        <span className={`text-xs font-bold ${active ? 'text-amber-300' : 'text-white'}`}>
-                          {outfit.label}
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 min-w-0">
+                          <span
+                            className="h-2.5 w-2.5 rounded-sm border border-white/30 shrink-0"
+                            style={{ backgroundColor: outfit.defaultPrimary }}
+                          />
+                          <span className={`text-xs font-bold truncate ${active ? 'text-amber-300' : 'text-white'}`}>
+                            {outfit.label}
+                          </span>
                         </span>
-                        {active && <Check className="h-3.5 w-3.5 text-amber-400 shrink-0" />}
+                        <span className="inline-flex items-center gap-1 shrink-0">
+                          <span className="text-[10px] font-bold text-slate-400">{outfit.era}</span>
+                          {active && <Check className="h-3.5 w-3.5 text-amber-400" />}
+                        </span>
                       </div>
                       <p className="text-[11px] text-slate-400 mt-0.5">{outfit.subtitle}</p>
                     </button>
@@ -783,9 +834,22 @@ export const CharacterCreatorScreen: React.FC<CharacterCreatorScreenProps> = ({
 
           {/* 07. Race & Soul Alignment */}
           <section className="rounded-xl border border-slate-800 bg-[#0D1320] p-5 space-y-4">
-            <h2 className="font-display text-xl tracking-wide text-white">
-              07. Race &amp; Soul Alignment
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-display text-xl tracking-wide text-white">
+                07. Race &amp; Soul Alignment
+              </h2>
+              {hasExistingSave && (
+                <span className="inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/10 px-2.5 py-1 text-[11px] font-semibold text-amber-300">
+                  <Lock className="h-3 w-3" />
+                  Current Save Locked: {getRaceById(player.raceId).shortName}
+                </span>
+              )}
+            </div>
+            {hasExistingSave && (
+              <p className="text-xs text-slate-400">
+                Race is permanent once a character is created — even with the Dragon Balls. Choosing a different race below only applies if you click <strong className="text-amber-300">Start New Journey With This Warrior</strong>.
+              </p>
+            )}
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {WARRIOR_RACES.map((r) => {
@@ -896,17 +960,24 @@ export const CharacterCreatorScreen: React.FC<CharacterCreatorScreenProps> = ({
             </button>
 
             {hasExistingSave && (
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playTransform();
-                  onApplyToExistingWarrior(sanitizedDraft);
-                }}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-emerald-500/50 bg-emerald-500/15 px-4 py-2.5 text-xs font-bold text-emerald-200 hover:bg-emerald-500/25 transition-colors whitespace-nowrap"
-              >
-                <UserCheck className="h-4 w-4" />
-                Apply Look &amp; Name to Current Save
-              </button>
+              <div className="space-y-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playTransform();
+                    onApplyToExistingWarrior(sanitizedDraft);
+                  }}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-emerald-500/50 bg-emerald-500/15 px-4 py-2.5 text-xs font-bold text-emerald-200 hover:bg-emerald-500/25 transition-colors whitespace-nowrap"
+                >
+                  <UserCheck className="h-4 w-4" />
+                  Apply Look &amp; Name to Current Save
+                </button>
+                {draft.raceId !== player.raceId && (
+                  <p className="text-[11px] text-amber-300/90 text-center">
+                    Current save keeps your locked race ({getRaceById(player.raceId).shortName}).
+                  </p>
+                )}
+              </div>
             )}
 
             <button

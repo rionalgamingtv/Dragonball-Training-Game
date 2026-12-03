@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Dumbbell, Shield, Sparkles, Swords, User, Wind, X, Zap } from 'lucide-react';
+import { Check, Dumbbell, Lock, Shield, Sparkles, Swords, User, Wind, X, Zap } from 'lucide-react';
 import {
   TRAINING_GEAR,
   WARRIOR_RACES,
@@ -16,6 +16,8 @@ import {
   isSaiyanBloodlineRace,
 } from '../data/gameData';
 import {
+  DragonBallOutfitEra,
+  OUTFIT_ERA_LABELS,
   formatHeightDisplay,
   formatWeightDisplay,
   getBodyTypeMeta,
@@ -24,6 +26,7 @@ import {
   BOOT_STYLE_OPTIONS,
   SAIYAN_ARMOR_STYLE_OPTIONS,
   SCOUTER_STYLE_OPTIONS,
+  buildOutfitSwitchPatch,
 } from '../data/characterCreationData';
 import { PlayerProgress, WarriorAlignment, WarriorRaceId } from '../types/game';
 import { soundEngine } from '../utils/sound';
@@ -33,6 +36,7 @@ interface ProfileModalProps {
   player: PlayerProgress;
   onUpdateIdentity: (warriorName: string, raceId: WarriorRaceId, ageYears?: number) => void;
   onUpdateAlignment: (alignment: WarriorAlignment) => void;
+  onUpdateClothing?: (updater: (prev: PlayerProgress) => Partial<PlayerProgress>) => void;
   onOpenCharacterCreator?: () => void;
   onClose: () => void;
 }
@@ -42,20 +46,19 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   player,
   onUpdateIdentity,
   onUpdateAlignment,
+  onUpdateClothing,
   onOpenCharacterCreator,
   onClose,
 }) => {
   const currentAge = getPlayerAge(player);
   const [draftName, setDraftName] = useState(player.warriorName);
   const [draftAge, setDraftAge] = useState(String(currentAge));
-  const [draftRace, setDraftRace] = useState<WarriorRaceId>(player.raceId);
   const [savedNotice, setSavedNotice] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
       setDraftName(player.warriorName);
       setDraftAge(String(getPlayerAge(player)));
-      setDraftRace(player.raceId);
       setSavedNotice(false);
     }
   }, [isOpen, player.warriorName, player.raceId, player.worldYear, player.birthWorldYear]);
@@ -82,7 +85,6 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   const raceForms = getAvailableFormsForPlayer(player);
   const unlockedRaceFormsCount = raceForms.filter((f) => player.unlockedForms.includes(f.id)).length;
   const activeForm = getFormById(player.activeFormId, player.raceId, player.kaiokenMultiplier);
-  const selectedDraftRace = getRaceById(draftRace);
 
   const handleApplyIdentity = (e: React.FormEvent) => {
     e.preventDefault();
@@ -93,7 +95,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
         ? Math.min(9999, Math.round(parsedAge))
         : currentAge;
     soundEngine.playTransform();
-    onUpdateIdentity(cleaned, draftRace, validAge);
+    onUpdateIdentity(cleaned, player.raceId, validAge);
     setDraftName(cleaned);
     setDraftAge(String(validAge));
     setSavedNotice(true);
@@ -104,7 +106,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
     const cleaned = draftName.trim() || 'Kakarot';
     soundEngine.playTransform();
     setDraftAge('18');
-    onUpdateIdentity(cleaned, draftRace, 18);
+    onUpdateIdentity(cleaned, player.raceId, 18);
     setSavedNotice(true);
     window.setTimeout(() => setSavedNotice(false), 2500);
   };
@@ -329,33 +331,101 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 )}
               </div>
 
-              {/* Equipped Attire & Gear strip */}
-              <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-400 bg-slate-900/80 rounded-md p-2 border border-slate-800">
-                <span className="font-semibold text-slate-200">Attire:</span>
-                <span>{OUTFIT_STYLE_OPTIONS.find((o) => o.id === player.outfitStyle)?.label || 'Turtle Gi'}</span>
-                {player.wristbandStyle && player.wristbandStyle !== 'none' && (
-                  <>
-                    <span aria-hidden="true" className="text-slate-600">·</span>
-                    <span>{WRISTBAND_STYLE_OPTIONS.find((w) => w.id === player.wristbandStyle)?.label}</span>
-                  </>
-                )}
-                {player.bootStyle && player.bootStyle !== 'none' && (
-                  <>
-                    <span aria-hidden="true" className="text-slate-600">·</span>
-                    <span>{BOOT_STYLE_OPTIONS.find((b) => b.id === player.bootStyle)?.label}</span>
-                  </>
-                )}
-                {player.saiyanArmorStyle && player.saiyanArmorStyle !== 'none' && (
-                  <>
-                    <span aria-hidden="true" className="text-slate-600">·</span>
-                    <span className="text-amber-300 font-medium">{SAIYAN_ARMOR_STYLE_OPTIONS.find((a) => a.id === player.saiyanArmorStyle)?.label}</span>
-                  </>
-                )}
-                {player.scouterStyle && player.scouterStyle !== 'none' && (
-                  <>
-                    <span aria-hidden="true" className="text-slate-600">·</span>
-                    <span className="text-sky-300 font-medium">{SCOUTER_STYLE_OPTIONS.find((s) => s.id === player.scouterStyle)?.label}</span>
-                  </>
+              {/* Equipped Attire & Quick Wardrobe Switcher */}
+              <div className="space-y-2 text-[11px] text-slate-400 bg-slate-900/80 rounded-md p-2.5 border border-slate-800">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-semibold text-slate-200">Attire:</span>
+                  <span>{OUTFIT_STYLE_OPTIONS.find((o) => o.id === player.outfitStyle)?.label || 'Turtle Gi'}</span>
+                  {player.wristbandStyle && player.wristbandStyle !== 'none' && (
+                    <>
+                      <span aria-hidden="true" className="text-slate-600">·</span>
+                      <span>{WRISTBAND_STYLE_OPTIONS.find((w) => w.id === player.wristbandStyle)?.label}</span>
+                    </>
+                  )}
+                  {player.bootStyle && player.bootStyle !== 'none' && (
+                    <>
+                      <span aria-hidden="true" className="text-slate-600">·</span>
+                      <span>{BOOT_STYLE_OPTIONS.find((b) => b.id === player.bootStyle)?.label}</span>
+                    </>
+                  )}
+                  {player.saiyanArmorStyle && player.saiyanArmorStyle !== 'none' && (
+                    <>
+                      <span aria-hidden="true" className="text-slate-600">·</span>
+                      <span className="text-amber-300 font-medium">{SAIYAN_ARMOR_STYLE_OPTIONS.find((a) => a.id === player.saiyanArmorStyle)?.label}</span>
+                    </>
+                  )}
+                  {player.scouterStyle && player.scouterStyle !== 'none' && (
+                    <>
+                      <span aria-hidden="true" className="text-slate-600">·</span>
+                      <span className="text-sky-300 font-medium">{SCOUTER_STYLE_OPTIONS.find((s) => s.id === player.scouterStyle)?.label}</span>
+                    </>
+                  )}
+                </div>
+
+                {onUpdateClothing && (
+                  <div className="grid sm:grid-cols-2 gap-2 pt-1.5 border-t border-slate-800/80">
+                    <div>
+                      <label htmlFor="profile-outfit-select" className="block text-[10px] font-semibold text-slate-400 mb-1">
+                        Switch DB / DBZ / DBGT / DBS Clothing
+                      </label>
+                      <select
+                        id="profile-outfit-select"
+                        value={player.outfitStyle ?? 'turtle_gi'}
+                        onChange={(e) => {
+                          const opt = OUTFIT_STYLE_OPTIONS.find((o) => o.id === e.target.value);
+                          if (!opt) return;
+                          soundEngine.playClick();
+                          onUpdateClothing((prev) => buildOutfitSwitchPatch(prev, opt, 'BOTH'));
+                        }}
+                        className="w-full rounded-md border border-slate-700 bg-[#070B14] px-2.5 py-1.5 text-[11px] text-white focus:border-amber-400 focus:outline-none"
+                      >
+                        {(['DB', 'DBZ', 'DBGT', 'DBS'] as DragonBallOutfitEra[]).map((era) => (
+                          <optgroup key={era} label={OUTFIT_ERA_LABELS[era]}>
+                            {OUTFIT_STYLE_OPTIONS.filter((o) => o.era === era).map((opt) => (
+                              <option key={opt.id} value={opt.id}>
+                                {opt.label}
+                              </option>
+                            ))}
+                          </optgroup>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label htmlFor="profile-armor-select" className="block text-[10px] font-semibold text-slate-400 mb-1">
+                        Battle Armor Overlay
+                      </label>
+                      <select
+                        id="profile-armor-select"
+                        value={player.saiyanArmorStyle ?? 'none'}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          const arm = SAIYAN_ARMOR_STYLE_OPTIONS.find((a) => a.id === val);
+                          soundEngine.playClick();
+                          onUpdateClothing((prev) => ({
+                            saiyanArmorStyle: val,
+                            saiyanArmorColor:
+                              val === 'none' ? prev.saiyanArmorColor : arm?.defaultColor ?? prev.saiyanArmorColor,
+                            chamberClothing: prev.chamberClothing
+                              ? { ...prev.chamberClothing, armor: val !== 'none' }
+                              : undefined,
+                            battleClothing: prev.battleClothing
+                              ? { ...prev.battleClothing, armor: val !== 'none' }
+                              : undefined,
+                            afterlifeClothing: prev.afterlifeClothing
+                              ? { ...prev.afterlifeClothing, armor: val !== 'none' }
+                              : undefined,
+                          }));
+                        }}
+                        className="w-full rounded-md border border-slate-700 bg-[#070B14] px-2.5 py-1.5 text-[11px] text-white focus:border-amber-400 focus:outline-none"
+                      >
+                        {SAIYAN_ARMOR_STYLE_OPTIONS.map((arm) => (
+                          <option key={arm.id} value={arm.id}>
+                            {arm.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
                 )}
               </div>
             </div>
@@ -421,28 +491,38 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
               </div>
 
               <div>
-                <p className="text-xs text-slate-400 mb-1.5">Select Race (Unlocks Race-Exclusive Transformations)</p>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                  <p className="text-xs text-slate-400">Warrior Race (Locked After Creation)</p>
+                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-300">
+                    <Lock className="h-3 w-3" />
+                    Cannot switch, even with Dragon Balls
+                  </span>
+                </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   {WARRIOR_RACES.map((r) => {
-                    const selected = draftRace === r.id;
+                    const selected = player.raceId === r.id;
                     const count = getFormsForRace(r.id).length;
                     return (
                       <button
                         key={r.id}
                         type="button"
-                        onClick={() => {
-                          soundEngine.playClick();
-                          setDraftRace(r.id);
-                        }}
+                        disabled
                         className={`rounded-lg border p-2.5 text-left transition-colors ${
                           selected
                             ? `${r.borderColor} ${r.badgeBg}`
-                            : 'border-slate-800 bg-slate-900/70 hover:border-slate-700'
+                            : 'border-slate-800/70 bg-slate-900/40 opacity-50 cursor-not-allowed'
                         }`}
                       >
-                        <p className={`text-xs font-bold ${selected ? r.accentText : 'text-slate-200'}`}>
-                          {r.shortName}
-                        </p>
+                        <div className="flex items-center justify-between gap-1">
+                          <p className={`text-xs font-bold ${selected ? r.accentText : 'text-slate-200'}`}>
+                            {r.shortName}
+                          </p>
+                          {selected ? (
+                            <Check className="h-3 w-3 text-emerald-400 shrink-0" />
+                          ) : (
+                            <Lock className="h-3 w-3 text-slate-500 shrink-0" />
+                          )}
+                        </div>
                         <p className="text-[11px] text-slate-400 mt-0.5">
                           {count} Forms · {r.passiveTitle}
                         </p>
@@ -451,14 +531,12 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                   })}
                 </div>
                 <p className="mt-2 text-xs text-slate-300">
-                  <strong className={selectedDraftRace.accentText}>{selectedDraftRace.name}:</strong>{' '}
-                  {selectedDraftRace.passiveDescription}
+                  <strong className={activeRace.accentText}>{activeRace.name}:</strong>{' '}
+                  {activeRace.passiveDescription}
                 </p>
-                {isSaiyanBloodlineRace(draftRace) && (
+                {isSaiyanBloodline && saiyanClassMeta && (
                   <p className="mt-1.5 rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-200">
-                    {draftRace === player.raceId && saiyanClassMeta
-                      ? `Current Bloodline: ${saiyanClassMeta.label} · ${saiyanClassMeta.trainingPaceLabel}. All Saiyan transformations unlock through Dojo training.`
-                      : 'Choosing Saiyan or Half-Breed randomly rolls Low Class (fastest training), Medium Class (balanced), or Elite Class (higher starting power, slower training pace).'}
+                    Current Bloodline: {saiyanClassMeta.label} · {saiyanClassMeta.trainingPaceLabel}. All Saiyan transformations unlock through Dojo training.
                   </p>
                 )}
               </div>
@@ -494,7 +572,9 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                   </div>
                 </div>
                 <p className="text-[11px] text-slate-400">
-                  {player.isDead
+                  {player.hasGodhood || player.hasImmortality
+                    ? 'Godhood / Immortality active — King Yemma cannot judge you or force you into HFIL.'
+                    : player.isDead
                     ? 'Locked while dead — King Yemma judges your living soul.'
                     : (player.alignment ?? getDefaultAlignmentForRace(player.raceId)) === 'EVIL'
                     ? 'Evil souls go straight to HFIL on death and require Dragon Balls to return.'

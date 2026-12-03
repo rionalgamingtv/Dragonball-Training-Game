@@ -481,6 +481,9 @@ export interface PlayerProgress {
   saiyanArmorColor?: string;
   scouterStyle?: string;
   scouterColor?: string;
+  chamberClothing?: GravityChamberClothing;
+  battleClothing?: GravityChamberClothing;
+  afterlifeClothing?: GravityChamberClothing;
   divineRank?: 'mortal' | 'godhood' | 'senior_god';
   saiyanClass?: SaiyanClassId;
   hasLegendaryBloodline?: boolean;
@@ -531,6 +534,7 @@ export interface PlayerProgress {
   unlockedKaiPlanetIds: KaiPlanetId[];
   activeGalaxyPlanetId: string;
   unlockedGalaxyPlanetIds: string[];
+  destroyedGalaxyPlanetIds?: string[];
   planetStorylines?: Record<string, PlanetStoryProgress>;
   defeatedBossIds: string[];
   bossDefeatCounts: Record<string, number>;
@@ -585,6 +589,8 @@ export interface PlayerProgress {
 
 export type RestMethod = 'SLEEP' | 'MEDITATE';
 
+export type TrainingSpeed = 'SLOW' | 'MEDIUM' | 'FAST';
+
 export type WarriorTrainingPose =
   | 'IDLE'
   | 'STRIKE'
@@ -604,4 +610,14 @@ export interface WarriorVisualAction {
   expiresAt: number;
   weightLbs?: number;
 }
+
+export interface GravityChamberClothing {
+  shirt: boolean;
+  armor: boolean;
+  shortsMode: boolean;
+  wristbands: boolean;
+  boots: boolean;
+  scouter: boolean;
+}
+
 

@@ -241,6 +241,24 @@ export const WARRIOR_MILESTONES: WarriorMilestone[] = [
       };
     },
   },
+  {
+    id: 'gravity_800x',
+    title: '800x Ultra Gravity Master',
+    category: 'TRAINING',
+    description: 'Unlock 800x Gravity and reach 100% acclimation.',
+    rewardZeni: 1500000,
+    rewardBasePL: 25000000,
+    rewardSenzu: 5,
+    evaluate: (player) => {
+      const unlocked = player.unlockedGravityIds.includes('g800');
+      const pct = unlocked ? getGravityAcclimationPct(player, 800) : 0;
+      return {
+        completed: unlocked && pct >= 100,
+        progressLabel: unlocked ? `${pct}% acclimated at 800x` : '800x locked',
+        progressPct: unlocked ? pct : 0,
+      };
+    },
+  },
 ];
 
 export function sanitizeClaimedMilestones(raw: unknown): string[] {

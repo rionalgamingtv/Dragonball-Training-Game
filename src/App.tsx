@@ -7,6 +7,7 @@ import {
   Eye,
   Flame,
   Globe2,
+  Lock,
   Orbit,
   SlidersHorizontal,
   Sparkles,
@@ -63,6 +64,7 @@ import {
   INITIAL_AFTERLIFE_TRAINING,
   INITIAL_PLAYER_PROGRESS,
   KAI_PLANETS,
+  MAX_GRAVITY_MULTIPLIER,
   MAX_POWER_LEVEL,
   MAX_TRAINING_ACTIVITY_LOG,
   RACE_FORMS,
@@ -89,9 +91,11 @@ import {
   getKaiPlanetById,
   getMasteryLevel,
   getMaxUnlockedGravity,
+  getNextSequentialGravityTier,
   getPlayerAge,
   getRaceById,
   getSaiyanClassMeta,
+  getSaiyanTrainingModifiers,
   getTransformationAttemptInfo,
   getUnsuppressedPowerLevel,
   isEarthDragonBallsStone,
@@ -105,9 +109,11 @@ import {
 } from './data/gameData';
 import {
   GALAXY_PLANETS,
+  canDestroyGalaxyPlanet,
   computePlanetaryTrainingReward,
   getActiveGalaxyPlanet,
   getGalaxyPlanetById,
+  isGalaxyPlanetDestroyed,
 } from './data/galaxyPlanets';
 import {
   AfterlifeMapNode,
@@ -171,6 +177,7 @@ import {
   FusionModeId,
   GalaxyPlanet,
   GameScreen,
+  GravityChamberClothing,
   KaiPlanetId,
   KingYemmaVerdict,
   KiTechniqueId,
@@ -188,6 +195,7 @@ import {
   TopHistoryEntry,
   TournamentHistoryEntry,
   TrainingActivityEntry,
+  TrainingSpeed,
   WarriorAlignment,
   WarriorBodyType,
   WarriorGender,
@@ -438,14 +446,20 @@ function loadSavedProgress(): { progress: PlayerProgress; hasSave: boolean } {
     if (parsed.gravityAcclimation && typeof parsed.gravityAcclimation === 'object') {
       Object.entries(parsed.gravityAcclimation as Record<string, unknown>).forEach(([k, v]) => {
         const gNum = Number(k);
-        if (Number.isInteger(gNum) && gNum >= 1 && gNum <= 100 && typeof v === 'number' && Number.isFinite(v)) {
+        if (
+          Number.isInteger(gNum) &&
+          gNum >= 1 &&
+          gNum <= MAX_GRAVITY_MULTIPLIER &&
+          typeof v === 'number' &&
+          Number.isFinite(v)
+        ) {
           gravityAcclimation[gNum] = Math.max(0, Math.min(100, Math.round(v)));
         }
       });
     }
-    for (let g = 1; g < maxUnlockedGrav; g++) {
-      if (typeof gravityAcclimation[g] !== 'number') {
-        gravityAcclimation[g] = 100;
+    for (const tier of GRAVITY_TIERS) {
+      if (tier.multiplier < maxUnlockedGrav && typeof gravityAcclimation[tier.multiplier] !== 'number') {
+        gravityAcclimation[tier.multiplier] = 100;
       }
     }
     gravityAcclimation[1] = 100;
@@ -579,8 +593,13 @@ function loadSavedProgress(): { progress: PlayerProgress; hasSave: boolean } {
         ? parsed.alignment
         : getDefaultAlignmentForRace(validRaceId);
 
-    // Afterlife & King Yemma sanitization: HFIL & PENDING souls stay dead until Dragon Balls revive them; only GOOD Otherworld spirits auto-revive after 30m
-    const rawYemmaVerdict: KingYemmaVerdict =
+    const hasImmortality = Boolean(parsed.hasImmortality);
+    const hasGodhood = Boolean(parsed.hasGodhood);
+    const isDivineOrImmortal = hasImmortality || hasGodhood;
+
+    // Afterlife & King Yemma sanitization: HFIL & PENDING souls stay dead until Dragon Balls revive them; only GOOD Otherworld spirits auto-revive after 30m.
+    // Gods and Immortals cannot be judged by King Yemma or forced into HFIL.
+    const rawCandidateYemma: KingYemmaVerdict =
       parsed.yemmaVerdict === 'PENDING' ||
       parsed.yemmaVerdict === 'OTHERWORLD' ||
       parsed.yemmaVerdict === 'HFIL'
@@ -588,6 +607,10 @@ function loadSavedProgress(): { progress: PlayerProgress; hasSave: boolean } {
         : alignment === 'EVIL'
         ? 'HFIL'
         : 'OTHERWORLD';
+    const rawYemmaVerdict: KingYemmaVerdict =
+      isDivineOrImmortal && (rawCandidateYemma === 'PENDING' || rawCandidateYemma === 'HFIL')
+        ? 'OTHERWORLD'
+        : rawCandidateYemma;
     const rawAfterlifeEndsAt =
       typeof parsed.afterlifeEndsAt === 'number' && Number.isFinite(parsed.afterlifeEndsAt)
         ? Math.min(parsed.afterlifeEndsAt, now + AFTERLIFE_DURATION_MS)
@@ -693,6 +716,16 @@ function loadSavedProgress(): { progress: PlayerProgress; hasSave: boolean } {
 
     // Galaxy planets
     const validGalaxySet = new Set(GALAXY_PLANETS.map((p) => p.id));
+    const destroyedGalaxyPlanetIds = Array.isArray(parsed.destroyedGalaxyPlanetIds)
+      ? Array.from(
+          new Set(
+            parsed.destroyedGalaxyPlanetIds.filter(
+              (id): id is string =>
+                typeof id === 'string' && validGalaxySet.has(id) && canDestroyGalaxyPlanet(id)
+            )
+          )
+        )
+      : [];
     const unlockedGalaxyPlanetIds = Array.isArray(parsed.unlockedGalaxyPlanetIds)
       ? Array.from(
           new Set([
@@ -703,11 +736,25 @@ function loadSavedProgress(): { progress: PlayerProgress; hasSave: boolean } {
           ])
         )
       : ['dbz_earth'];
-    const activeGalaxyPlanetId =
+    const rawActiveGalaxyPlanetId =
       typeof parsed.activeGalaxyPlanetId === 'string' &&
       unlockedGalaxyPlanetIds.includes(parsed.activeGalaxyPlanetId)
         ? parsed.activeGalaxyPlanetId
         : 'dbz_earth';
+    let activeGalaxyPlanetId = rawActiveGalaxyPlanetId;
+    if (destroyedGalaxyPlanetIds.includes(activeGalaxyPlanetId)) {
+      const surviving = unlockedGalaxyPlanetIds.find(
+        (id) => !destroyedGalaxyPlanetIds.includes(id)
+      );
+      if (surviving) {
+        activeGalaxyPlanetId = surviving;
+      } else {
+        activeGalaxyPlanetId = 'dbz_king_kai';
+        if (!unlockedGalaxyPlanetIds.includes('dbz_king_kai')) {
+          unlockedGalaxyPlanetIds.push('dbz_king_kai');
+        }
+      }
+    }
 
     // Boss tracking
     const validBossIds = new Set(SAGA_BOSSES.map((b) => b.id));
@@ -804,6 +851,75 @@ function loadSavedProgress(): { progress: PlayerProgress; hasSave: boolean } {
     const saiyanArmorColor = isValidHexColor(parsed.saiyanArmorColor) ? parsed.saiyanArmorColor : INITIAL_PLAYER_PROGRESS.saiyanArmorColor;
     const scouterStyle = typeof parsed.scouterStyle === 'string' ? parsed.scouterStyle : INITIAL_PLAYER_PROGRESS.scouterStyle;
     const scouterColor = isValidHexColor(parsed.scouterColor) ? parsed.scouterColor : INITIAL_PLAYER_PROGRESS.scouterColor;
+    const rawChamberCloth =
+      parsed.chamberClothing && typeof parsed.chamberClothing === 'object'
+        ? (parsed.chamberClothing as Record<string, unknown>)
+        : null;
+    const chamberClothing: GravityChamberClothing | undefined = rawChamberCloth
+      ? {
+          shirt: Boolean(rawChamberCloth.shirt),
+          armor: Boolean(rawChamberCloth.armor),
+          shortsMode: Boolean(rawChamberCloth.shortsMode),
+          wristbands:
+            typeof rawChamberCloth.wristbands === 'boolean'
+              ? rawChamberCloth.wristbands
+              : Boolean(wristbandStyle && wristbandStyle !== 'none'),
+          boots:
+            typeof rawChamberCloth.boots === 'boolean'
+              ? rawChamberCloth.boots
+              : Boolean(bootStyle && bootStyle !== 'none'),
+          scouter:
+            typeof rawChamberCloth.scouter === 'boolean'
+              ? rawChamberCloth.scouter
+              : Boolean(scouterStyle && scouterStyle !== 'none'),
+        }
+      : undefined;
+    const rawBattleCloth =
+      parsed.battleClothing && typeof parsed.battleClothing === 'object'
+        ? (parsed.battleClothing as Record<string, unknown>)
+        : null;
+    const battleClothing: GravityChamberClothing | undefined = rawBattleCloth
+      ? {
+          shirt: Boolean(rawBattleCloth.shirt),
+          armor: Boolean(rawBattleCloth.armor),
+          shortsMode: Boolean(rawBattleCloth.shortsMode),
+          wristbands:
+            typeof rawBattleCloth.wristbands === 'boolean'
+              ? rawBattleCloth.wristbands
+              : Boolean(wristbandStyle && wristbandStyle !== 'none'),
+          boots:
+            typeof rawBattleCloth.boots === 'boolean'
+              ? rawBattleCloth.boots
+              : Boolean(bootStyle && bootStyle !== 'none'),
+          scouter:
+            typeof rawBattleCloth.scouter === 'boolean'
+              ? rawBattleCloth.scouter
+              : Boolean(scouterStyle && scouterStyle !== 'none'),
+        }
+      : undefined;
+    const rawAfterlifeCloth =
+      parsed.afterlifeClothing && typeof parsed.afterlifeClothing === 'object'
+        ? (parsed.afterlifeClothing as Record<string, unknown>)
+        : null;
+    const afterlifeClothing: GravityChamberClothing | undefined = rawAfterlifeCloth
+      ? {
+          shirt: Boolean(rawAfterlifeCloth.shirt),
+          armor: Boolean(rawAfterlifeCloth.armor),
+          shortsMode: Boolean(rawAfterlifeCloth.shortsMode),
+          wristbands:
+            typeof rawAfterlifeCloth.wristbands === 'boolean'
+              ? rawAfterlifeCloth.wristbands
+              : Boolean(wristbandStyle && wristbandStyle !== 'none'),
+          boots:
+            typeof rawAfterlifeCloth.boots === 'boolean'
+              ? rawAfterlifeCloth.boots
+              : Boolean(bootStyle && bootStyle !== 'none'),
+          scouter:
+            typeof rawAfterlifeCloth.scouter === 'boolean'
+              ? rawAfterlifeCloth.scouter
+              : Boolean(scouterStyle && scouterStyle !== 'none'),
+        }
+      : undefined;
     const unlockedMentorIds = sanitizeUnlockedMentors(parsed.unlockedMentorIds);
     const mentorBondLevels = sanitizeMentorBonds(parsed.mentorBondLevels, unlockedMentorIds);
     const activeMentorId =
@@ -860,6 +976,9 @@ function loadSavedProgress(): { progress: PlayerProgress; hasSave: boolean } {
       saiyanArmorColor,
       scouterStyle,
       scouterColor,
+      chamberClothing,
+      battleClothing,
+      afterlifeClothing,
       saiyanClass,
       hasLegendaryBloodline,
       canAccessSuperSaiyan,
@@ -910,8 +1029,8 @@ function loadSavedProgress(): { progress: PlayerProgress; hasSave: boolean } {
         parsed.ageProgressMs >= 0
           ? Math.min(AGE_INTERVAL_MS - 1, Math.round(parsed.ageProgressMs))
           : 0,
-      hasImmortality: Boolean(parsed.hasImmortality),
-      hasGodhood: Boolean(parsed.hasGodhood),
+      hasImmortality,
+      hasGodhood,
       alignment,
       isDead,
       deathCause,
@@ -929,6 +1048,7 @@ function loadSavedProgress(): { progress: PlayerProgress; hasSave: boolean } {
       unlockedKaiPlanetIds,
       activeGalaxyPlanetId,
       unlockedGalaxyPlanetIds,
+      destroyedGalaxyPlanetIds,
       planetStorylines: sanitizePlanetStorylines(
         parsed.planetStorylines,
         defeatedBossIds,
@@ -1097,11 +1217,16 @@ export default function App() {
   const [visualAction, setVisualAction] = useState<WarriorVisualAction | null>(null);
   const visualActionTimerRef = useRef<number | null>(null);
   const autoPoseCycleRef = useRef<number>(0);
+  const latestPlayerRef = useRef<PlayerProgress>(player);
+  latestPlayerRef.current = player;
   const [bannerMessage, setBannerMessage] = useState<string | null>(null);
   const [trainingMode, setTrainingMode] = useState<'MANUAL' | 'AUTO'>('MANUAL');
   const [autoTrainingActive, setAutoTrainingActive] = useState<boolean>(false);
   const [autoTrainingFocus, setAutoTrainingFocus] = useState<AutoTrainFocus>('BALANCED');
-  const [autoRestMode, setAutoRestMode] = useState<RestMethod>('MEDITATE');
+  const [trainingSpeed, setTrainingSpeed] = useState<TrainingSpeed>('MEDIUM');
+  const [autoRestMode, setAutoRestMode] = useState<RestMethod>('SLEEP');
+  const [autoSleepLowStamina, setAutoSleepLowStamina] = useState<boolean>(true);
+  const [isAutoSleeping, setIsAutoSleeping] = useState<boolean>(false);
   const [autoTrainStats, setAutoTrainStats] = useState<{
     cycles: number;
     totalPowerGained: number;
@@ -1424,6 +1549,9 @@ export default function App() {
         : player.afterlifeTraining?.enabled === true)
   );
 
+  const afterlifeIntervalMs =
+    trainingSpeed === 'FAST' ? 1200 : trainingSpeed === 'SLOW' ? 5000 : 3000;
+
   useEffect(() => {
     if (!isAfterlifeAutoActive) return;
 
@@ -1530,10 +1658,10 @@ export default function App() {
 
         return nextState;
       });
-    }, 3000);
+    }, afterlifeIntervalMs);
 
     return () => window.clearInterval(timer);
-  }, [isAfterlifeAutoActive]);
+  }, [isAfterlifeAutoActive, afterlifeIntervalMs]);
 
   const afterlifeTicksRef = useRef<number>(player.afterlifeTraining?.ticksCompleted ?? 0);
   useEffect(() => {
@@ -1578,10 +1706,18 @@ export default function App() {
             { pose: 'SPEED', label: `${realmLabel} · Afterimage Dash` },
             { pose: 'MEDITATE', label: `${realmLabel} · Soul Focus` },
           ];
+    if (isAutoSleeping) return;
     const picked = poses[ticks % poses.length];
-    triggerVisualAction(picked.pose, picked.label, 2800, picked.weightLbs);
+    triggerVisualAction(
+      picked.pose,
+      picked.label,
+      Math.max(1000, afterlifeIntervalMs - 200),
+      picked.weightLbs
+    );
   }, [
     isAfterlifeAutoActive,
+    isAutoSleeping,
+    afterlifeIntervalMs,
     player.afterlifeTraining?.ticksCompleted,
     player.afterlifeTraining?.focus,
     player.isDead,
@@ -1589,91 +1725,263 @@ export default function App() {
     triggerVisualAction,
   ]);
 
-  // Automatic Dojo training loop when Auto Training is enabled
+  // Automatic sleep when stamina is low (works in Manual, Afterlife, and Dojo Auto-Training when Sleep rest is active)
+  const activeGravityCfg = getEffectiveGravityConfig(player);
+  const activeSaiyanMods = getSaiyanTrainingModifiers(player);
+  const activeMajinStamFactor = player.raceId === 'majin' ? 0.85 : 1;
+  const activeDojoDrillCost = Math.max(
+    1,
+    Math.round(
+      activeGravityCfg.staminaCost * activeMajinStamFactor * activeSaiyanMods.staminaCostMultiplier
+    )
+  );
+  const activeAutoCycleCost = computeDojoAutoCycleReward(player, autoTrainingFocus).staminaCost;
+  const isAutoDojoRunning = trainingMode === 'AUTO' && autoTrainingActive;
+  const lowStaminaThreshold = Math.min(
+    Math.max(1, player.maxStamina - 1),
+    Math.max(
+      20,
+      Math.round(player.maxStamina * 0.25),
+      (isAutoDojoRunning ? activeAutoCycleCost : activeDojoDrillCost) - 1
+    )
+  );
+
   useEffect(() => {
-    if (screen !== 'PLAYING' || trainingMode !== 'AUTO' || !autoTrainingActive) {
+    const autoBlockedByMeditate = isAutoDojoRunning && autoRestMode === 'MEDITATE';
+    if (
+      screen !== 'PLAYING' ||
+      !autoSleepLowStamina ||
+      autoBlockedByMeditate ||
+      player.hasGodhood ||
+      player.hasImmortality
+    ) {
+      if (isAutoSleeping) setIsAutoSleeping(false);
       return;
     }
 
-    const dojoAutoTimer = window.setInterval(() => {
+    if (!isAutoSleeping && player.stamina <= lowStaminaThreshold) {
+      setIsAutoSleeping(true);
+      triggerVisualAction('SLEEP', 'Auto-Sleeping · Low Stamina', 2400);
+      showTemporaryBanner('Stamina is low — Auto-Sleeping to recover!');
+    } else if (isAutoSleeping && player.stamina >= player.maxStamina) {
+      setIsAutoSleeping(false);
+      soundEngine.playVictory();
+      showTemporaryBanner('Auto-Sleep complete: Stamina 100% restored (+1 Endurance)!');
+    }
+  }, [
+    screen,
+    autoSleepLowStamina,
+    isAutoDojoRunning,
+    autoRestMode,
+    player.stamina,
+    player.maxStamina,
+    player.hasGodhood,
+    player.hasImmortality,
+    isAutoSleeping,
+    lowStaminaThreshold,
+    triggerVisualAction,
+    showTemporaryBanner,
+  ]);
+
+  useEffect(() => {
+    if (!isAutoSleeping || !isAutoDojoRunning) return;
+    setAutoTrainStats((s) => ({
+      ...s,
+      statusText: `Auto-Sleeping to recover Stamina (${Math.round(player.stamina)}/${player.maxStamina})...`,
+    }));
+  }, [isAutoSleeping, isAutoDojoRunning, player.stamina, player.maxStamina]);
+
+  const autoSleepIntervalMs =
+    trainingSpeed === 'FAST' ? 750 : trainingSpeed === 'SLOW' ? 1250 : 950;
+
+  useEffect(() => {
+    if (screen !== 'PLAYING' || !isAutoSleeping) return;
+    const sleepTimer = window.setInterval(() => {
+      triggerVisualAction('SLEEP', 'Auto-Sleeping · Recovering Stamina', autoSleepIntervalMs + 600);
       setPlayer((prev) => {
-        const reward = computeDojoAutoCycleReward(prev, autoTrainingFocus);
+        if (prev.stamina >= prev.maxStamina) return prev;
+        const step = hasCapsuleTech(prev, 'med_pod') ? 34 : 24;
+        const recovered = Math.min(prev.maxStamina, prev.stamina + step);
+        const wokeUp = recovered >= prev.maxStamina;
+        return {
+          ...prev,
+          stamina: recovered,
+          endurance: wokeUp ? prev.endurance + 1 : prev.endurance,
+          zenkaiCharge:
+            wokeUp && prev.raceId === 'saiyan'
+              ? Math.min(99, prev.zenkaiCharge + 6)
+              : prev.zenkaiCharge,
+        };
+      });
+    }, autoSleepIntervalMs);
+    return () => window.clearInterval(sleepTimer);
+  }, [screen, isAutoSleeping, autoSleepIntervalMs, triggerVisualAction]);
 
-        if (prev.stamina < reward.staminaCost && !prev.hasGodhood && !prev.hasImmortality) {
-          const restRecoverStep =
-            autoRestMode === 'SLEEP'
-              ? hasCapsuleTech(prev, 'med_pod')
-                ? 44
-                : 34
-              : hasCapsuleTech(prev, 'med_pod')
-              ? 38
-              : 30;
-          const recovered = Math.min(prev.maxStamina, prev.stamina + restRecoverStep);
-          triggerVisualAction(
-            autoRestMode === 'SLEEP' ? 'SLEEP' : 'MEDITATE',
-            autoRestMode === 'SLEEP'
-              ? 'Auto-Sleeping · Recovering Stamina'
-              : 'Auto-Meditating · Recovering Stamina',
-            3600
-          );
+  const dojoAutoIntervalMs =
+    trainingSpeed === 'FAST' ? 1500 : trainingSpeed === 'SLOW' ? 6500 : 4000;
+
+  // Automatic Dojo training loop when Auto Training is enabled
+  useEffect(() => {
+    if (
+      screen !== 'PLAYING' ||
+      trainingMode !== 'AUTO' ||
+      !autoTrainingActive ||
+      isAutoSleeping ||
+      player.isDead
+    ) {
+      return;
+    }
+
+    const visualDurationMs = Math.max(1000, dojoAutoIntervalMs - 200);
+    const dojoAutoTimer = window.setInterval(() => {
+      const curr = latestPlayerRef.current;
+      const reward = computeDojoAutoCycleReward(curr, autoTrainingFocus);
+      const currLowThresh = Math.min(
+        Math.max(1, curr.maxStamina - 1),
+        Math.max(20, Math.round(curr.maxStamina * 0.25), reward.staminaCost - 1)
+      );
+
+      if (!curr.hasGodhood && !curr.hasImmortality) {
+        if (autoRestMode === 'SLEEP' && (autoSleepLowStamina ? curr.stamina <= currLowThresh : curr.stamina < reward.staminaCost)) {
+          if (autoSleepLowStamina) {
+            setIsAutoSleeping(true);
+            triggerVisualAction('SLEEP', 'Auto-Sleeping · Low Stamina', 2400);
+            setAutoTrainStats((s) => ({
+              ...s,
+              statusText: `Auto-Sleeping to recover Stamina (${Math.round(curr.stamina)}/${curr.maxStamina})...`,
+            }));
+            return;
+          }
+          const sleepStep = hasCapsuleTech(curr, 'med_pod') ? 44 : 34;
+          const recovered = Math.min(curr.maxStamina, curr.stamina + sleepStep);
+          triggerVisualAction('SLEEP', 'Auto-Sleeping · Recovering Stamina', visualDurationMs);
           setAutoTrainStats((s) => ({
             ...s,
-            statusText:
-              autoRestMode === 'SLEEP'
-                ? `Auto-Sleeping to recover Stamina (${Math.round(recovered)}/${prev.maxStamina})...`
-                : `Auto-Meditating to recover Stamina (${Math.round(recovered)}/${prev.maxStamina})...`,
+            statusText: `Auto-Sleeping to recover Stamina (${Math.round(recovered)}/${curr.maxStamina})...`,
           }));
-          return {
+          setPlayer((prev) => ({
             ...prev,
-            stamina: recovered,
-            endurance: autoRestMode === 'SLEEP' ? prev.endurance + 1 : prev.endurance,
-            kiControl: autoRestMode === 'MEDITATE' ? prev.kiControl + 1 : prev.kiControl,
-            maxKi: autoRestMode === 'MEDITATE' ? prev.maxKi + 2 : prev.maxKi,
-          };
+            stamina: Math.min(prev.maxStamina, prev.stamina + (hasCapsuleTech(prev, 'med_pod') ? 44 : 34)),
+            endurance: prev.endurance + 1,
+          }));
+          return;
         }
 
-        const activeGrav = getEffectiveGravityConfig(prev);
-        const postStamina = (prev.hasGodhood || prev.hasImmortality) ? prev.stamina : Math.max(0, prev.stamina - reward.staminaCost);
-        const strain = computeGravityStrainRisk(prev, activeGrav.multiplier, postStamina);
-
-        if (
-          !prev.isDead &&
-          !prev.hasImmortality &&
-          !prev.hasGodhood &&
-          strain.deathRiskPct > 0 &&
-          Math.random() * 100 < strain.deathRiskPct
-        ) {
+        if (autoRestMode === 'MEDITATE' && curr.stamina < reward.staminaCost) {
+          const medStep = hasCapsuleTech(curr, 'med_pod') ? 38 : 30;
+          const recovered = Math.min(curr.maxStamina, curr.stamina + medStep);
+          triggerVisualAction('MEDITATE', 'Auto-Meditating · Recovering Stamina', visualDurationMs);
           setAutoTrainStats((s) => ({
             ...s,
-            statusText: `FATAL COLLAPSE at ${activeGrav.multiplier}x Gravity! Sent to King Yemma.`,
+            statusText: `Auto-Meditating to recover Stamina (${Math.round(recovered)}/${curr.maxStamina})...`,
           }));
-          return {
+          setPlayer((prev) => ({
             ...prev,
-            isDead: true,
-            deathCause: 'GRAVITY',
-            afterlifeEndsAt: null,
-            afterlifeFallenTo: `${activeGrav.multiplier}x Gravity Training`,
-            afterlifeDeathsCount: prev.afterlifeDeathsCount + 1,
-            yemmaVerdict: 'PENDING',
-            afterlifeLocation: 'CHECK_IN',
-            snakeWayProgress: 0,
-            afterlifeTraining: { ...INITIAL_AFTERLIFE_TRAINING },
-            stamina: prev.maxStamina,
-            trainingActivityLog: recordTrainingActivity(prev.trainingActivityLog, {
-              title: `Died in ${activeGrav.multiplier}x Gravity Training`,
-              detail: 'Crushed by gravity strain — awaiting King Yemma’s judgment',
-              category: 'GRAVITY',
-            }),
-          };
+            stamina: Math.min(prev.maxStamina, prev.stamina + (hasCapsuleTech(prev, 'med_pod') ? 38 : 30)),
+            kiControl: prev.kiControl + 1,
+            maxKi: prev.maxKi + 2,
+          }));
+          return;
         }
+      }
 
+      const activeGrav = getEffectiveGravityConfig(curr);
+      const postStamina =
+        curr.hasGodhood || curr.hasImmortality
+          ? curr.stamina
+          : Math.max(0, curr.stamina - reward.staminaCost);
+      const strain = computeGravityStrainRisk(curr, activeGrav.multiplier, postStamina);
+      const willDieFromGravity =
+        !curr.isDead &&
+        !curr.hasImmortality &&
+        !curr.hasGodhood &&
+        strain.deathRiskPct > 0 &&
+        Math.random() * 100 < strain.deathRiskPct;
+
+      if (willDieFromGravity) {
+        setAutoTrainStats((s) => ({
+          ...s,
+          statusText: `FATAL COLLAPSE at ${activeGrav.multiplier}x Gravity! Sent to King Yemma.`,
+        }));
+        setPlayer((prev) => ({
+          ...prev,
+          isDead: true,
+          deathCause: 'GRAVITY',
+          afterlifeEndsAt: null,
+          afterlifeFallenTo: `${activeGrav.multiplier}x Gravity Training`,
+          afterlifeDeathsCount: prev.afterlifeDeathsCount + 1,
+          yemmaVerdict: 'PENDING',
+          afterlifeLocation: 'CHECK_IN',
+          snakeWayProgress: 0,
+          afterlifeTraining: { ...INITIAL_AFTERLIFE_TRAINING },
+          stamina: prev.maxStamina,
+          trainingActivityLog: recordTrainingActivity(prev.trainingActivityLog, {
+            title: `Died in ${activeGrav.multiplier}x Gravity Training`,
+            detail: 'Crushed by gravity strain — awaiting King Yemma’s judgment',
+            category: 'GRAVITY',
+          }),
+        }));
+        return;
+      }
+
+      const prevAcclimation = getGravityAcclimationPct(curr, activeGrav.multiplier);
+      const acclimationGain = computeGravityAcclimationGain(curr, activeGrav.multiplier, false);
+      const nextAcclimation = Math.min(100, prevAcclimation + acclimationGain);
+
+      const autoPoses: Array<{ pose: WarriorTrainingPose; label: string; weightLbs?: number }> =
+        autoTrainingFocus === 'STRENGTH'
+          ? [
+              { pose: 'WEIGHTS', label: `Auto-Training · Pressing Weights (${activeGrav.multiplier}x G)`, weightLbs: 5000 },
+              { pose: 'PUSHUPS', label: `Auto-Training · Gravity Pushups (${activeGrav.multiplier}x G)` },
+            ]
+          : autoTrainingFocus === 'KI'
+          ? [
+              { pose: 'KI_CHARGE', label: `Auto-Training · Ki Condensation (${activeGrav.multiplier}x G)` },
+              { pose: 'MEDITATE', label: `Auto-Training · Spirit Focus (${activeGrav.multiplier}x G)` },
+            ]
+          : autoTrainingFocus === 'SPEED'
+          ? [{ pose: 'SPEED', label: `Auto-Training · Afterimage Dash (${activeGrav.multiplier}x G)` }]
+          : autoTrainingFocus === 'ENDURANCE'
+          ? [
+              { pose: 'GRAVITY', label: `Auto-Training · ${activeGrav.multiplier}x Gravity Strain` },
+              { pose: 'SITUPS', label: `Auto-Training · Core Situps (${activeGrav.multiplier}x G)` },
+            ]
+          : [
+              { pose: 'STRIKE', label: `Auto-Training · Shadow Spar (${activeGrav.multiplier}x G)` },
+              { pose: 'WEIGHTS', label: `Auto-Training · Barbell Press (${activeGrav.multiplier}x G)`, weightLbs: 1000 },
+              { pose: 'KI_CHARGE', label: `Auto-Training · Ki Surge (${activeGrav.multiplier}x G)` },
+              { pose: 'PUSHUPS', label: `Auto-Training · Gravity Pushups (${activeGrav.multiplier}x G)` },
+              { pose: 'SPEED', label: `Auto-Training · Speed Dash (${activeGrav.multiplier}x G)` },
+            ];
+      const chosenAuto = autoPoses[autoPoseCycleRef.current % autoPoses.length];
+      autoPoseCycleRef.current += 1;
+      triggerVisualAction(
+        chosenAuto.pose,
+        chosenAuto.label,
+        Math.max(1000, dojoAutoIntervalMs - 150),
+        chosenAuto.weightLbs
+      );
+
+      setAutoTrainStats((s) => ({
+        cycles: s.cycles + 1,
+        totalPowerGained: s.totalPowerGained + reward.powerGain,
+        statusText: `Auto-Trained (${autoTrainingFocus} · ${trainingSpeed} · ${activeGrav.multiplier}x): +${formatPowerNumber(reward.powerGain)} PL · Body ${nextAcclimation}% used`,
+      }));
+
+      setPlayer((prev) => {
+        const pReward = computeDojoAutoCycleReward(prev, autoTrainingFocus);
+        const pGrav = getEffectiveGravityConfig(prev);
+        const pPostStamina =
+          prev.hasGodhood || prev.hasImmortality
+            ? prev.stamina
+            : Math.max(0, prev.stamina - pReward.staminaCost);
         const isSaiyan = prev.raceId === 'saiyan';
-        const prevAcclimation = getGravityAcclimationPct(prev, activeGrav.multiplier);
-        const acclimationGain = computeGravityAcclimationGain(prev, activeGrav.multiplier, false);
-        const nextAcclimation = Math.min(100, prevAcclimation + acclimationGain);
+        const pPrevAccl = getGravityAcclimationPct(prev, pGrav.multiplier);
+        const pAcclGain = computeGravityAcclimationGain(prev, pGrav.multiplier, false);
+        const pNextAccl = Math.min(100, pPrevAccl + pAcclGain);
         const nextGravityAcclimation = {
           ...(prev.gravityAcclimation ?? { 1: 100 }),
-          [activeGrav.multiplier]: nextAcclimation,
+          [pGrav.multiplier]: pNextAccl,
         };
 
         const {
@@ -1685,21 +1993,21 @@ export default function App() {
           zeniGain,
           zenkaiGain,
           masteryGain,
-        } = reward;
+        } = pReward;
 
         let nextBasePL = Math.min(MAX_POWER_LEVEL, prev.basePowerLevel + powerGain);
-        const extraGravityZenkai = isSaiyan && prevAcclimation < 100 ? 10 : 0;
+        const extraGravityZenkai = isSaiyan && pPrevAccl < 100 ? 10 : 0;
         let nextZenkai = prev.zenkaiCharge + zenkaiGain + extraGravityZenkai;
         let nextZenkaiCount = prev.zenkaiCount;
 
         let nextLog = prev.trainingActivityLog;
-        if (activeGrav.multiplier > 1 && prevAcclimation < 100 && nextAcclimation >= 100) {
+        if (pGrav.multiplier > 1 && pPrevAccl < 100 && pNextAccl >= 100) {
+          const nextTier = GRAVITY_TIERS.find((g) => g.multiplier > pGrav.multiplier);
           nextLog = recordTrainingActivity(nextLog, {
-            title: `Body Acclimated to ${activeGrav.multiplier}x Gravity`,
-            detail:
-              activeGrav.multiplier < 100
-                ? `Ready to advance to ${activeGrav.multiplier + 1}x Gravity`
-                : 'Mastered maximum 100x Gravity',
+            title: `Body Acclimated to ${pGrav.multiplier}x Gravity`,
+            detail: nextTier
+              ? `Ready to advance to ${nextTier.multiplier}x Gravity`
+              : `Mastered maximum ${MAX_GRAVITY_MULTIPLIER}x Gravity`,
             category: 'GRAVITY',
           });
         }
@@ -1746,41 +2054,6 @@ export default function App() {
           });
         }
 
-        const autoPoses: Array<{ pose: WarriorTrainingPose; label: string; weightLbs?: number }> =
-          autoTrainingFocus === 'STRENGTH'
-            ? [
-                { pose: 'WEIGHTS', label: `Auto-Training · Pressing Weights (${activeGrav.multiplier}x G)`, weightLbs: 5000 },
-                { pose: 'PUSHUPS', label: `Auto-Training · Gravity Pushups (${activeGrav.multiplier}x G)` },
-              ]
-            : autoTrainingFocus === 'KI'
-            ? [
-                { pose: 'KI_CHARGE', label: `Auto-Training · Ki Condensation (${activeGrav.multiplier}x G)` },
-                { pose: 'MEDITATE', label: `Auto-Training · Spirit Focus (${activeGrav.multiplier}x G)` },
-              ]
-            : autoTrainingFocus === 'SPEED'
-            ? [{ pose: 'SPEED', label: `Auto-Training · Afterimage Dash (${activeGrav.multiplier}x G)` }]
-            : autoTrainingFocus === 'ENDURANCE'
-            ? [
-                { pose: 'GRAVITY', label: `Auto-Training · ${activeGrav.multiplier}x Gravity Strain` },
-                { pose: 'SITUPS', label: `Auto-Training · Core Situps (${activeGrav.multiplier}x G)` },
-              ]
-            : [
-                { pose: 'STRIKE', label: `Auto-Training · Shadow Spar (${activeGrav.multiplier}x G)` },
-                { pose: 'WEIGHTS', label: `Auto-Training · Barbell Press (${activeGrav.multiplier}x G)`, weightLbs: 1000 },
-                { pose: 'KI_CHARGE', label: `Auto-Training · Ki Surge (${activeGrav.multiplier}x G)` },
-                { pose: 'PUSHUPS', label: `Auto-Training · Gravity Pushups (${activeGrav.multiplier}x G)` },
-                { pose: 'SPEED', label: `Auto-Training · Speed Dash (${activeGrav.multiplier}x G)` },
-              ];
-        const chosenAuto = autoPoses[autoPoseCycleRef.current % autoPoses.length];
-        autoPoseCycleRef.current += 1;
-        triggerVisualAction(chosenAuto.pose, chosenAuto.label, 3800, chosenAuto.weightLbs);
-
-        setAutoTrainStats((s) => ({
-          cycles: s.cycles + 1,
-          totalPowerGained: s.totalPowerGained + powerGain,
-          statusText: `Auto-Trained (${autoTrainingFocus} · ${activeGrav.multiplier}x): +${formatPowerNumber(powerGain)} PL · Body ${nextAcclimation}% used`,
-        }));
-
         const nextFormMastery = {
           ...prev.formMastery,
           [prev.activeFormId]: nextMasteryXp,
@@ -1794,7 +2067,7 @@ export default function App() {
           maxKi: prev.maxKi + kiGain * 2,
           speed: prev.speed + speedGain,
           endurance: prev.endurance + enduranceGain,
-          stamina: postStamina,
+          stamina: pPostStamina,
           zeni: prev.zeni + zeniGain,
           zenkaiCharge: nextZenkai,
           zenkaiCount: nextZenkaiCount,
@@ -1813,13 +2086,31 @@ export default function App() {
 
         return nextState;
       });
-    }, 4000);
+    }, dojoAutoIntervalMs);
 
     return () => window.clearInterval(dojoAutoTimer);
-  }, [screen, trainingMode, autoTrainingActive, autoTrainingFocus, autoRestMode, showTemporaryBanner, triggerVisualAction]);
+  }, [
+    screen,
+    trainingMode,
+    autoTrainingActive,
+    isAutoSleeping,
+    player.isDead,
+    autoTrainingFocus,
+    autoRestMode,
+    autoSleepLowStamina,
+    trainingSpeed,
+    dojoAutoIntervalMs,
+    triggerVisualAction,
+  ]);
 
+  const prevDeadRef = useRef(false);
   const prevGravityDeathRef = useRef(false);
   useEffect(() => {
+    if (player.isDead && !prevDeadRef.current) {
+      setAutoTrainingActive(false);
+    }
+    prevDeadRef.current = Boolean(player.isDead);
+
     const diedFromGravity = Boolean(player.isDead && player.deathCause === 'GRAVITY');
     if (diedFromGravity && !prevGravityDeathRef.current) {
       setAutoTrainingActive(false);
@@ -1993,6 +2284,15 @@ export default function App() {
     });
   };
 
+  const handleUpdateChamberClothing = (
+    updater: (prev: PlayerProgress) => Partial<PlayerProgress>
+  ) => {
+    setPlayer((prev) => ({
+      ...prev,
+      ...updater(prev),
+    }));
+  };
+
   const handleUnlockForm = (formId: SaiyanFormId) => {
     if (player.unlockedForms.includes(formId)) return;
     const form = getFormById(formId, player.raceId, player.kaiokenMultiplier);
@@ -2044,27 +2344,33 @@ export default function App() {
   const handleUpdateIdentity = useCallback(
     (warriorName: string, raceId: WarriorRaceId, ageYears?: number) => {
       const cleanedName = warriorName.trim() || 'Kakarot';
-      const targetRace = getRaceById(raceId);
-      const targetForms = getFormsForRace(raceId);
-      const isTargetSaiyanBlood = isSaiyanBloodlineRace(raceId);
-      const rolledBloodline = isTargetSaiyanBlood ? rollSaiyanBloodline(raceId) : null;
+      const lockedAttempt = hasExistingSave && raceId !== player.raceId;
+      const effectiveRaceId = hasExistingSave ? player.raceId : raceId;
+      const targetRace = getRaceById(effectiveRaceId);
+      const targetForms = getFormsForRace(effectiveRaceId);
+      const isTargetSaiyanBlood = isSaiyanBloodlineRace(effectiveRaceId);
+      const rolledBloodline = isTargetSaiyanBlood ? rollSaiyanBloodline(effectiveRaceId) : null;
 
       setPlayer((prev) => {
-        const raceChanged = prev.raceId !== raceId;
+        const resolvedRaceId = hasExistingSave ? prev.raceId : effectiveRaceId;
+        const resolvedRace = getRaceById(resolvedRaceId);
+        const resolvedForms = getFormsForRace(resolvedRaceId);
+        const isResolvedSaiyanBlood = isSaiyanBloodlineRace(resolvedRaceId);
+        const raceChanged = prev.raceId !== resolvedRaceId;
         const isFreshWarrior =
           prev.totalDrillsCompleted === 0 && prev.ownedGearIds.length === 0;
 
-        const nextSaiyanClass = isTargetSaiyanBlood
+        const nextSaiyanClass = isResolvedSaiyanBlood
           ? raceChanged || !prev.saiyanClass
             ? rolledBloodline?.saiyanClass
             : prev.saiyanClass
           : undefined;
-        const nextLegendaryBloodline = isTargetSaiyanBlood
+        const nextLegendaryBloodline = isResolvedSaiyanBlood
           ? raceChanged
             ? Boolean(rolledBloodline?.hasLegendaryBloodline)
             : Boolean(prev.hasLegendaryBloodline)
           : false;
-        const nextCanAccessSuperSaiyan = isTargetSaiyanBlood
+        const nextCanAccessSuperSaiyan = isResolvedSaiyanBlood
           ? raceChanged || typeof prev.canAccessSuperSaiyan !== 'boolean'
             ? Boolean(rolledBloodline?.canAccessSuperSaiyan)
             : prev.canAccessSuperSaiyan
@@ -2072,7 +2378,7 @@ export default function App() {
         const nextClassMeta = getSaiyanClassMeta(nextSaiyanClass);
 
         const unlockedSet = new Set(prev.unlockedForms);
-        unlockedSet.add(targetRace.baseFormId);
+        unlockedSet.add(resolvedRace.baseFormId);
         if (!nextLegendaryBloodline) {
           unlockedSet.delete('lssj');
           unlockedSet.delete('lssj_fp');
@@ -2083,7 +2389,7 @@ export default function App() {
 
         let nextActiveFormId = prev.activeFormId;
         if (raceChanged) {
-          const unlockedForRace = targetForms.filter(
+          const unlockedForRace = resolvedForms.filter(
             (f) =>
               unlockedSet.has(f.id) &&
               (!f.requiresLegendaryBloodline || nextLegendaryBloodline)
@@ -2091,11 +2397,11 @@ export default function App() {
           nextActiveFormId =
             unlockedForRace.length > 0
               ? unlockedForRace[unlockedForRace.length - 1].id
-              : targetRace.baseFormId;
+              : resolvedRace.baseFormId;
         } else {
-          const activeMeta = getFormById(nextActiveFormId, raceId);
+          const activeMeta = getFormById(nextActiveFormId, resolvedRaceId);
           if (activeMeta.requiresLegendaryBloodline && !nextLegendaryBloodline) {
-            nextActiveFormId = targetRace.baseFormId;
+            nextActiveFormId = resolvedRace.baseFormId;
           }
         }
 
@@ -2113,7 +2419,7 @@ export default function App() {
           !prev.hasGodhood &&
           effectiveAgeAfterUpdate > AGE_TRANSFORMATION_LOCK_AGE
         ) {
-          nextActiveFormId = targetRace.baseFormId;
+          nextActiveFormId = resolvedRace.baseFormId;
         }
 
         const applyFreshClassStats = raceChanged && isFreshWarrior;
@@ -2123,13 +2429,13 @@ export default function App() {
         const nextStatBonus = nextClassMeta?.startingStatBonus ?? 0;
         const nextAlignment: WarriorAlignment =
           raceChanged && isFreshWarrior && !prev.isDead
-            ? getDefaultAlignmentForRace(raceId)
-            : prev.alignment ?? getDefaultAlignmentForRace(raceId);
+            ? getDefaultAlignmentForRace(resolvedRaceId)
+            : prev.alignment ?? getDefaultAlignmentForRace(resolvedRaceId);
 
         return {
           ...prev,
           warriorName: cleanedName,
-          raceId,
+          raceId: resolvedRaceId,
           alignment: nextAlignment,
           saiyanClass: nextSaiyanClass,
           hasLegendaryBloodline: nextLegendaryBloodline,
@@ -2144,15 +2450,22 @@ export default function App() {
           activeFormId: nextActiveFormId,
           formMastery: {
             ...prev.formMastery,
-            [targetRace.baseFormId]: Math.max(100, prev.formMastery[targetRace.baseFormId] ?? 100),
+            [resolvedRace.baseFormId]: Math.max(100, prev.formMastery[resolvedRace.baseFormId] ?? 100),
           },
         };
       });
 
+      if (lockedAttempt) {
+        showTemporaryBanner(
+          'Race is permanent once a character is created — even the Dragon Balls cannot switch species.'
+        );
+        return;
+      }
+
       const ageSuffix =
         typeof ageYears === 'number' ? ` · ${Math.min(9999, Math.round(ageYears))} yrs` : '';
       const bloodlineNote =
-        rolledBloodline?.classMeta && player.raceId !== raceId
+        rolledBloodline?.classMeta && player.raceId !== effectiveRaceId && targetForms.length > 0
           ? ` · ${rolledBloodline.classMeta.shortLabel}${
               rolledBloodline.hasLegendaryBloodline
                 ? " + Broly's Legendary SSJ Bloodline!"
@@ -2163,7 +2476,7 @@ export default function App() {
         `Warrior updated: ${cleanedName} (${targetRace.name}${ageSuffix}${bloodlineNote})`
       );
     },
-    [player.raceId, showTemporaryBanner]
+    [hasExistingSave, player.raceId, showTemporaryBanner]
   );
 
   const handleUpdateAlignment = useCallback(
@@ -2183,15 +2496,24 @@ export default function App() {
         };
       });
       showTemporaryBanner(
-        alignment === 'EVIL'
+        player.hasGodhood || player.hasImmortality
+          ? `Soul Alignment set to ${alignment === 'EVIL' ? 'Evil (Villain)' : 'Good (Hero)'} — with Godhood/Immortality, King Yemma cannot judge you or force you into HFIL.`
+          : alignment === 'EVIL'
           ? 'Soul Alignment set to Evil (Villain): if you die, King Yemma sends you straight to HFIL.'
           : 'Soul Alignment set to Good (Hero): if you die, King Yemma allows you into Otherworld.'
       );
     },
-    [player.isDead, showTemporaryBanner]
+    [player.hasGodhood, player.hasImmortality, player.isDead, showTemporaryBanner]
   );
 
   const handleCompleteDrill = (reward: DrillRewardPayload) => {
+    if (player.isDead) {
+      soundEngine.playStrike(false);
+      showTemporaryBanner(
+        'You are dead! You cannot train in the Gravity Chamber until after you revive.'
+      );
+      return;
+    }
     setShakeKey((k) => k + 1);
     if (reward.weightLiftedLbs) {
       triggerVisualAction(
@@ -2212,6 +2534,7 @@ export default function App() {
       triggerVisualAction('STRIKE', 'Gravity Spar Drill Complete', 2000);
     }
     setPlayer((prev) => {
+      if (prev.isDead) return prev;
       const androidPowerBonus = prev.raceId === 'android' ? 1.12 : 1;
       const friezaStrBonus = prev.raceId === 'frieza' ? 1.15 : 1;
       const humanKiSpdBonus = prev.raceId === 'human' ? 1.15 : 1;
@@ -2293,12 +2616,12 @@ export default function App() {
 
       let nextLog = prev.trainingActivityLog;
       if (activeGrav.multiplier > 1 && prevAcclimation < 100 && nextAcclimation >= 100) {
+        const nextTier = GRAVITY_TIERS.find((g) => g.multiplier > activeGrav.multiplier);
         nextLog = recordTrainingActivity(nextLog, {
           title: `Body Acclimated to ${activeGrav.multiplier}x Gravity`,
-          detail:
-            activeGrav.multiplier < 100
-              ? `Ready to advance to ${activeGrav.multiplier + 1}x Gravity`
-              : 'Mastered maximum 100x Gravity',
+          detail: nextTier
+            ? `Ready to advance to ${nextTier.multiplier}x Gravity`
+            : `Mastered maximum ${MAX_GRAVITY_MULTIPLIER}x Gravity`,
           category: 'GRAVITY',
         });
       }
@@ -2444,10 +2767,16 @@ export default function App() {
   };
 
   const handleSelectGravity = (gravityId: string) => {
+    if (player.isDead) {
+      showTemporaryBanner(
+        'You are dead! Gravity Chamber controls are locked until after you revive.'
+      );
+      return;
+    }
     const tier = GRAVITY_TIERS.find((g) => g.id === gravityId);
     if (!tier) return;
     setPlayer((prev) => {
-      if (!prev.unlockedGravityIds.includes(gravityId)) return prev;
+      if (prev.isDead || !prev.unlockedGravityIds.includes(gravityId)) return prev;
       return {
         ...prev,
         activeGravityId: gravityId,
@@ -2457,7 +2786,14 @@ export default function App() {
   };
 
   const handleSetCustomGravity = (multiplier: number) => {
+    if (player.isDead) {
+      showTemporaryBanner(
+        'You are dead! Gravity Chamber controls are locked until after you revive.'
+      );
+      return;
+    }
     setPlayer((prev) => {
+      if (prev.isDead) return prev;
       const maxUnlocked = getMaxUnlockedGravity(prev);
       const clamped = Math.max(1, Math.min(maxUnlocked, Math.round(multiplier)));
       const matchingTier =
@@ -2474,13 +2810,22 @@ export default function App() {
   };
 
   const handleBuyGravity = (gravityId: string) => {
+    if (player.isDead) {
+      showTemporaryBanner(
+        'You are dead! You cannot calibrate new Gravity levels until after you revive.'
+      );
+      return;
+    }
     const tier = GRAVITY_TIERS.find((g) => g.id === gravityId);
     if (!tier) return;
     const maxUnlocked = getMaxUnlockedGravity(player);
     if (player.unlockedGravityIds.includes(gravityId)) return;
-    if (tier.multiplier !== maxUnlocked + 1) {
+    const expectedNext = getNextSequentialGravityTier(player);
+    if (!expectedNext || tier.id !== expectedNext.id) {
       showTemporaryBanner(
-        `Advance sequentially! Unlock ${maxUnlocked + 1}x Gravity first.`
+        expectedNext
+          ? `Advance sequentially! Unlock ${expectedNext.multiplier}x Gravity first.`
+          : `Maximum ${MAX_GRAVITY_MULTIPLIER}x Gravity already unlocked.`
       );
       return;
     }
@@ -2501,9 +2846,12 @@ export default function App() {
     soundEngine.playTransform();
     setPlayer((prev) => {
       const currMax = getMaxUnlockedGravity(prev);
+      const currExpectedNext = getNextSequentialGravityTier(prev);
       if (
+        prev.isDead ||
         prev.unlockedGravityIds.includes(gravityId) ||
-        tier.multiplier !== currMax + 1 ||
+        !currExpectedNext ||
+        tier.id !== currExpectedNext.id ||
         getGravityAcclimationPct(prev, currMax) < 100 ||
         prev.zeni < tier.costZeni ||
         prev.basePowerLevel < tier.requiredBasePL
@@ -2556,6 +2904,7 @@ export default function App() {
   };
 
   const handleRestRecover = (method: RestMethod = 'MEDITATE') => {
+    setIsAutoSleeping(false);
     setPlayer((prev) => {
       if (method === 'SLEEP') {
         const nextZenkai =
@@ -2748,6 +3097,13 @@ export default function App() {
   const handleLaunchShipFlight = (planetId: string) => {
     if (activeFlight) return;
     const planet = getGalaxyPlanetById(planetId);
+    if (isGalaxyPlanetDestroyed(player, planet.id)) {
+      soundEngine.playStrike(false);
+      showTemporaryBanner(
+        `${planet.name.split(' (')[0]} was destroyed! Gather Namekian or Super Dragon Balls to bring it back.`
+      );
+      return;
+    }
     const storyCfg = getPlanetStoryConfig(planet.id);
     if (isExiledFromPlanet(player, planet.id) && planet.id !== 'dbz_vegeta') {
       soundEngine.playStrike(false);
@@ -2805,7 +3161,71 @@ export default function App() {
     );
   };
 
+  const handleDestroyGalaxyPlanet = (planetId: string) => {
+    const planet = getGalaxyPlanetById(planetId);
+    if (activeFlight) {
+      soundEngine.playStrike(false);
+      showTemporaryBanner('Cannot destroy a planet while a ship is in hyperspace transit!');
+      return;
+    }
+    if (!canDestroyGalaxyPlanet(planet.id)) {
+      soundEngine.playStrike(false);
+      showTemporaryBanner(
+        `${planet.name.split(' (')[0]} is a sacred realm (Kai / Beerus / Omni-King Palace) and cannot be destroyed!`
+      );
+      return;
+    }
+    if (isGalaxyPlanetDestroyed(player, planet.id)) {
+      return;
+    }
+
+    soundEngine.playKiBlast();
+    soundEngine.playTransform();
+    setShakeKey((k) => k + 1);
+
+    setPlayer((prev) => {
+      const currDestroyed = prev.destroyedGalaxyPlanetIds ?? [];
+      if (currDestroyed.includes(planet.id)) return prev;
+      const nextDestroyed = [...currDestroyed, planet.id];
+      let nextUnlocked = [...prev.unlockedGalaxyPlanetIds];
+      let nextActivePlanetId = prev.activeGalaxyPlanetId;
+
+      if (nextActivePlanetId === planet.id) {
+        const surviving = nextUnlocked.find((id) => !nextDestroyed.includes(id));
+        if (surviving) {
+          nextActivePlanetId = surviving;
+        } else {
+          nextActivePlanetId = 'dbz_king_kai';
+          if (!nextUnlocked.includes('dbz_king_kai')) {
+            nextUnlocked.push('dbz_king_kai');
+          }
+        }
+      }
+
+      return {
+        ...prev,
+        activeGalaxyPlanetId: nextActivePlanetId,
+        unlockedGalaxyPlanetIds: nextUnlocked,
+        destroyedGalaxyPlanetIds: nextDestroyed,
+        trainingActivityLog: recordTrainingActivity(prev.trainingActivityLog, {
+          title: `Destroyed ${planet.name.split(' (')[0]}`,
+          detail: 'Obliterated into debris · Restore with Namek or Super Dragon Balls',
+          category: 'SPACE',
+        }),
+      };
+    });
+
+    showTemporaryBanner(
+      `${planet.name.split(' (')[0]} was blown up! Only Namekian or Super Dragon Balls can bring it back.`
+    );
+  };
+
   const handleTrainOnPlanet = (planet: GalaxyPlanet): { summary: string } => {
+    if (isGalaxyPlanetDestroyed(player, planet.id)) {
+      const msg = `${planet.name.split(' (')[0]} is destroyed! Use Namekian or Super Dragon Balls to restore it first.`;
+      showTemporaryBanner(msg);
+      return { summary: msg };
+    }
     const exiledInWastes = planet.id === 'dbz_vegeta' && isExiledFromPlanet(player, planet.id);
     if (isExiledFromPlanet(player, planet.id) && !exiledInWastes) {
       const storyCfg = getPlanetStoryConfig(planet.id);
@@ -2990,6 +3410,29 @@ export default function App() {
 
   const handleFaceKingYemmaJudgment = () => {
     if (!player.isDead || player.yemmaVerdict !== 'PENDING') return;
+    if (player.hasGodhood || player.hasImmortality) {
+      soundEngine.playTransform();
+      setPlayer((prev) => {
+        if (!prev.isDead) return prev;
+        return {
+          ...prev,
+          yemmaVerdict: 'OTHERWORLD',
+          afterlifeLocation: 'CHECK_IN',
+          afterlifeEndsAt: prev.afterlifeEndsAt ?? Date.now() + AFTERLIFE_DURATION_MS,
+          snakeWayProgress: 0,
+          trainingActivityLog: recordTrainingActivity(prev.trainingActivityLog, {
+            title: 'King Yemma Cannot Judge a God / Immortal',
+            detail: 'Immune to HFIL — free passage through Otherworld granted',
+            category: 'REALM',
+          }),
+        };
+      });
+      showTemporaryBanner(
+        'As a God or Immortal, King Yemma cannot judge you and cannot force you into HFIL — you walk Otherworld freely!'
+      );
+      return;
+    }
+
     const soulAlignment: WarriorAlignment =
       player.alignment ?? getDefaultAlignmentForRace(player.raceId);
     const isEvil = soulAlignment === 'EVIL';
@@ -3002,6 +3445,15 @@ export default function App() {
 
     setPlayer((prev) => {
       if (!prev.isDead || prev.yemmaVerdict !== 'PENDING') return prev;
+      if (prev.hasGodhood || prev.hasImmortality) {
+        return {
+          ...prev,
+          yemmaVerdict: 'OTHERWORLD',
+          afterlifeLocation: 'CHECK_IN',
+          afterlifeEndsAt: prev.afterlifeEndsAt ?? Date.now() + AFTERLIFE_DURATION_MS,
+          snakeWayProgress: 0,
+        };
+      }
       if (isEvil) {
         return {
           ...prev,
@@ -3279,29 +3731,65 @@ export default function App() {
   };
 
   const handleEnterSpiritTrial = () => {
+    const isImmune = Boolean(player.hasGodhood || player.hasImmortality);
     setPlayer((prev) => {
       if (prev.isDead) return prev;
+      const divineOrImmortal = Boolean(prev.hasGodhood || prev.hasImmortality);
       return {
         ...prev,
         isDead: true,
         deathCause: 'BATTLE',
-        afterlifeEndsAt: null,
-        afterlifeFallenTo: 'Voluntary Spirit Trial',
+        afterlifeEndsAt: divineOrImmortal ? Date.now() + AFTERLIFE_DURATION_MS : null,
+        afterlifeFallenTo: divineOrImmortal
+          ? 'Otherworld Visit (Divine / Immortal)'
+          : 'Voluntary Spirit Trial',
         afterlifeDeathsCount: prev.afterlifeDeathsCount + 1,
-        yemmaVerdict: 'PENDING',
+        yemmaVerdict: divineOrImmortal ? 'OTHERWORLD' : 'PENDING',
         afterlifeLocation: 'CHECK_IN',
         snakeWayProgress: 0,
         afterlifeTraining: { ...INITIAL_AFTERLIFE_TRAINING },
         trainingActivityLog: recordTrainingActivity(prev.trainingActivityLog, {
-          title: 'Crossed to King Yemma Check-In',
-          detail: 'Voluntary Spirit Trial · Awaiting King Yemma judgment',
+          title: divineOrImmortal
+            ? 'Entered Otherworld Freely'
+            : 'Crossed to King Yemma Check-In',
+          detail: divineOrImmortal
+            ? 'Godhood/Immortality bypasses King Yemma judgment & HFIL'
+            : 'Voluntary Spirit Trial · Awaiting King Yemma judgment',
           category: 'REALM',
         }),
       };
     });
     showTemporaryBanner(
-      'Crossed into the Check-In Station! Face King Yemma’s judgment to enter Otherworld or HFIL.'
+      isImmune
+        ? 'Entered Otherworld freely! King Yemma cannot judge a God or Immortal and cannot force you into HFIL.'
+        : 'Crossed into the Check-In Station! Face King Yemma’s judgment to enter Otherworld or HFIL.'
     );
+  };
+
+  const handleLeaveAfterlifeAsDivine = () => {
+    if (!player.isDead || (!player.hasGodhood && !player.hasImmortality)) return;
+    soundEngine.playTransform();
+    setPlayer((prev) => {
+      if (!prev.isDead || (!prev.hasGodhood && !prev.hasImmortality)) return prev;
+      return {
+        ...prev,
+        isDead: false,
+        afterlifeEndsAt: null,
+        afterlifeFallenTo: undefined,
+        deathCause: undefined,
+        yemmaVerdict: undefined,
+        afterlifeLocation: undefined,
+        snakeWayProgress: 0,
+        afterlifeTraining: undefined,
+        stamina: prev.maxStamina,
+        trainingActivityLog: recordTrainingActivity(prev.trainingActivityLog, {
+          title: 'Returned from Otherworld',
+          detail: 'Godhood / Immortality stepped freely back into the living world',
+          category: 'REALM',
+        }),
+      };
+    });
+    showTemporaryBanner('Returned to the living world freely!');
   };
 
   // ----- Tournament Handlers -----
@@ -3681,8 +4169,15 @@ export default function App() {
   };
 
   const handlePlayerDeath = (defeatedBy: string) => {
+    if (player.hasGodhood || player.hasImmortality) {
+      showTemporaryBanner(
+        `${player.warriorName} cannot die with ${player.hasGodhood ? 'Divine Godhood' : 'Eternal Immortality'} — King Yemma cannot judge you!`
+      );
+      return;
+    }
     setShakeKey((k) => k + 1);
     setPlayer((prev) => {
+      if (prev.hasGodhood || prev.hasImmortality) return prev;
       return {
         ...prev,
         isDead: true,
@@ -4145,28 +4640,32 @@ export default function App() {
   };
 
   const handleGrandPriestRematchLoss = () => {
+    if (player.hasGodhood || player.hasImmortality) return;
     setShakeKey((k) => k + 1);
-    setPlayer((prev) => ({
-      ...prev,
-      isGrandPriest: false,
-      formerGrandPriestOtherworldEndsAt: null,
-      formerGrandPriestReadyToChallenge: false,
-      isDead: true,
-      deathCause: 'BATTLE',
-      afterlifeEndsAt: null,
-      afterlifeFallenTo: 'Former Grand Priest',
-      afterlifeDeathsCount: prev.afterlifeDeathsCount + 1,
-      yemmaVerdict: 'PENDING',
-      afterlifeLocation: 'CHECK_IN',
-      snakeWayProgress: 0,
-      afterlifeTraining: { ...INITIAL_AFTERLIFE_TRAINING },
-      stamina: prev.maxStamina,
-      trainingActivityLog: recordTrainingActivity(prev.trainingActivityLog, {
-        title: 'Lost Grand Priest Title',
-        detail: 'Sent to King Yemma’s Check-In Station for judgment!',
-        category: 'BATTLE',
-      }),
-    }));
+    setPlayer((prev) => {
+      if (prev.hasGodhood || prev.hasImmortality) return prev;
+      return {
+        ...prev,
+        isGrandPriest: false,
+        formerGrandPriestOtherworldEndsAt: null,
+        formerGrandPriestReadyToChallenge: false,
+        isDead: true,
+        deathCause: 'BATTLE',
+        afterlifeEndsAt: null,
+        afterlifeFallenTo: 'Former Grand Priest',
+        afterlifeDeathsCount: prev.afterlifeDeathsCount + 1,
+        yemmaVerdict: 'PENDING',
+        afterlifeLocation: 'CHECK_IN',
+        snakeWayProgress: 0,
+        afterlifeTraining: { ...INITIAL_AFTERLIFE_TRAINING },
+        stamina: prev.maxStamina,
+        trainingActivityLog: recordTrainingActivity(prev.trainingActivityLog, {
+          title: 'Lost Grand Priest Title',
+          detail: 'Sent to King Yemma’s Check-In Station for judgment!',
+          category: 'BATTLE',
+        }),
+      };
+    });
     showTemporaryBanner(
       'The Former Grand Priest defeated you and reclaimed his throne! Visit King Yemma in Otherworld for his judgment.'
     );
@@ -4227,6 +4726,10 @@ export default function App() {
     }
     if (isNamek && player.namekDragonBallsCollected.length < 7) return;
     if (isSuper && player.superDragonBallsCollected.length < 7) return;
+    if (wishId === 'RESTORE_DESTROYED_PLANETS' && isEarth) {
+      showTemporaryBanner('Only Namekian Porunga or Super Shenron can restore destroyed planets!');
+      return;
+    }
 
     const dragonLabel = isEarth ? 'Shenron' : isNamek ? 'Porunga' : 'Super Shenron';
 
@@ -4237,6 +4740,9 @@ export default function App() {
       let nextKi = prev.kiControl;
       let nextSpeed = prev.speed;
       let nextEndurance = prev.endurance;
+      let nextMaxKi = prev.maxKi;
+      let nextMaxStamina = prev.maxStamina;
+      let nextStamina = prev.maxStamina;
       let nextZeni = prev.zeni;
       let nextSenzu = prev.senzuBeans;
       let nextBirthYear = prev.birthWorldYear;
@@ -4252,6 +4758,7 @@ export default function App() {
       let nextAfterlifeTraining = prev.afterlifeTraining;
       let nextCanAccessSuperSaiyan = prev.canAccessSuperSaiyan ?? true;
       let nextUnlockedForms = [...prev.unlockedForms];
+      let nextDestroyedPlanets = [...(prev.destroyedGalaxyPlanetIds ?? [])];
 
       let wishTitle = '';
       let outcomeSummary = '';
@@ -4275,13 +4782,31 @@ export default function App() {
         nextKi += 120;
         nextSpeed += 120;
         nextEndurance += 120;
+        const freedFromYemma =
+          nextIsDead && (nextYemmaVerdict === 'PENDING' || nextYemmaVerdict === 'HFIL');
+        if (freedFromYemma) {
+          nextYemmaVerdict = 'OTHERWORLD';
+          nextAfterlifeLocation = 'CHECK_IN';
+          nextAfterlifeEndsAt = prev.afterlifeEndsAt ?? Date.now() + AFTERLIFE_DURATION_MS;
+        }
         wishTitle = 'Grant Divine Godhood';
-        outcomeSummary = `Aging frozen forever, +${formatPowerNumber(godhoodPlSurge)} Base PL (+35%) & +120 All Core Stats.`;
+        outcomeSummary = `Aging frozen forever, +${formatPowerNumber(godhoodPlSurge)} Base PL (+35%), battle death immunity & King Yemma immunity${
+          freedFromYemma ? ' — freed from HFIL & judgment!' : '.'
+        }`;
       } else if (wishId === 'IMMORTALITY') {
         nextHasImmortality = true;
         nextEndurance += 160;
+        const freedFromYemma =
+          nextIsDead && (nextYemmaVerdict === 'PENDING' || nextYemmaVerdict === 'HFIL');
+        if (freedFromYemma) {
+          nextYemmaVerdict = 'OTHERWORLD';
+          nextAfterlifeLocation = 'CHECK_IN';
+          nextAfterlifeEndsAt = prev.afterlifeEndsAt ?? Date.now() + AFTERLIFE_DURATION_MS;
+        }
         wishTitle = 'Grant Eternal Immortality';
-        outcomeSummary = 'Ageless vitality & +160 Endurance granted.';
+        outcomeSummary = `Ageless vitality, +160 Endurance, battle death immunity & King Yemma immunity${
+          freedFromYemma ? ' — freed from HFIL & judgment!' : '.'
+        }`;
       } else if (wishId === 'REMOVE_GODHOOD') {
         nextHasGodhood = false;
         wishTitle = 'Relinquish Divine Godhood';
@@ -4341,16 +4866,35 @@ export default function App() {
         }
         wishTitle = 'Unlock Super Saiyan Awakening';
         outcomeSummary = 'Genetic barriers broken! Super Saiyan awakening unlocked via Dragon Balls.';
+      } else if (wishId === 'RESTORE_DESTROYED_PLANETS') {
+        const restoredCount = nextDestroyedPlanets.length;
+        nextDestroyedPlanets = [];
+        wishTitle = 'Restore Destroyed Planets';
+        outcomeSummary =
+          restoredCount > 0
+            ? `Restored ${restoredCount} obliterated planet${restoredCount > 1 ? 's' : ''} back into orbit!`
+            : 'All galaxy worlds are already intact.';
       } else if (wishId === 'RESET_POWER_LEVEL') {
+        const statBonus = prev.saiyanClass
+          ? getSaiyanClassMeta(prev.saiyanClass)?.startingStatBonus ?? 0
+          : 0;
+        const resetStatBase = 10 + statBonus;
         nextBasePL = 1500;
+        nextStrength = resetStatBase;
+        nextKi = resetStatBase;
+        nextSpeed = resetStatBase;
+        nextEndurance = resetStatBase;
+        nextMaxKi = INITIAL_PLAYER_PROGRESS.maxKi;
+        nextMaxStamina = INITIAL_PLAYER_PROGRESS.maxStamina;
+        nextStamina = INITIAL_PLAYER_PROGRESS.maxStamina;
         setAutoTrainingActive(false);
         setAutoTrainStats({
           cycles: 0,
           totalPowerGained: 0,
-          statusText: 'Power Level reset to 1,500 — ready for fresh training.',
+          statusText: 'Power Level & Stats reset — ready for fresh training.',
         });
-        wishTitle = 'Reset Power Level (1,500)';
-        outcomeSummary = 'Base Power Level and auto-training gain counters reset to 1,500.';
+        wishTitle = 'Reset Power Level & Stats (1,500)';
+        outcomeSummary = `Base Power Level reset to 1,500 and Strength, Ki Control, Speed, Endurance (${resetStatBase}) & Max Ki (${nextMaxKi}) reset to baseline.`;
       }
 
       const nextEarthUses = isEarth ? prev.earthDragonBallUses + 1 : prev.earthDragonBallUses;
@@ -4371,11 +4915,14 @@ export default function App() {
         kiControl: nextKi,
         speed: nextSpeed,
         endurance: nextEndurance,
+        maxKi: nextMaxKi,
+        maxStamina: nextMaxStamina,
         canAccessSuperSaiyan: nextCanAccessSuperSaiyan,
         unlockedForms: nextUnlockedForms,
+        destroyedGalaxyPlanetIds: nextDestroyedPlanets,
         zeni: nextZeni,
         senzuBeans: nextSenzu,
-        stamina: prev.maxStamina,
+        stamina: nextStamina,
         birthWorldYear: nextBirthYear,
         hasGodhood: nextHasGodhood,
         hasImmortality: nextHasImmortality,
@@ -4430,7 +4977,7 @@ export default function App() {
     localStorage.removeItem(SAVE_KEY);
     const freshPlayer = createFreshWarriorProgress(chosenName, chosenRace.id, chosenAge);
     setPlayer(freshPlayer);
-    setHasExistingSave(false);
+    setHasExistingSave(true);
     setAutoTrainingActive(false);
     setAutoTrainStats({
       cycles: 0,
@@ -4524,7 +5071,8 @@ export default function App() {
       lastName: draft.lastName,
       customName: draft.customName,
     });
-    handleUpdateIdentity(resolvedName, draft.raceId, draft.ageYears);
+    const lockedRaceId = hasExistingSave ? player.raceId : draft.raceId;
+    handleUpdateIdentity(resolvedName, lockedRaceId, draft.ageYears);
     setPlayer((prev) => ({
       ...prev,
       warriorName: resolvedName,
@@ -4538,12 +5086,35 @@ export default function App() {
       weightLbs: clampWeightLbs(draft.weightLbs),
       hairColor: isValidHexColor(draft.hairColor) ? draft.hairColor : prev.hairColor,
       eyeColor: isValidHexColor(draft.eyeColor) ? draft.eyeColor : prev.eyeColor,
+      outfitStyle: draft.outfitStyle,
+      outfitPrimaryColor: isValidHexColor(draft.outfitPrimaryColor)
+        ? draft.outfitPrimaryColor
+        : prev.outfitPrimaryColor,
+      outfitSecondaryColor: isValidHexColor(draft.outfitSecondaryColor)
+        ? draft.outfitSecondaryColor
+        : prev.outfitSecondaryColor,
+      wristbandStyle: draft.wristbandStyle,
+      wristbandColor: isValidHexColor(draft.wristbandColor)
+        ? draft.wristbandColor
+        : prev.wristbandColor,
+      bootStyle: draft.bootStyle,
+      bootColor: isValidHexColor(draft.bootColor) ? draft.bootColor : prev.bootColor,
+      saiyanArmorStyle: draft.saiyanArmorStyle,
+      saiyanArmorColor: isValidHexColor(draft.saiyanArmorColor)
+        ? draft.saiyanArmorColor
+        : prev.saiyanArmorColor,
+      scouterStyle: draft.scouterStyle,
+      scouterColor: isValidHexColor(draft.scouterColor) ? draft.scouterColor : prev.scouterColor,
       alignment: prev.isDead ? prev.alignment : draft.alignment,
     }));
     setTitleAgeDraft(String(draft.ageYears));
     setHasExistingSave(true);
     setScreen('PLAYING');
-    showTemporaryBanner(`Updated warrior look & identity for ${resolvedName}.`);
+    const raceNotice =
+      hasExistingSave && draft.raceId !== player.raceId
+        ? ` (Race stays locked to ${getRaceById(player.raceId).shortName})`
+        : '';
+    showTemporaryBanner(`Updated warrior look & identity for ${resolvedName}${raceNotice}.`);
   };
 
   const startOrContinueGame = () => {
@@ -4923,7 +5494,17 @@ export default function App() {
                 </div>
 
                 <div>
-                  <p className="text-xs font-semibold text-slate-300 mb-1.5">Warrior Race</p>
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                    <p className="text-xs font-semibold text-slate-300">
+                      Warrior Race {hasExistingSave ? '(Locked)' : ''}
+                    </p>
+                    {hasExistingSave && (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-300">
+                        <Lock className="h-3 w-3" />
+                        Permanent once created (even with Dragon Balls)
+                      </span>
+                    )}
+                  </div>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
                     {WARRIOR_RACES.map((r) => {
                       const selected = player.raceId === r.id;
@@ -4931,10 +5512,13 @@ export default function App() {
                         <button
                           key={r.id}
                           type="button"
+                          disabled={hasExistingSave}
                           onClick={() => handleUpdateIdentity(player.warriorName, r.id)}
                           className={`rounded-lg border px-2.5 py-2 text-left transition-colors ${
                             selected
                               ? `${r.borderColor} ${r.badgeBg}`
+                              : hasExistingSave
+                              ? 'border-slate-800/70 bg-slate-900/40 opacity-50 cursor-not-allowed'
                               : 'border-slate-800 bg-slate-900/70 hover:border-slate-700'
                           }`}
                         >
@@ -4948,6 +5532,11 @@ export default function App() {
                       );
                     })}
                   </div>
+                  {hasExistingSave && (
+                    <p className="mt-1.5 text-[11px] text-slate-400">
+                      To play as a different race, open <strong className="text-amber-300">Character Creator</strong> and start a new journey.
+                    </p>
+                  )}
                   <p className="mt-2 text-xs text-slate-400">
                     <strong className={activeRace.accentText}>{activeRace.passiveTitle}:</strong>{' '}
                     {activeRace.passiveDescription}
@@ -5007,7 +5596,9 @@ export default function App() {
                       </div>
                     </div>
                     <p className="text-[11px] text-slate-400">
-                      {(player.alignment ?? getDefaultAlignmentForRace(player.raceId)) === 'EVIL'
+                      {player.hasGodhood || player.hasImmortality
+                        ? 'Godhood / Immortality active: King Yemma cannot judge you and cannot force you into HFIL.'
+                        : (player.alignment ?? getDefaultAlignmentForRace(player.raceId)) === 'EVIL'
                         ? 'Evil souls are sent straight to HFIL on death and can only return with Dragon Balls.'
                         : 'Good souls are allowed into Otherworld on death to travel Snake Way & train at Grand Kai’s Palace.'}
                     </p>
@@ -5136,7 +5727,7 @@ export default function App() {
             <div className="rounded-xl border border-slate-800 bg-[#0D1320] p-5 space-y-2">
               <p className="font-display text-xl text-amber-400">01. Dojo &amp; Transformations</p>
               <p className="text-sm text-slate-300 leading-relaxed">
-                Train across 8 interactive drills or auto-chamber loops (1x–100x), unlock authentic racial transformations, and master 8 warrior classes &amp; species.
+                Train across 8 interactive drills or auto-chamber loops (1x–{MAX_GRAVITY_MULTIPLIER}x), unlock authentic racial transformations, and master 8 warrior classes &amp; species.
               </p>
             </div>
             <div className="rounded-xl border border-slate-800 bg-[#0D1320] p-5 space-y-2">
@@ -5297,9 +5888,11 @@ export default function App() {
                 autoTrainingActive={
                   (trainingMode === 'AUTO' && autoTrainingActive) || isAfterlifeAutoActive
                 }
+                isAutoSleeping={isAutoSleeping}
                 onSelectForm={handleSelectForm}
                 onSelectKaiokenMultiplier={handleSelectKaiokenMultiplier}
                 onSetSuppressedPowerLevel={handleSetSuppressedPowerLevel}
+                onUpdateChamberClothing={handleUpdateChamberClothing}
                 onNavigateTab={setActiveTab}
               />
             </div>
@@ -5313,13 +5906,36 @@ export default function App() {
                   trainingMode={trainingMode}
                   autoTrainingActive={autoTrainingActive}
                   autoTrainingFocus={autoTrainingFocus}
+                  trainingSpeed={trainingSpeed}
                   autoRestMode={autoRestMode}
+                  autoSleepLowStamina={autoSleepLowStamina}
+                  isAutoSleeping={isAutoSleeping}
                   autoTrainStats={autoTrainStats}
                   chamberYieldPreview={chamberYieldPreview}
                   onChangeTrainingMode={handleChangeTrainingMode}
-                  onToggleAutoTraining={() => setAutoTrainingActive((a) => !a)}
+                  onToggleAutoTraining={() => {
+                    if (player.isDead) {
+                      setAutoTrainingActive(false);
+                      showTemporaryBanner(
+                        'You are dead! You cannot train in the Gravity Chamber until after you revive.'
+                      );
+                      return;
+                    }
+                    setAutoTrainingActive((a) => !a);
+                  }}
                   onChangeAutoFocus={setAutoTrainingFocus}
-                  onChangeAutoRestMode={setAutoRestMode}
+                  onChangeTrainingSpeed={setTrainingSpeed}
+                  onChangeAutoRestMode={(mode) => {
+                    setAutoRestMode(mode);
+                    if (mode === 'SLEEP') setAutoSleepLowStamina(true);
+                  }}
+                  onToggleAutoSleepLowStamina={() => {
+                    setAutoSleepLowStamina((prev) => {
+                      const next = !prev;
+                      if (next) setAutoRestMode('SLEEP');
+                      return next;
+                    });
+                  }}
                   onCompleteDrill={handleCompleteDrill}
                   onSelectGravity={handleSelectGravity}
                   onSetCustomGravity={handleSetCustomGravity}
@@ -5339,6 +5955,7 @@ export default function App() {
                   onBuyCapsuleTech={handleBuyCapsuleTech}
                   onNavigateTab={setActiveTab}
                   onTrainingVisualAction={triggerVisualAction}
+                  onUpdateChamberClothing={handleUpdateChamberClothing}
                 />
               )}
 
@@ -5380,6 +5997,7 @@ export default function App() {
                   onSelectForm={handleSelectForm}
                   onSelectKaiokenMultiplier={handleSelectKaiokenMultiplier}
                   onUseSenzu={handleUseSenzu}
+                  onUpdateClothing={handleUpdateChamberClothing}
                   onBattleVictory={handleBattleVictory}
                   onPlayerDeath={handlePlayerDeath}
                   onKingVegetaDefeatPlayer={handleKingVegetaDefeatPlayer}
@@ -5400,6 +6018,7 @@ export default function App() {
                   onBuyOrSelectSpaceship={handleBuyOrSelectSpaceship}
                   onTrainOnPlanet={handleTrainOnPlanet}
                   onChallengePlanetBoss={handleChallengePlanetBoss}
+                  onDestroyPlanet={handleDestroyGalaxyPlanet}
                 />
               )}
 
@@ -5407,6 +6026,17 @@ export default function App() {
                 <AfterlifeView
                   player={player}
                   nowMs={nowMs}
+                  trainingSpeed={trainingSpeed}
+                  autoSleepLowStamina={autoSleepLowStamina}
+                  isAutoSleeping={isAutoSleeping}
+                  onChangeTrainingSpeed={setTrainingSpeed}
+                  onToggleAutoSleepLowStamina={() => {
+                    setAutoSleepLowStamina((prev) => {
+                      const next = !prev;
+                      if (next) setAutoRestMode('SLEEP');
+                      return next;
+                    });
+                  }}
                   onSelectKaiMaster={handleSelectKaiMaster}
                   onSelectOrUnlockKaiPlanet={handleSelectOrUnlockKaiPlanet}
                   onTrainAtAfterlifeNode={handleTrainAtAfterlifeNode}
@@ -5414,9 +6044,11 @@ export default function App() {
                   onChangeAfterlifeAutoFocus={handleChangeAfterlifeAutoFocus}
                   onSelectAfterlifeAutoNode={handleSelectAfterlifeAutoNode}
                   onEnterSpiritTrial={handleEnterSpiritTrial}
+                  onLeaveAfterlifeAsDivine={handleLeaveAfterlifeAsDivine}
                   onFaceKingYemmaJudgment={handleFaceKingYemmaJudgment}
                   onTravelAfterlifeZone={handleTravelAfterlifeZone}
                   onRestRecover={handleRestRecover}
+                  onUpdateClothing={handleUpdateChamberClothing}
                   onNavigateTab={setActiveTab}
                 />
               )}
@@ -5428,6 +6060,7 @@ export default function App() {
                   onCompleteWorldTournament={handleCompleteWorldTournament}
                   onCompleteOtherworldTournament={handleCompleteOtherworldTournament}
                   onCompleteTournamentOfPower={handleCompleteTournamentOfPower}
+                  onUpdateClothing={handleUpdateChamberClothing}
                   onNavigateTab={setActiveTab}
                 />
               )}
@@ -5467,6 +6100,7 @@ export default function App() {
         player={player}
         onUpdateIdentity={handleUpdateIdentity}
         onUpdateAlignment={handleUpdateAlignment}
+        onUpdateClothing={handleUpdateChamberClothing}
         onOpenCharacterCreator={() => {
           soundEngine.playClick();
           setProfileModalOpen(false);

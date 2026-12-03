@@ -9,6 +9,7 @@ import {
   getSpaceshipById,
   sanitizeOwnedSpaceships,
 } from '../data/spaceshipsData';
+import { isGalaxyPlanetDestroyed } from '../data/galaxyPlanets';
 import { isExiledFromPlanet } from '../data/planetStorylines';
 import {
   ActiveShipFlight,
@@ -449,8 +450,10 @@ export const SpaceFlightViewport: React.FC<SpaceFlightViewportProps> = ({
 
   const selectedUnlocked = player.unlockedGalaxyPlanetIds.includes(selectedPlanet.id);
   const selectedExiled = isExiledFromPlanet(player, selectedPlanet.id);
+  const selectedDestroyed = isGalaxyPlanetDestroyed(player, selectedPlanet.id);
   const canLaunchSelected =
     !activeFlight &&
+    !selectedDestroyed &&
     selectedPlanet.id !== activePlanet.id &&
     (!selectedExiled || selectedPlanet.id === 'dbz_vegeta') &&
     (selectedUnlocked ||
@@ -640,7 +643,9 @@ export const SpaceFlightViewport: React.FC<SpaceFlightViewportProps> = ({
                 }`}
               >
                 <Rocket className="h-3.5 w-3.5" />
-                {selectedExiled && selectedPlanet.id !== 'dbz_vegeta'
+                {selectedDestroyed
+                  ? 'Planet Destroyed'
+                  : selectedExiled && selectedPlanet.id !== 'dbz_vegeta'
                   ? 'Exiled from Destination'
                   : selectedUnlocked
                   ? `Launch Ship to ${targetPlanetForButton}`
